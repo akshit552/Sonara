@@ -26,6 +26,15 @@ Welcome to **Sonara** (`v1.0.601`). Sonara brings one unified, high-craft music 
 
 ## Screenshots
 
+### Android
+
+<p align="center">
+  <img src="assets/screenshots/android-player.jpg" width="24%" alt="Sonara for Android: Now playing" />
+  <img src="assets/screenshots/android-lyrics.jpg" width="24%" alt="Sonara for Android: Synced lyrics" />
+  <img src="assets/screenshots/android-about.jpg" width="24%" alt="Sonara for Android: About" />
+  <img src="assets/screenshots/android-credits.jpg" width="24%" alt="Sonara for Android: Info & Developer" />
+</p>
+
 ### Windows PC
 
 <p align="center">
