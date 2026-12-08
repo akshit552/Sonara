@@ -88,7 +88,7 @@ Check the [Releases](https://github.com/akshit552/Sonara/releases) page for pre-
 | Platform | File | Notes |
 | --- | --- | --- |
 | **Android (Phone / Tablet)** | `Sonara-1.0.601.apk` | Android 8.0+ (API 26+); `universal` (64-bit) & `arm32` variants |
-| **Android TV / Low-End TV** | `Sonara-TV-1.0.601.apk` | Leanback + D-pad UI, `arm32` (`armeabi-v7a`) for budget TV boxes & `universal` |
+| **Android TV / Low-End TV** | `Sonara-TV-1.0.601-arm32.apk` | Leanback + D-pad UI, `arm32` (`armeabi-v7a`) for budget TV boxes; `Sonara-TV-1.0.601-universal.apk` for 64-bit / universal |
 | **Windows 10 / 11 (64-bit)** | `Sonara-Setup-1.0.601.exe` | Per-user installer (no admin required) or portable `Sonara-Portable` |
 
 ## Building from Source
@@ -106,13 +106,13 @@ You'll need **JDK 21** and **Android SDK Platform 37** (with NDK `27.0.12077973`
 
 ```bash
 # Low-end 32-bit ARM TV boxes & smart TVs (armeabi-v7a, works on most 64-bit TVs too)
-./gradlew :app:assembleTvArm32Release
+./gradlew :app:assembleArm32TvRelease
 
 # 64-bit / emulator Android TV build
-./gradlew :app:assembleTvUniversalRelease
+./gradlew :app:assembleUniversalTvRelease
 
 # TV unit tests
-./gradlew :app:testTvArm32DebugUnitTest
+./gradlew :app:testArm32TvDebugUnitTest
 ```
 
 ### Windows PC
