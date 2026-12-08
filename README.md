@@ -26,28 +26,15 @@ Welcome to **Sonara** (`v1.0.601`). Sonara brings one unified, high-craft music 
 
 ## Screenshots
 
-### Android
-
-<p align="center">
-  <img src="assets/screenshots/home.jpg" width="19%" alt="Home" />
-  <img src="assets/screenshots/player.jpg" width="19%" alt="Now playing" />
-  <img src="assets/screenshots/lyrics.jpg" width="19%" alt="Synced lyrics" />
-  <img src="assets/screenshots/about.jpg" width="19%" alt="About" />
-  <img src="assets/screenshots/listen-now.jpg" width="19%" alt="Listen Now" />
-</p>
-
 ### Windows PC
 
 <p align="center">
-  <img src="assets/screenshots/desktop-home.jpg" width="98%" alt="Sonara for Windows: Home" />
-</p>
-<p align="center">
+  <img src="assets/screenshots/desktop-home.jpg" width="49%" alt="Sonara for Windows: Home" />
   <img src="assets/screenshots/desktop-player.jpg" width="49%" alt="Sonara for Windows: Now playing" />
-  <img src="assets/screenshots/desktop-lyrics.jpg" width="49%" alt="Sonara for Windows: Synced lyrics" />
 </p>
 <p align="center">
-  <img src="assets/screenshots/desktop-artist.jpg" width="49%" alt="Sonara for Windows: Artist page" />
-  <img src="assets/screenshots/desktop-about.jpg" width="49%" alt="Sonara for Windows: Settings, About" />
+  <img src="assets/screenshots/desktop-lyrics.jpg" width="49%" alt="Sonara for Windows: Synced lyrics" />
+  <img src="assets/screenshots/desktop-about.png" width="49%" alt="Sonara for Windows: Settings, About" />
 </p>
 
 ### Android TV
