@@ -1,0 +1,14 @@
+d:\Sonara\updated check.txt
+d:\Sonara\desktop\app\src\main\kotlin\com\ozyern\exhale\desktop\lyrics\DesktopRomanizer.kt
+d:\Sonara\desktop\app\src\main\kotlin\com\ozyern\exhale\desktop\lyrics\DesktopLyricsStore.kt
+d:\Sonara\desktop\app\src\main\kotlin\com\ozyern\exhale\desktop\lyrics\Lyrics.kt
+d:\Sonara\desktop\app\src\main\kotlin\com\ozyern\exhale\desktop\data\AppSettings.kt
+d:\Sonara\desktop\app\src\main\kotlin\com\ozyern\exhale\desktop\ui\settings\SettingsScreen.kt
+d:\Sonara\desktop\app\src\main\kotlin\com\ozyern\exhale\desktop\ui\player\MelodyLyrics.kt
+d:\Sonara\desktop\app\src\main\kotlin\com\ozyern\exhale\desktop\ui\player\LyricsView.kt
+d:\Sonara\desktop\app\src\main\kotlin\com\ozyern\exhale\desktop\ui\player\FullPlayer.kt
+d:\Sonara\desktop\app\src\main\kotlin\com\ozyern\exhale\desktop\ui\ExhaleApp.kt
+d:\Sonara\desktop\app\src\test\kotlin\com\ozyern\exhale\desktop\ui\player\DesktopLyricsFeaturesTest.kt
+d:\Sonara\desktop\app\src\main\kotlin\com\ozyern\exhale\desktop\lyrics\DesktopLyricClock.kt
+d:\Sonara\desktop\app\src\main\kotlin\com\ozyern\exhale\desktop\player\Mpv.kt
+d:\Sonara\desktop\app\src\main\kotlin\com\ozyern\exhale\desktop\player\DesktopPlayer.kt

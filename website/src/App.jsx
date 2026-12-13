@@ -13,9 +13,7 @@ import {
   ABOUT_FACTS,
   APK_URL,
   FEATURES,
-  LYRICS_VIDEO,
   OPEN_FACTS,
-  RELEASES,
   REPO,
   SHOT,
   SHOTS,
@@ -23,27 +21,26 @@ import {
   SHOT304,
   VERSION,
 } from './content.js'
-import { useHeroScroll, useOnScreen, useReveals, prefersReducedMotion } from './hooks.js'
+import { useHeroScroll, useReveals } from './hooks.js'
 import { Link } from './router.jsx'
 import { LATEST_RELEASE } from './releases.js'
 
 /** Screens from the 1.0.405 build, taken on a phone. */
 const SHOT_405 = {
   artist: { src: '/shots/405-artist.jpg', alt: 'Sabrina Carpenter’s artist page: her portrait full bleed, Play between follow and shuffle, the latest album, then Top songs.' },
-  settings: { src: '/shots/405-settings.jpg', alt: 'Library: the Exhale card, then playlists, artists, albums and songs as grouped glass tables.' },
+  settings: { src: '/shots/405-settings.jpg', alt: 'Library: the Sonara card, then playlists, artists, albums and songs as grouped glass tables.' },
 }
 
 /** Screens from the 1.0.506 build, taken on a phone. */
 const SHOT_506 = {
   home: { src: '/shots/506-home.jpg', alt: 'Home: Top Picks for You over Recents, the mini player above the glass tab bar.' },
   lyrics: { src: '/shots/506-lyrics-word.jpg', alt: 'Word-synced lyrics for Good Graces, the sung words lit, above Spatial Audio and the 8D control.' },
-  about: { src: '/shots/506-about-card.jpg', alt: 'About: the Exhale 1.0.506 card over gold light, saying Exhale is up to date.' },
+  about: { src: '/shots/506-about-card.jpg', alt: 'About: the Sonara 1.0.506 card over silver light, saying Sonara is up to date.' },
 }
 
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'highlights', label: 'Highlights' },
-  { id: 'film', label: 'Ultra fluid' },
   { id: 'lyrics', label: 'Lyrics' },
   { id: 'design', label: 'Design' },
   { id: 'features', label: 'Features' },
@@ -84,118 +81,14 @@ const HIGHLIGHTS = [
   { shot: SHOT_506.about, lead: 'It updates itself.', rest: 'Check, download and install without leaving the app.' },
 ]
 
-/* ------------------------------------------------------------------ film */
-
-/**
- * "Ultra fluid." The 1.0.405 film, as ColorOS's "smooth to the touch" section
- * shows its own: the title over a framed card, and as the page scrolls the
- * card grows — wider, square-cornered — until the film fills the window and
- * holds there a moment before the page moves on.
- *
- * Scroll-linked through one custom property written from a rAF-throttled
- * handler, so scrolling never re-renders React. Plays muted while on screen.
- */
-function Film({ running }) {
-  const section = useRef(null)
-  const video = useRef(null)
-  const live = useOnScreen(section, '0px')
-
-  useEffect(() => {
-    const node = section.current
-    if (!node) return undefined
-    const reduced = prefersReducedMotion()
-    let frame = 0
-    let travel = 1
-    let nodeTop = 0
-    const measure = () => {
-      const rect = node.getBoundingClientRect()
-      nodeTop = window.scrollY + rect.top
-      travel = Math.max(1, (rect.height - window.innerHeight) * 0.55)
-    }
-    const apply = () => {
-      frame = 0
-      const dist = window.scrollY - nodeTop
-      const p = reduced ? 1 : Math.min(1, Math.max(0, dist / travel))
-      node.style.setProperty('--film', p.toFixed(4))
-    }
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(apply)
-    }
-    const onResize = () => {
-      measure()
-      apply()
-    }
-    measure()
-    apply()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onResize)
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onResize)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [])
-
-  useEffect(() => {
-    const v = video.current
-    if (!v) return
-    if (live && running) v.play().catch(() => {})
-    else v.pause()
-  }, [live, running])
-
-  const watch = () => {
-    const v = video.current
-    if (!v) return
-    v.currentTime = 0
-    v.play().catch(() => {})
-    v.requestFullscreen?.().catch(() => {})
-  }
-
-  return (
-    <section className="film" id="film" ref={section}>
-      <div className="film-stick">
-        <div className="film-head">
-          <p className="film-kicker">The system runs smoothly</p>
-          <h2 className="film-title">
-            Ultra fluid. <span className="gold">Knows your music.</span>
-          </h2>
-        </div>
-        <div className="film-frame">
-          <video
-            ref={video}
-            src="/media/film-506.mp4"
-            poster="/media/film-506-poster.jpg"
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            aria-label="The Exhale 1.0.506 promo film."
-          />
-          <button type="button" className="film-watch" onClick={watch}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
-            Watch the film
-          </button>
-        </div>
-      </div>
-    </section>
-  )
-}
-
 /* ------------------------------------------------------------------ tour */
 
 /**
  * Lyrics, as one wide panel.
- *
- * The claim is entirely in the timing, so this is the one place on the page
- * that plays the recording rather than showing a still — and it plays only
- * while the panel is on screen and the page has not been paused.
  */
-function LyricsPanel({ running }) {
-  const ref = useRef(null)
-  const live = useOnScreen(ref, '0px')
-
+function LyricsPanel() {
   return (
-    <section className="tour-lyrics reveal" id="lyrics" ref={ref}>
+    <section className="tour-lyrics reveal" id="lyrics">
       <div className="tour-copy">
         <div className="live-pill" aria-label="Live synced playback indicator">
           <span className="eq-bars" aria-hidden="true">
@@ -216,10 +109,9 @@ function LyricsPanel({ running }) {
           artist, not duration alone — this song’s words, not a same-length
           stranger’s.
         </p>
-        <p className="tour-note">A screen recording of the shipping build, at normal speed.</p>
       </div>
       <div className="tour-lyrics-device">
-        <Phone shots={SHOTS} index={SHOT.lyrics} video={{ ...LYRICS_VIDEO, on: true, running: running && live }} />
+        <Phone shots={SHOTS} index={SHOT.lyrics} />
       </div>
     </section>
   )
@@ -381,7 +273,6 @@ function CopyCodeBlock({ text, children }) {
 }
 
 export default function App() {
-  const [ambient, setAmbient] = useState(!prefersReducedMotion())
   const [section, setSection] = useState(0)
   const [notes, setNotes] = useState(false)
 
@@ -462,7 +353,7 @@ export default function App() {
           body="Live glass on every surface, lyrics that land on the beat, and color that follows whatever is playing. Open source, for Android 13 and newer."
           primary={
             <a className="kh-pill kh-pill-primary" href={APK_URL} target="_blank" rel="noreferrer">
-              Download Exhale
+              Download Sonara
             </a>
           }
           secondary={
@@ -476,10 +367,8 @@ export default function App() {
           title={<>Get the <span className="gold">highlights.</span></>}
         />
 
-        <Film running={ambient} />
-
         <div className="tour shell">
-          <LyricsPanel running={ambient} />
+          <LyricsPanel />
         </div>
 
         <Design />
@@ -494,7 +383,7 @@ export default function App() {
         <section className="finale shell" id="download">
           <div className="getit">
             <div className="getit-ribbon" aria-hidden="true" />
-            <img className="getit-icon reveal" src="/logo.png" alt="Exhale app icon" width="96" height="96" />
+            <img className="getit-icon reveal" src="/logo.png" alt="Sonara app icon" width="96" height="96" />
             <h2 className="headline">
               <Words text="Put it on your phone." accent={2} />
             </h2>
@@ -544,10 +433,10 @@ export default function App() {
             </div>
             <div className="open-build reveal" style={{ '--d': '90ms' }}>
               <p className="ft-kicker">Build it yourself</p>
-              <CopyCodeBlock text={`git clone ${REPO}.git\ncd exhale\n./gradlew assembleUniversalDebug`}>
+              <CopyCodeBlock text={`git clone ${REPO}.git\ncd Sonara\n./gradlew :app:assembleUniversalFossDebug`}>
                 <b>git</b> clone {REPO}.git{'\n'}
-                <b>cd</b> exhale{'\n'}
-                <b>./gradlew</b> assembleUniversalDebug
+                <b>cd</b> Sonara{'\n'}
+                <b>./gradlew</b> :app:assembleUniversalFossDebug
               </CopyCodeBlock>
               <p className="subnote">
                 Sideloading asks for permission once; the app checks GitHub for

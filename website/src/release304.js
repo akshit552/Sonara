@@ -36,7 +36,7 @@ export const RELEASE_304 = {
    */
   theme: 'gold',
 
-  title: 'Exhale 1.0.304',
+  title: 'Sonara 1.0.304',
 
   dek: 'The whole app rebuilt in Apple Music’s shape, music that plays with no network at all, updates that install themselves, and a long list of things that had been quietly wrong.',
 
@@ -73,7 +73,7 @@ export const RELEASE_304 = {
       id: 'offline',
       kicker: 'Offline',
       title: 'It plays with the radio off.',
-      body: 'Downloaded songs play with no network at all, and the queue skips to what is actually on the phone instead of stalling on the first track that is not. Save to device writes a tagged .m4a into Music/Exhale, cover art and synced lyrics embedded, so the song is a file every other player can read.',
+      body: 'Downloaded songs play with no network at all, and the queue skips to what is actually on the phone instead of stalling on the first track that is not. Save to device writes a tagged .m4a into Music/Sonara, cover art and synced lyrics embedded, so the song is a file every other player can read.',
       shot: SHOT304.downloads,
       flip: true,
       caption: 'Downloaded: the cover edge to edge, then Play and Shuffle as glass capsules.',
@@ -82,7 +82,7 @@ export const RELEASE_304 = {
       id: 'lossless',
       kicker: 'Your own files',
       title: 'A better copy wins.',
-      body: 'If a FLAC, WAV or AIFF of the song you asked for is already on the phone, Exhale plays that instead of the stream. Nothing to import and no second library to keep — the music you own is simply the version you get.',
+      body: 'If a FLAC, WAV or AIFF of the song you asked for is already on the phone, Sonara plays that instead of the stream. Nothing to import and no second library to keep — the music you own is simply the version you get.',
       tone: 'wide',
     },
     {
@@ -166,7 +166,7 @@ export const RELEASE_304 = {
         'Opening Library could crash on devices with a runtime shader.',
         'The settings search field floated a mini player above the mini player.',
         'System audio effects opened MusicFX instead of the phone’s own panel.',
-        'Discord showed “Playing Exhale” with a stranger’s artwork.',
+        'Discord showed “Playing Sonara” with a stranger’s artwork.',
         'The Updates page could open without its title bar.',
         'The player’s standard slider never committed a seek.',
       ],

@@ -491,7 +491,7 @@ private fun categories(
         ),
     ),
     Category(
-        "lyrics", "Lyrics", "Layout, karaoke, timing, sources", TransportIcons.Lyrics, { it.secondary },
+        "lyrics", "Lyrics", "Layout, styles, melody, romanization, sources", TransportIcons.Lyrics, { it.secondary },
         listOf(
             Group(
                 "Layout",
@@ -503,12 +503,64 @@ private fun categories(
             Group(
                 "Display",
                 listOf(
-                    ChoiceItem("Style", null, listOf("KARAOKE" to "Word by word", "LINE" to "Line by line"), s.lyricsStyle) { v -> update { it.copy(lyricsStyle = v) } }.withIcon(TransportIcons.Lyrics, "lyrics_style"),
+                    ChoiceItem(
+                        "Style",
+                        "Choose how synced lyrics animate — including Melody, Apple Music, and Star Crawl.",
+                        listOf(
+                            "MELODY" to "Melody",
+                            "KARAOKE" to "Word by word",
+                            "APPLE" to "Apple Music",
+                            "APPLE_V2" to "Apple Music (letter)",
+                            "STAR_CRAWL" to "Star Crawl",
+                            "GLOW" to "Glow",
+                            "SLIDE" to "Slide",
+                            "FADE" to "Fade",
+                            "LINE" to "Line by line",
+                            "NONE" to "Plain",
+                        ),
+                        s.lyricsStyle,
+                    ) { v -> update { it.copy(lyricsStyle = v) } }.withIcon(TransportIcons.Lyrics, "lyrics_style"),
+                    ChoiceItem(
+                        "Font",
+                        null,
+                        listOf(
+                            "DEFAULT" to "Default",
+                            "ROUNDED" to "Rounded",
+                            "SERIF" to "Serif",
+                            "MONOSPACE" to "Monospace",
+                        ),
+                        s.lyricsFont,
+                    ) { v -> update { it.copy(lyricsFont = v) } }.withIcon(NavIcons.TextFields, "lyrics_font"),
                     SliderItem("Text size", null, s.lyricsTextSize.toFloat(), 20f..48f, 13, { "${it.roundToInt()} pt" }) { v -> update { it.copy(lyricsTextSize = v.roundToInt()) } }.withIcon(NavIcons.TextFields, "lyrics_text_size"),
                     SliderItem("Line spacing", null, s.lyricsLineSpacing.toFloat(), 0f..24f, 11, { "${it.roundToInt()} dp" }) { v -> update { it.copy(lyricsLineSpacing = v.roundToInt()) } }.withIcon(NavIcons.AlignLeft, "lyrics_line_spacing"),
                     ChoiceItem("Alignment", null, listOf("LEFT" to "Left", "CENTER" to "Centre"), s.lyricsAlign) { v -> update { it.copy(lyricsAlign = v) } }.withIcon(NavIcons.AlignLeft, "lyrics_align"),
+                    ChoiceItem(
+                        "Melody & glow colour",
+                        "Accent light used by Melody and active word glow.",
+                        listOf(
+                            "ICE" to "Ice Blue",
+                            "ACCENT" to "Theme Accent",
+                            "WHITE" to "White",
+                            "ROSE" to "Rose",
+                            "GOLD" to "Gold",
+                            "MINT" to "Mint",
+                            "LAVENDER" to "Lavender",
+                        ),
+                        s.lyricsGlowColor,
+                    ) { v -> update { it.copy(lyricsGlowColor = v) } }.withIcon(NavIcons.Palette, "lyrics_glow_color"),
+                    SwitchItem("Glow effect", "Soft light around active words and notes.", s.lyricsGlow) { v -> update { it.copy(lyricsGlow = v) } }.withIcon(NavIcons.Sparkles, "lyrics_glow"),
+                    SwitchItem("Blur inactive lines", "Soften lines away from the one being sung.", s.lyricsBlur) { v -> update { it.copy(lyricsBlur = v) } }.withIcon(NavIcons.Glass, "lyrics_blur"),
+                    SwitchItem("Show current lyric strip", "Single live lyric line above the progress bar.", s.lyricsPreviewStrip) { v -> update { it.copy(lyricsPreviewStrip = v) } }.withIcon(TransportIcons.Lyrics, "lyrics_preview_strip"),
                     SwitchItem("Click a line to jump to it", null, s.lyricsClickToSeek) { v -> update { it.copy(lyricsClickToSeek = v) } }.withIcon(NavIcons.Check, "lyrics_click_to_seek"),
                     SwitchItem("Follow the song", "Scroll with the lyrics as they're sung.", s.lyricsAutoScroll) { v -> update { it.copy(lyricsAutoScroll = v) } }.withIcon(TransportIcons.Collapse, "lyrics_auto_scroll"),
+                ),
+            ),
+            Group(
+                "Language & Translation",
+                listOf(
+                    SwitchItem("Romanize lyrics", "Show Latin-script pronunciation for Korean, Japanese kana, Hindi, Punjabi and Cyrillic.", s.lyricsRomanize) { v -> update { it.copy(lyricsRomanize = v) } }.withIcon(NavIcons.Language, "lyrics_romanize"),
+                    SwitchItem("Romanize as main line", "Show romanized text on top and the original line beneath.", s.lyricsRomanizeAsMain) { v -> update { it.copy(lyricsRomanizeAsMain = v) } }.withIcon(NavIcons.TextFields, "lyrics_romanize_as_main"),
+                    SwitchItem("Show translations", "Display provider-supplied translations when available.", s.lyricsShowTranslation) { v -> update { it.copy(lyricsShowTranslation = v) } }.withIcon(NavIcons.Language, "lyrics_show_translation"),
                 ),
             ),
             Group(

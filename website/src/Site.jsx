@@ -36,7 +36,7 @@ const isSupport = (path) => path === '/support' || path.startsWith('/support/')
  */
 const HEAD = {
   home: {
-    title: 'Exhale — a music player that breathes',
+    title: 'Sonara — a music player that breathes',
     description:
       'A fast, open-source music player for Android. Live liquid glass, lyrics on the beat, and color that follows your album art.',
     path: '/',
@@ -45,7 +45,7 @@ const HEAD = {
   // URL all name the version being read, not whichever one this file imported.
   release: null,
   support: {
-    title: 'Exhale — support',
+    title: 'Sonara — support',
     description:
       'Report a bug, suggest an idea, or find the answer outright. Background playback, audio quality, lyrics, backups and updates, answered.',
     path: '/support',
@@ -61,7 +61,7 @@ export default function Site() {
     const head =
       page === 'release'
         ? {
-            title: `Exhale ${release.version} — release notes`,
+            title: `Sonara ${release.version} — release notes`,
             description: release.dek,
             path: `/release/${release.version}`,
           }
@@ -73,13 +73,14 @@ export default function Site() {
       if (node) node.setAttribute(attribute, value)
     }
 
+    const origin = window.location.origin
     set('meta[name="description"]', 'content', head.description)
     set('meta[property="og:title"]', 'content', head.title)
     set('meta[property="og:description"]', 'content', head.description)
     set('meta[name="twitter:title"]', 'content', head.title)
     set('meta[name="twitter:description"]', 'content', head.description)
-    set('meta[property="og:url"]', 'content', `https://exhale.ozyern.me${head.path}`)
-    set('link[rel="canonical"]', 'href', `https://exhale.ozyern.me${head.path}`)
+    set('meta[property="og:url"]', 'content', `${origin}${head.path}`)
+    set('link[rel="canonical"]', 'href', `${origin}${head.path}`)
   }, [page, release])
 
   // Keyed by version: moving from one release to another is a different page,

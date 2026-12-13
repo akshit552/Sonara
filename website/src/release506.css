@@ -1,17 +1,17 @@
 /* ==========================================================================
-   Exhale 1.0.506 — the release page, in the key visual's language.
+   Sonara 1.0.506 — the release page, in the key visual's language.
    Scroll-linked values (--p, --v, --c) are written by Release506.jsx.
    ========================================================================== */
 
 .a6 {
-  --gold-1: #fff3c4;
-  --gold-2: #ffd36e;
-  --gold-3: #ffb300;
-  --gold-4: #ff8f00;
+  --gold-1: #f5f7fa;
+  --gold-2: #dce3ee;
+  --gold-3: #b8c2d1;
+  --gold-4: #8792a3;
   /* the glows, as r, g, b so each rule keeps its own alpha; a release can relight them */
-  --glow-a: 255, 179, 0;
-  --glow-b: 255, 116, 64;
-  --glow-c: 255, 211, 110;
+  --glow-a: 205, 214, 228;
+  --glow-b: 148, 163, 184;
+  --glow-c: 232, 238, 246;
   --ink: #f5f5f7;
   --ink-2: rgba(245, 245, 247, 0.62);
   --ink-3: rgba(245, 245, 247, 0.38);

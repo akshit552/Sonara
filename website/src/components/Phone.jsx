@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { prefersReducedMotion } from '../hooks.js'
 
 /**
@@ -9,42 +9,7 @@ import { prefersReducedMotion } from '../hooks.js'
  *
  * Fitted with realistic camera punch-hole and specular glass glare.
  */
-
-/**
- * A screen recording layered over the stills.
- */
-function PhoneVideo({ src, poster, on, running }) {
-  const ref = useRef(null)
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    if (on && running && !prefersReducedMotion()) {
-      const started = el.play()
-      if (started?.catch) started.catch(() => {})
-    } else {
-      el.pause()
-      if (!on) el.currentTime = 0
-    }
-  }, [on, running])
-
-  return (
-    <video
-      ref={ref}
-      className="phone-shot"
-      data-on={on}
-      src={src}
-      poster={poster}
-      muted
-      loop
-      playsInline
-      preload="metadata"
-      aria-hidden="true"
-    />
-  )
-}
-
-export default function Phone({ shots, index, video }) {
+export default function Phone({ shots, index }) {
   const phoneRef = useRef(null)
 
   const handleMouseEnter = (e) => {
@@ -88,7 +53,7 @@ export default function Phone({ shots, index, video }) {
           <img
             key={shot.src}
             className="phone-shot"
-            data-on={i === index && !video?.on}
+            data-on={i === index}
             src={shot.src}
             alt={i === index ? shot.alt : ''}
             aria-hidden={i !== index}
@@ -98,8 +63,6 @@ export default function Phone({ shots, index, video }) {
             decoding="async"
           />
         ))}
-
-        {video ? <PhoneVideo {...video} /> : null}
       </div>
     </div>
   )

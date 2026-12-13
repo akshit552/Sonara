@@ -10,7 +10,7 @@
  * six questions, and an answer read here is a thread neither side has to have.
  */
 
-import { REPO, TELEGRAM, TELEGRAM_CHANNEL, VERSION } from './content.js'
+import { REPO, VERSION } from './content.js'
 
 const NEW_ISSUE = `${REPO}/issues/new`
 
@@ -57,7 +57,7 @@ export const PATHS = [
       },
       {
         id: 'version',
-        label: 'Exhale version',
+        label: 'Sonara version',
         type: 'text',
         required: true,
         half: true,
@@ -95,7 +95,7 @@ export const PATHS = [
     keywords: 'feature, request, suggestion, wish',
     tag: 'Idea',
     title: 'I have an idea',
-    body: 'Something Exhale should do, or should do differently than it does now.',
+    body: 'Something Sonara should do, or should do differently than it does now.',
     template: 'feature_request.yml',
     labels: 'enhancement',
     titlePrefix: '[Idea] ',
@@ -118,7 +118,7 @@ export const PATHS = [
         required: true,
         placeholder: 'What are you doing when you feel the lack of it?',
       },
-      { id: 'version', label: 'Exhale version', type: 'text', half: true, prefill: VERSION },
+      { id: 'version', label: 'Sonara version', type: 'text', half: true, prefill: VERSION },
     ],
   },
   {
@@ -143,7 +143,7 @@ export const PATHS = [
         placeholder: 'How do I move my library to a new phone?',
       },
       { id: 'tried', label: 'What you have already tried', type: 'area', rows: 2 },
-      { id: 'version', label: 'Exhale version', type: 'text', half: true, prefill: VERSION },
+      { id: 'version', label: 'Sonara version', type: 'text', half: true, prefill: VERSION },
       {
         id: 'device',
         label: 'Device and ROM',
@@ -155,7 +155,7 @@ export const PATHS = [
   },
   {
     id: 'other',
-    keywords: 'telegram, security, vulnerability, translate, translation, license, contact',
+    keywords: 'security, vulnerability, translate, translation, license, contact',
     tag: 'Else',
     title: 'Something else',
     body: 'A translation, a security problem, a licensing question, or a conversation that does not belong in public.',
@@ -166,24 +166,14 @@ export const PATHS = [
 /** Where the last card sends people. Each one is a different door on purpose. */
 export const ELSEWHERE = [
   {
-    label: 'Telegram channel',
-    body: 'New releases and test builds as they land, and news about what is coming next.',
-    href: TELEGRAM_CHANNEL,
-  },
-  {
-    label: 'Telegram',
-    body: 'Anything that is not a bug report, and anything you would rather not post publicly.',
-    href: TELEGRAM,
-  },
-  {
     label: 'Report a vulnerability',
     body: 'Privately, through GitHub security advisories, rather than as a public issue.',
     href: `${REPO}/security/advisories/new`,
   },
   {
-    label: 'Translate Exhale',
-    body: 'Strings are managed upstream on Weblate. CONTRIBUTING.md has the details.',
-    href: `${REPO}/blob/master/CONTRIBUTING.md`,
+    label: 'Translate Sonara',
+    body: 'Strings are managed upstream on Crowdin. .github/CONTRIBUTING.md has the details.',
+    href: `${REPO}/blob/main/.github/CONTRIBUTING.md`,
   },
   {
     label: 'Browse open issues',
@@ -202,7 +192,7 @@ export const ELSEWHERE = [
  * reply time is the one thing a solo project cannot fake.
  */
 export const FACTS = [
-  { label: 'Maintained by', value: 'One person' },
+  { label: 'Maintained by', value: 'Akshit Uikey & Akshat Sharma' },
   { label: 'Reports go to', value: 'GitHub Issues' },
   { label: 'Typical reply', value: 'Days, not hours' },
 ]
@@ -238,9 +228,9 @@ export const FAQ = [
     keywords: 'screen off, lock screen, stops, pauses, cuts out, killed, battery, background playback, notification',
     q: 'Music stops when I lock the phone or switch apps',
     a: [
-      'This is almost always the ROM rather than Exhale. Android lets manufacturers kill background services aggressively, and music players are the first thing to go.',
-      'Two things fix it nearly every time. Set Exhale to Unrestricted under Android Settings → Apps → Exhale → Battery, and make sure the notification permission is granted — playback runs behind a foreground-service notification, and on some builds losing the notification takes the playback with it.',
-      'Xiaomi and HyperOS additionally need Autostart enabled. One UI keeps a separate "Deep sleeping apps" list that Exhale has to stay out of. OnePlus, Oppo and Realme hide the same switch under battery optimization. If it still dies after all of that, file it as a bug and say which ROM — that detail is most of the diagnosis.',
+      'This is almost always the ROM rather than Sonara. Android lets manufacturers kill background services aggressively, and music players are the first thing to go.',
+      'Two things fix it nearly every time. Set Sonara to Unrestricted under Android Settings → Apps → Sonara → Battery, and make sure the notification permission is granted — playback runs behind a foreground-service notification, and on some builds losing the notification takes the playback with it.',
+      'Xiaomi and HyperOS additionally need Autostart enabled. One UI keeps a separate "Deep sleeping apps" list that Sonara has to stay out of. OnePlus, Oppo and Realme hide the same switch under battery optimization. If it still dies after all of that, file it as a bug and say which ROM — that detail is most of the diagnosis.',
     ],
   },
   {
@@ -248,7 +238,7 @@ export const FAQ = [
     keywords: 'audio quality, sound quality, bitrate, kbps, opus, aac, premium',
     q: 'Why does everything play as Opus at about 140 kbps?',
     a: [
-      'Because on a free account that is the best stream there is. YouTube serves exactly two music renditions to a signed-out or non-Premium client: Opus at roughly 130 to 160 kbps, and AAC at 128. Exhale already asks every client it knows about and keeps the best answer, which is the Opus.',
+      'Because on a free account that is the best stream there is. YouTube serves exactly two music renditions to a signed-out or non-Premium client: Opus at roughly 130 to 160 kbps, and AAC at 128. Sonara already asks every client it knows about and keeps the best answer, which is the Opus.',
       'The 256 kbps AAC rendition is real, but it is gated behind Premium on YouTube’s side. No setting in any app reaches it without a subscription. That is a server decision, not a client one, and anyone telling you otherwise is selling something.',
       'Settings → Player → Codec lets you prefer AAC regardless, which is the default. It decodes in hardware on every Android device, where Opus is decoded in software, and it is the setting that unlocks 256 kbps if you are signed in with Premium. Worth knowing that on a free account it means 128 kbps — a lower number than the Opus it replaces. Choose "Highest bitrate" if you would rather have the fatter stream whatever the codec.',
       'One catch either way: audio is cached per song, not per codec, so anything you have already played keeps serving the bytes it was first fetched with. Clear the cache to hear the change on old music.',
@@ -278,7 +268,7 @@ export const FAQ = [
     q: 'How do I update, and will I lose my library?',
     a: [
       'You will not lose anything. Every release is signed with the same key, so a new APK installs straight over the old one and your library, playlists, downloads and settings stay exactly where they are.',
-      'Exhale checks for releases itself — turn on update notifications in settings and it downloads in the background, then hands the file to the installer when it is ready. You can also just take the APK from the releases page whenever you feel like it.',
+      'Sonara checks for releases itself — turn on update notifications in settings and it downloads in the background, then hands the file to the installer when it is ready. You can also just take the APK from the releases page whenever you feel like it.',
       'It is not on the Play Store and will not be. Google does not accept clients that stream YouTube this way.',
     ],
   },
@@ -306,7 +296,7 @@ export const FAQ = [
     q: 'Can I import my existing playlists?',
     a: [
       'Yes — Import playlist, from the library screen. Paste a YouTube or YouTube Music playlist link and it pulls the tracks across.',
-      'Playlists from services that are not YouTube have no import path today, because there is no link Exhale can read. If that is what you were hoping for, file it as an idea and name the service.',
+      'Playlists from services that are not YouTube have no import path today, because there is no link Sonara can read. If that is what you were hoping for, file it as an idea and name the service.',
     ],
   },
 ]

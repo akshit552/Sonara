@@ -13,14 +13,14 @@
 const shot = (name, alt) => ({ src: `/shots/506-${name}.jpg`, alt })
 
 export const SHOT506 = {
-  about: shot('about', 'About Exhale 1.0.506: the wordmark on gold ribbons, "Exhale is up to date."'),
+  about: shot('about', 'About Sonara 1.0.506: the wordmark on silver ribbons, "Sonara is up to date."'),
   update: shot('update', 'Software update: version up to date, with Highlights and View update notes.'),
   player: shot('player', 'The player on Bed Chem by Sabrina Carpenter: Spatial Audio on, 8D in the sound strip, the video a tap away.'),
   lyrics: shot('lyrics', 'Word-synced lyrics in the player, the current line lit.'),
   search: shot('search', 'Search on its category grid, the FLAC tile first, the folded dock below.'),
-  winPlayer: shot('win-player', 'Exhale for Windows: the player over the cover’s own blurred wash.'),
+  winPlayer: shot('win-player', 'Sonara for Windows: the player over the cover’s own blurred wash.'),
   winVideo: shot('win-video', 'The music video in 2160p, with its lyrics laid over the picture.'),
-  winHome: shot('win-home', 'Exhale for Windows: Home beside an Apple Music style sidebar, the player capsule floating below.'),
+  winHome: shot('win-home', 'Sonara for Windows: Home beside an Apple Music style sidebar, the player capsule floating below.'),
 }
 
 export const RELEASE_506 = {
@@ -34,9 +34,9 @@ export const RELEASE_506 = {
   /** Draw this release with the key-visual page. */
   layout: 'aurum',
 
-  title: 'Exhale 1.0.506',
+  title: 'Sonara 1.0.506',
   tagline: ['Silky smooth.', 'Hear it all around you.'],
-  dek: 'For the first time, Exhale on Windows — in the shape of Apple Music. And on Android: spatial audio on every phone, lyrics that flow a letter at a time, a dock that folds like glass and a FLAC store.',
+  dek: 'For the first time, Sonara on Windows — in the shape of Apple Music. And on Android: spatial audio on every phone, lyrics that flow a letter at a time, a dock that folds like glass and a FLAC store.',
 
   /** Above the lockup's title: what is new about this release before anything else. */
   eyebrow: 'Now on Windows',
@@ -62,7 +62,7 @@ export const RELEASE_506 = {
     eyebrow: 'Sound',
     line: 'Music that fills the room.',
     beats: [
-      { k: 'Spatial Audio', t: 'On from the first song.', b: 'Exhale’s spatial stage now starts on, on every phone, OnePlus and OPPO included. Switch it off once and it stays off.' },
+      { k: 'Spatial Audio', t: 'On from the first song.', b: 'Sonara’s spatial stage now starts on, on every phone, OnePlus and OPPO included. Switch it off once and it stays off.' },
       { k: '8D', t: 'The whole stage, turning.', b: 'The mix travels around your head, a strip away under the player beside the headphone and person modes.' },
       { k: 'Clean path', t: 'Nothing done to it that it didn’t ask for.', b: 'No forced resampling and no drop to 16-bit on the way out. A USB DAC gets the source’s own samples, bit for bit.' },
       { k: 'Controls', t: 'Every button, at once.', b: 'Bluetooth play and pause answer the first press, and the OnePlus game sidebar’s controls work again.' },
@@ -74,7 +74,7 @@ export const RELEASE_506 = {
     line: ['Still', 'I', 'choose', 'to', 'be', 'in', 'love', 'with', 'you'],
     beats: [
       { k: 'Flow', t: 'A letter at a time.', b: 'Lyrics light letter by letter again, on time, with the next line drawing in on its run-up.' },
-      { k: 'Music video', t: 'They follow the video.', b: 'Exhale finds where the song starts inside its music video, so a long intro no longer throws the lyrics off.' },
+      { k: 'Music video', t: 'They follow the video.', b: 'Sonara finds where the song starts inside its music video, so a long intro no longer throws the lyrics off.' },
       { k: 'Right song', t: 'Wrong lyrics turned away.', b: 'A source has to match the title and the artist before its lyrics are shown.' },
     ],
   },
@@ -100,10 +100,10 @@ export const RELEASE_506 = {
   },
 
   windows: {
-    eyebrow: 'Exhale for Windows',
+    eyebrow: 'Sonara for Windows',
     intro: 'For the first time.',
     line: 'Apple Music’s shape. On your PC.',
-    lede: 'Exhale’s first Windows release: the same library, lyrics and sound as on your phone, in a desktop app built the way Apple Music is on the Mac — and as quick as it looks.',
+    lede: 'Sonara’s first Windows release: the same library, lyrics and sound as on your phone, in a desktop app built the way Apple Music is on the Mac — and as quick as it looks.',
     beats: [
       { k: 'Sidebar', t: 'A pane of glass down the side.', b: 'Search, Home, New and Radio, your Library with Pins, the FLAC Store and your playlists, with you at the foot. Drag it wider, fold its sections, hide it.' },
       { k: 'Player', t: 'A capsule that floats.', b: 'Shuffle and the transport, the song with its progress, then lyrics, queue, output and volume, in one frosted capsule over the page.' },
@@ -114,7 +114,7 @@ export const RELEASE_506 = {
       { k: 'Windows', t: 'At home on the desktop.', b: 'The keyboard’s media keys, the volume overlay and Windows’ own media panel all drive it; it can sit in the tray and play on with its window closed.' },
       { k: 'Together', t: 'Discord and Last.fm.', b: 'What you are playing on your Discord profile, and every song scrobbled to Last.fm.' },
       { k: 'Smooth', t: 'Built to keep up with the screen.', b: 'Scrolling, page changes and the glass are tuned for high refresh rate displays, and lighter on PCs that need it.' },
-      { k: 'Updates', t: 'Updates itself.', b: 'Each release carries the Windows setup beside the Android app. Exhale finds a new one, checks it against its checksum and installs it.' },
+      { k: 'Updates', t: 'Updates itself.', b: 'Each release carries the Windows setup beside the Android app. Sonara finds a new one, checks it against its checksum and installs it.' },
     ],
   },
 

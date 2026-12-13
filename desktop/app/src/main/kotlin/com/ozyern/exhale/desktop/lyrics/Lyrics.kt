@@ -41,6 +41,9 @@ data class LyricLine(
     val text: String,
     val words: List<LyricWord> = emptyList(),
     val wordSynced: Boolean = false,
+    val agent: String? = null,
+    val romanizedText: String? = null,
+    val translationText: String? = null,
 )
 
 sealed interface Lyrics {
@@ -142,6 +145,40 @@ object LyricsRepository {
 
     /** After a provider is switched on or off, so a cached "not found" doesn't stick. */
     fun clearCache() = synchronized(cache) { cache.clear() }
+
+    /** Clears cached lyrics for one song (e.g. before refetching or after editing). */
+    fun invalidate(songId: String) = synchronized(cache) {
+        val prefix = "$songId@"
+        cache.keys.removeAll { it == songId || it.startsWith(prefix) }
+    }
+
+    /** Caches a user-selected candidate for [songId] and refreshes the player. */
+    fun useCandidate(songId: String, durationSeconds: Int, lyrics: Lyrics) {
+        synchronized(cache) { cache[cacheKey(songId, durationSeconds)] = lyrics }
+        DesktopLyricsStore.bumpRevision(songId)
+    }
+
+    /** Parses manually edited LRC/TTML or plain text into [Lyrics]. */
+    fun lyricsFromRaw(raw: String, source: String = "Custom"): Lyrics {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return Lyrics.NotFound
+        val parsed = LyricsParser.parse(trimmed)
+        if (parsed.isNotEmpty()) return Lyrics.Synced(parsed, source, wordLevel = parsed.any { it.wordSynced })
+        val plain = trimmed.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        return if (plain.isNotEmpty()) Lyrics.Plain(plain, source) else Lyrics.NotFound
+    }
+
+    /** Formats [lyrics] as editable LRC (when synced) or plain text. */
+    fun toRawText(lyrics: Lyrics?): String = when (lyrics) {
+        is Lyrics.Synced -> lyrics.lines.joinToString("\n") { line ->
+            val mm = (line.timeMs / 60_000).coerceAtLeast(0)
+            val ss = ((line.timeMs / 1000) % 60).coerceAtLeast(0)
+            val cs = ((line.timeMs % 1000) / 10).coerceAtLeast(0)
+            String.format(Locale.ROOT, "[%02d:%02d.%02d]%s", mm, ss, cs, line.text)
+        }
+        is Lyrics.Plain -> lyrics.lines.joinToString("\n")
+        else -> ""
+    }
 
     private class Candidate(
         val source: String,
@@ -276,6 +313,10 @@ object LyricsRepository {
     private fun cacheKey(id: String, duration: Int) = if (duration > 0) "$id@$duration" else id
 
     suspend fun lyricsFor(song: SongItem, fallbackDurationSeconds: Int): Lyrics = withContext(Dispatchers.IO) {
+        DesktopLyricsStore.customLyrics(song.id)?.let { custom ->
+            val parsed = lyricsFromRaw(custom, "Custom")
+            if (parsed !is Lyrics.NotFound) return@withContext parsed
+        }
         val duration = song.duration ?: fallbackDurationSeconds
         val key = cacheKey(song.id, duration)
         synchronized(cache) { cache[key] }?.let { return@withContext it }
@@ -445,6 +486,61 @@ object LyricsRepository {
         result
     }
 
+    /**
+     * Searches all enabled providers for [title] and [artist] and returns every parseable result
+     * (synced or plain) so the listener can audition and switch providers manually.
+     */
+    suspend fun searchCandidates(title: String, artist: String, durationSeconds: Int): List<Lyrics> = withContext(Dispatchers.IO) {
+        val cleanTitle = SongQuery.cleanTitle(title).ifBlank { title.trim() }
+        val cleanArtist = artist.trim()
+        val providers = buildList<Pair<String, suspend () -> String?>> {
+            OnlineSources.forEach { source ->
+                add(source.name to suspend { source.lyrics(cleanTitle, cleanArtist, null, durationSeconds, null) })
+            }
+            add("BetterLyrics" to suspend {
+                BetterLyrics.getLyrics(title = cleanTitle, artist = cleanArtist, album = null, durationSeconds = durationSeconds).getOrNull()
+                    ?: BetterLyrics.getLyrics(title = cleanTitle, artist = cleanArtist, album = null, durationSeconds = 0).getOrNull()
+            })
+            add("LRCLIB" to suspend {
+                LrcLib.getLyrics(cleanTitle, cleanArtist, durationSeconds, null).getOrNull()
+                    ?: LrcLib.getLyrics(cleanTitle, cleanArtist, -1, null).getOrNull()
+            })
+            add("KuGou" to suspend {
+                KuGou.getLyrics(cleanTitle, cleanArtist, durationSeconds).getOrNull()
+                    ?: KuGou.getLyrics(cleanTitle, cleanArtist, -1).getOrNull()
+            })
+        }
+        val order = AppSettings.current.lyricsProviderOrder
+        val chosen = providers
+            .filter { DesktopPrefs.isLyricsProviderEnabled(it.first) }
+            .sortedBy { (name, _) -> order.indexOf(name).let { if (it < 0) Int.MAX_VALUE else it } }
+
+        coroutineScope {
+            chosen.map { (name, fetch) ->
+                async {
+                    val raw = try {
+                        withTimeoutOrNull(ProviderTimeoutMs) { fetch() }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    raw?.takeIf { it.isNotBlank() }?.let { text ->
+                        val parsed = LyricsParser.parse(text)
+                        when {
+                            parsed.isNotEmpty() -> Lyrics.Synced(parsed, name, wordLevel = parsed.any { it.wordSynced })
+                            !text.trimStart().startsWith("<") -> {
+                                val plain = text.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("[") }
+                                if (plain.size >= MinimumLines) Lyrics.Plain(plain, name) else null
+                            }
+                            else -> null
+                        }
+                    }
+                }
+            }.mapNotNull { it.await() }
+        }
+    }
+
     private fun judge(source: String, raw: String, durationSeconds: Int, title: String, rawTitle: String = title): Candidate? {
         val parsed = LyricsParser.parse(raw)
         val bleeped = isCensored(raw)
@@ -561,7 +657,15 @@ object LyricsParser {
             val words = line.words.filter { it.text.isNotEmpty() }.map {
                 LyricWord(it.text, (it.startTime * 1000).toLong(), (it.endTime * 1000).toLong(), it.isBackground)
             }
-            LyricLine((line.startTime * 1000).toLong(), line.text, words, wordSynced = words.isNotEmpty())
+            LyricLine(
+                timeMs = (line.startTime * 1000).toLong(),
+                text = line.text,
+                words = words,
+                wordSynced = words.isNotEmpty(),
+                agent = line.agent,
+                romanizedText = line.providerRomanizedText,
+                translationText = line.providerTranslationText,
+            )
         }
     }.getOrDefault(emptyList())
 

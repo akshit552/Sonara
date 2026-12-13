@@ -92,7 +92,7 @@ export default function Dock({
         className="dock glass"
         ref={dockRef}
         role="tablist"
-        aria-label="Exhale navigation"
+        aria-label="Sonara navigation"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

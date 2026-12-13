@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://exhale.ozyern.me/sitemap.xml
+Sitemap: https://sonara-music-1sw8.netlify.app/sitemap.xml

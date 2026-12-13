@@ -121,9 +121,9 @@ function Hero({ release }) {
       </div>
 
       <div className="c17-hero-name">
-        <p className="c17-hero-brand">Exhale</p>
+        <p className="c17-hero-brand">Sonara</p>
         <h1 className="c17-hero-ver">
-          <span className="c17-sr">Exhale </span>
+          <span className="c17-sr">Sonara </span>
           {release.version}
           <span className="c17-sr"> — Release Notes</span>
         </h1>
@@ -275,11 +275,11 @@ function GetIt({ release }) {
         {ALL_RELEASES.filter((r) => r !== release).map((other) => (
           <Link className="c17-more-card reveal" to={releasePath(other)} key={other.version}>
             <span>Earlier release</span>
-            <b>Exhale {other.version}</b>
+            <b>Sonara {other.version}</b>
             <i>{other.date}</i>
           </Link>
         ))}
-        <a className="c17-more-card reveal" href={`${REPO}/blob/master/CHANGELOG.md`} target="_blank" rel="noreferrer">
+        <a className="c17-more-card reveal" href={`${REPO}/releases`} target="_blank" rel="noreferrer">
           <span>Changelog</span>
           <b>Every fix, with the reason it broke</b>
           <i>On GitHub</i>

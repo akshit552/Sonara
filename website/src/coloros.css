@@ -17,10 +17,10 @@
   --c17-tile-2: #1d1d20;
   --c17-line: rgba(255, 255, 255, 0.1);
   --c17-cyan: #6fd6ff;
-  /* The mark's gold: highlight, body and shadow. */
-  --c17-gold-hi: #fff6dc;
-  --c17-gold: #f2c14e;
-  --c17-gold-deep: #b8862a;
+  /* The mark's silver: highlight, body and shadow. */
+  --c17-gold-hi: #f5f7fa;
+  --c17-gold: #cbd5e1;
+  --c17-gold-deep: #8792a3;
   --c17-wide: min(1240px, 100% - 40px);
   background: #000;
   color: var(--c17-ink);
@@ -35,9 +35,9 @@
   white-space: nowrap;
 }
 
-/* The fluid fill: the mark's gold, from champagne to amber and back, drifting. */
+/* The fluid fill: silver chrome, from platinum to titanium and back, drifting. */
 .c17-grad {
-  background: linear-gradient(100deg, var(--c17-gold-deep), var(--c17-gold) 22%, var(--c17-gold-hi) 42%, var(--c17-gold) 62%, #d9902a 82%, var(--c17-gold-deep));
+  background: linear-gradient(100deg, var(--c17-gold-deep), var(--c17-gold) 22%, var(--c17-gold-hi) 42%, var(--c17-gold) 62%, #9aa5b5 82%, var(--c17-gold-deep));
   background-size: 260% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -136,7 +136,7 @@
   opacity: calc(1 - var(--hp) * 0.7);
 }
 
-/* The horizon: a black sphere rising behind the phones, its rim lit in the mark's gold - the
+/* The horizon: a black sphere rising behind the phones, its rim lit in silver chrome - the
    same object the home page's hero is made of, so the two pages open on one material. */
 .c17-horizon {
   position: absolute;
@@ -146,12 +146,12 @@
   aspect-ratio: 1;
   translate: -50% 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 0%, #2a1c08 0%, #0b0805 12%, #000 34%);
+  background: radial-gradient(circle at 50% 0%, #161b24 0%, #07090d 12%, #000 34%);
   box-shadow:
-    inset 0 2px 0 rgba(255, 226, 150, 0.9),
-    inset 0 18px 60px rgba(242, 193, 78, 0.28),
-    0 -10px 60px rgba(242, 193, 78, 0.35),
-    0 -60px 200px rgba(217, 144, 42, 0.28);
+    inset 0 2px 0 rgba(235, 240, 250, 0.9),
+    inset 0 18px 60px rgba(203, 213, 225, 0.24),
+    0 -10px 60px rgba(203, 213, 225, 0.3),
+    0 -60px 200px rgba(148, 163, 184, 0.24);
   transform: translate3d(0, calc(var(--hp) * -120px), 0);
 }
 
@@ -165,7 +165,7 @@
   height: 5px;
   translate: -50% 0;
   border-radius: 50%;
-  background: radial-gradient(closest-side, #fffbe8, rgba(255, 220, 140, 0.6) 55%, transparent);
+  background: radial-gradient(closest-side, #f8fafc, rgba(215, 224, 238, 0.6) 55%, transparent);
   filter: blur(2px);
 }
 
@@ -182,21 +182,21 @@
 .c17-blob-a {
   width: 46vw; height: 46vw;
   left: 6vw; top: 4vh;
-  background: radial-gradient(circle, rgba(242, 193, 78, 0.7), transparent 66%);
+  background: radial-gradient(circle, rgba(203, 213, 225, 0.65), transparent 66%);
   animation: c17-drift-a 18s ease-in-out infinite alternate;
 }
 
 .c17-blob-b {
   width: 40vw; height: 40vw;
   right: 4vw; top: 10vh;
-  background: radial-gradient(circle, rgba(217, 120, 42, 0.6), transparent 66%);
+  background: radial-gradient(circle, rgba(148, 163, 184, 0.55), transparent 66%);
   animation: c17-drift-b 22s ease-in-out infinite alternate;
 }
 
 .c17-blob-c {
   width: 34vw; height: 34vw;
   left: 34vw; top: 34vh;
-  background: radial-gradient(circle, rgba(255, 236, 190, 0.5), transparent 66%);
+  background: radial-gradient(circle, rgba(241, 245, 249, 0.5), transparent 66%);
   opacity: 0.22;
   animation: c17-drift-a 26s ease-in-out infinite alternate-reverse;
 }
@@ -231,16 +231,16 @@
   font-weight: 600;
   line-height: 0.92;
   letter-spacing: -0.045em;
-  /* Polished gold, with a band of white light crossing it every few seconds. */
+  /* Polished silver, with a band of white light crossing it every few seconds. */
   background:
-    linear-gradient(100deg, transparent 0%, transparent 40%, rgba(255, 252, 240, 0.95) 50%, transparent 60%, transparent 100%),
-    linear-gradient(176deg, var(--c17-gold-hi) 0%, #ffe39a 24%, var(--c17-gold) 48%, var(--c17-gold-deep) 64%, #ffe39a 86%, var(--c17-gold-hi) 100%);
+    linear-gradient(100deg, transparent 0%, transparent 40%, rgba(255, 255, 255, 0.95) 50%, transparent 60%, transparent 100%),
+    linear-gradient(176deg, var(--c17-gold-hi) 0%, #e2e8f0 24%, var(--c17-gold) 48%, var(--c17-gold-deep) 64%, #e2e8f0 86%, var(--c17-gold-hi) 100%);
   background-size: 300% 100%, 100% 100%;
   background-repeat: no-repeat;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 18px 40px rgba(242, 193, 78, 0.18));
+  filter: drop-shadow(0 18px 40px rgba(203, 213, 225, 0.2));
   animation: c17-sheen 7s cubic-bezier(0.45, 0, 0.2, 1) infinite;
 }
 
@@ -286,9 +286,9 @@
   height: 46px;
   padding: 0 24px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #ffe9a8, var(--c17-gold) 55%, #d9a03a);
-  color: #1a1206;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 10px 30px -8px rgba(242, 193, 78, 0.55);
+  background: linear-gradient(180deg, #f1f5f9, var(--c17-gold) 55%, #94a3b8);
+  color: #090d14;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 10px 30px -8px rgba(203, 213, 225, 0.45);
   font-size: 15px;
   font-weight: 600;
   text-decoration: none;
@@ -327,9 +327,9 @@
   box-shadow:
     0 0 0 1.5px rgba(255, 255, 255, 0.14),
     0 0 0 7px #0c0c0e,
-    0 0 0 8.5px rgba(255, 226, 150, 0.22),
+    0 0 0 8.5px rgba(220, 228, 242, 0.22),
     0 40px 90px -30px rgba(0, 0, 0, 0.9),
-    0 0 70px -10px rgba(242, 193, 78, 0.22);
+    0 0 70px -10px rgba(203, 213, 225, 0.22);
   transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 

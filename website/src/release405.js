@@ -41,7 +41,7 @@ export const RELEASE_405 = {
   /** Draw this release with the ColorOS-style page. */
   layout: 'coloros',
 
-  title: 'Exhale 1.0.405',
+  title: 'Sonara 1.0.405',
 
   /** The two-part line under the name, as ColorOS 17 has “超流畅 更懂你”. */
   tagline: ['Ultra fluid.', 'Knows your music.'],
@@ -180,7 +180,7 @@ export const RELEASE_405 = {
           body: 'Search puts songs ahead of videos, and the field can sit at the top of the page or stay down on the dock.',
         },
         {
-          title: '“Play … on Exhale.”',
+          title: '“Play … on Sonara.”',
           body: 'Gemini or Assistant finds the song, artist, album, playlist or genre and plays on into its radio.',
         },
       ],
@@ -278,7 +278,7 @@ export const RELEASE_405 = {
         'Chromecast.',
         'Offline mode, automatic with no internet.',
         'AMOLED black theme.',
-        'Voice: “play … on Exhale” from Gemini or Assistant.',
+        'Voice: “play … on Sonara” from Gemini or Assistant.',
         'Word-by-word lyrics on the always-on display.',
       ],
     },

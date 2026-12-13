@@ -14,7 +14,7 @@ import tailwindcss from '@tailwindcss/vite'
  * because the asset filenames are hashed and only exist after the bundle does.
  */
 const pagesFallback = () => ({
-  name: 'exhale-pages-fallback',
+  name: 'sonara-pages-fallback',
   apply: 'build',
   closeBundle() {
     const dist = resolve(import.meta.dirname, 'dist')
@@ -24,9 +24,8 @@ const pagesFallback = () => ({
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), pagesFallback()],
-  // Served from the root of a custom domain (exhale.ozyern.me), not from
-  // /Exhale/ — so the base stays '/'. If this ever moves to a project page
-  // without the CNAME, this is the one line that has to change.
+  // Served from root ('/'). If deployed under a project subpath on GitHub Pages
+  // (e.g. /Sonara/), update base to '/Sonara/' or serve from a custom domain.
   base: '/',
   build: {
     outDir: 'dist',

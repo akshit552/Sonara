@@ -3,10 +3,10 @@ import { prefersReducedMotion } from '../hooks.js'
 import './keyhero.css'
 
 /**
- * KeyHero — Flagship Exhale 506 multi-device scroll hero.
+ * KeyHero — Flagship Sonara 506 multi-device scroll hero.
  *
- * Sequence (matching Exhale 506 hero):
- * - Scroll 0.00: Fullscreen golden ribbons background with big metallic "506 Exhale" mark.
+ * Sequence (matching Sonara 506 hero):
+ * - Scroll 0.00: Fullscreen golden ribbons background with big metallic "506 Sonara" mark.
  * - Scroll 0.00 -> 0.15: Initial entrance zoom-out:
  *   Center phone appears scaled in close (scale ~2.10) framing the background,
  *   while the metallic 506 mark smoothly shrinks and dissolves into the phone's screen.
@@ -27,7 +27,7 @@ const SURROUNDING_DEVICES = [
   {
     id: 'tablet-left',
     src: '/hero/oppo_dev_tablet_left.png',
-    alt: 'Exhale music player on ROG Strix gaming laptop',
+    alt: 'Sonara music player on ROG Strix gaming laptop',
     x: '3.6%',
     y: '33.2%',
     w: '36.6%',
@@ -42,7 +42,7 @@ const SURROUNDING_DEVICES = [
   {
     id: 'tablet-right',
     src: '/hero/oppo_dev_tablet_right.png',
-    alt: 'Exhale lyrics on tablet: Manchild by Sabrina Carpenter',
+    alt: 'Sonara lyrics on tablet: Manchild by Sabrina Carpenter',
     x: '62.47%',
     y: '-2%',
     w: '37.53%',
@@ -57,7 +57,7 @@ const SURROUNDING_DEVICES = [
   {
     id: 'phone-top',
     src: '/hero/oppo_dev_phone_top.png',
-    alt: 'Exhale word-synced lyrics on landscape showcase phone',
+    alt: 'Sonara word-synced lyrics on landscape showcase phone',
     x: '16.04%',
     y: '-4%',
     w: '33.32%',
@@ -72,7 +72,7 @@ const SURROUNDING_DEVICES = [
   {
     id: 'phone-bottom',
     src: '/hero/oppo_dev_phone_bottom.png',
-    alt: 'Exhale music player on landscape showcase phone',
+    alt: 'Sonara music player on landscape showcase phone',
     x: '62.43%',
     y: '66.38%',
     w: '29.86%',
@@ -90,7 +90,7 @@ export default function KeyHero({
   id = 'overview',
   version = '506',
   fullVersion = '1.0.506',
-  name = 'Exhale',
+  name = 'Sonara',
   line = 'Silky Smooth. Knows your music.',
   title = 'Ultra fluid. Knows your music.',
   body = 'Live glass on every surface, lyrics that land on the beat, and color that follows whatever is playing. Open source, for Android 13 and newer.',
@@ -160,7 +160,7 @@ export default function KeyHero({
     <section className="kh" id={id} ref={box}>
       <div className="kh-stage">
         <div className="kh-stage-bg" aria-hidden="true" />
-        {/* Plain initial key visual at scroll 0: Big metallic 506 + Exhale on gold ribbon */}
+        {/* Plain initial key visual at scroll 0: Big metallic 506 + Sonara on gold ribbon */}
         <div className="kh-plain-kv" aria-hidden="true">
           <p className="kh-plain-num">{version}</p>
           <h1 className="kh-plain-name">{name}</h1>
@@ -205,7 +205,7 @@ export default function KeyHero({
           >
             <img
               src="/hero/oppo_dev_phone_middle.png"
-              alt="Exhale 506 on portrait flagship phone"
+              alt="Sonara 506 on portrait flagship phone"
               className="kh-mid-app"
               loading="eager"
               decoding="async"
@@ -213,7 +213,7 @@ export default function KeyHero({
           </div>
         </div>
 
-        {/* Brand Lockup & Actions — rises in directly beneath the showcase devices like Exhale 506 */}
+        {/* Brand Lockup & Actions — rises in directly beneath the showcase devices like Sonara 506 */}
         <div className="kh-brand-lockup">
           <h2 className="kh-brand-title">
             <span className="kh-brand-name">{name}</span>

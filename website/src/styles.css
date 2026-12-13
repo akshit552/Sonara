@@ -1,5 +1,5 @@
 /* =========================================================================
-   Exhale — exhale.ozyern.me
+   Sonara — website
 
    Built to Apple's rules, not to a landing-page template:
 
@@ -1454,14 +1454,6 @@ svg {
   transform: none;
 }
 
-/* A <video> is replaced content with its own intrinsic size, so without this
-   it lays out at its own aspect ratio inside the screen instead of filling it
-   the way the stills do. */
-video.phone-shot {
-  display: block;
-  background: #050507;
-}
-
 .credit {
   margin-top: 10px;
   font-size: 13px;
@@ -2517,20 +2509,20 @@ html:has(.release) {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #050507;
-  background: linear-gradient(135deg, #ffffff 0%, #ffe082 100%);
-  box-shadow: 0 0 14px rgba(255, 224, 130, 0.6), 0 2px 6px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(135deg, #ffffff 0%, #dce3ee 100%);
+  box-shadow: 0 0 14px rgba(220, 228, 242, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
   transition: transform 0.25s var(--settle);
 }
 
 .announce:hover .announce-tag {
   transform: scale(1.05);
-  box-shadow: 0 0 20px rgba(255, 224, 130, 0.85), 0 2px 8px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 20px rgba(235, 240, 250, 0.8), 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
 .announce-spark {
   width: 10px;
   height: 10px;
-  color: #ff8f00;
+  color: #64748b;
   animation: sparkPulse 2.2s ease-in-out infinite alternate;
 }
 
@@ -4057,21 +4049,21 @@ html:has(.release) {
    older rules all read the three palette tokens, so re-pointing them here
    turns every kicker, link, tag and the reading bar gold in one place. */
 .release[data-theme='gold'] {
-  --gold: #ffc21a;
-  --gold-hot: #ffe08a;
-  --gold-deep: #e58600;
+  --gold: #cbd5e1;
+  --gold-hot: #f5f7fa;
+  --gold-deep: #8792a3;
   --rose: var(--gold);
-  --ember: #ff9a1f;
-  --iris: #ffdd7a;
+  --ember: #94a3b8;
+  --iris: #e2e8f0;
 }
 
 .release[data-theme='gold'] .btn {
-  color: #1c1100;
+  color: #0b0e14;
   font-weight: 600;
   background: linear-gradient(180deg, var(--gold-hot), var(--gold) 52%, var(--gold-deep));
   box-shadow:
-    0 14px 34px -14px rgba(255, 176, 0, 0.7),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    0 14px 34px -14px rgba(203, 213, 225, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
 /* The app's glass, as the second button. */
@@ -4095,25 +4087,25 @@ html:has(.release) {
   background:
     linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.55) 100%),
     url('/media/keyart.jpg') center 30% / cover no-repeat;
-  border-color: rgba(255, 200, 80, 0.22);
+  border-color: rgba(215, 224, 238, 0.22);
 }
 
 .release[data-theme='gold'] .rl-hero-ground {
   display: none;
 }
 
-/* Each screenshot sits on a warm stage, lit from one corner the way the key
+/* Each screenshot sits on a cool silver stage, lit from one corner the way the key
    art is, rather than on the blue-to-rose sweep the other releases use. */
 .release[data-theme='gold'] .rl-chap-stage {
   background:
-    radial-gradient(90% 70% at 0% 0%, rgba(255, 194, 26, 0.34), transparent 62%),
-    radial-gradient(80% 70% at 100% 100%, rgba(229, 134, 0, 0.28), transparent 64%),
-    #120c03;
-  box-shadow: inset 0 0 0 1px rgba(255, 200, 80, 0.16);
+    radial-gradient(90% 70% at 0% 0%, rgba(203, 213, 225, 0.28), transparent 62%),
+    radial-gradient(80% 70% at 100% 100%, rgba(148, 163, 184, 0.22), transparent 64%),
+    #0b0e14;
+  box-shadow: inset 0 0 0 1px rgba(215, 224, 238, 0.16);
 }
 
 .release[data-theme='gold'] .rl-more-card:hover {
-  border-color: rgba(255, 200, 80, 0.35);
+  border-color: rgba(215, 224, 238, 0.35);
 }
 
 /* The About screen's poster, closing the page. */
@@ -4129,7 +4121,7 @@ html:has(.release) {
     radial-gradient(60% 50% at 50% 40%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.35) 100%),
     linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.5) 100%),
     url('/media/keyart.jpg') center 40% / cover no-repeat;
-  box-shadow: inset 0 0 0 1px rgba(255, 200, 80, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(215, 224, 238, 0.2);
 }
 
 .rl-poster-mark {
@@ -4206,7 +4198,7 @@ html:has(.release) {
 }
 
 .release[data-theme='gold'] .rl-chap-num {
-  -webkit-text-stroke-color: rgba(255, 194, 26, 0.45);
+  -webkit-text-stroke-color: rgba(203, 213, 225, 0.45);
 }
 
 .rl-chap-h {
@@ -4355,9 +4347,9 @@ html:has(.release) {
 .hl-card:nth-child(7n + 2) { --hl-wash: rgba(255, 138, 107, 0.38); }
 .hl-card:nth-child(7n + 3) { --hl-wash: rgba(123, 108, 255, 0.4); }
 .hl-card:nth-child(7n + 4) { --hl-wash: rgba(56, 211, 214, 0.32); }
-.hl-card:nth-child(7n + 5) { --hl-wash: rgba(255, 194, 26, 0.3); }
+.hl-card:nth-child(7n + 5) { --hl-wash: rgba(203, 213, 225, 0.28); }
 .hl-card:nth-child(7n + 6) { --hl-wash: rgba(46, 91, 214, 0.38); }
-.hl-card:nth-child(7n + 7) { --hl-wash: rgba(255, 194, 26, 0.36); }
+.hl-card:nth-child(7n + 7) { --hl-wash: rgba(226, 232, 240, 0.32); }
 
 .hl-cap {
   position: relative;
@@ -5421,124 +5413,6 @@ html:has(.release) {
   .hl-arrows { display: none; }
 }
 
-/* "Ultra fluid": the film in a framed card that grows to the full window as
-   the page scrolls, ColorOS's "smooth to the touch". --film runs 0 → 1. */
-.film {
-  --film: 0;
-  position: relative;
-  height: 230vh;
-  margin-top: clamp(80px, 12vh, 140px);
-}
-
-.film-stick {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.film-head {
-  text-align: center;
-  padding-inline: 20px;
-  margin-bottom: calc(36px * (1 - var(--film)));
-  opacity: calc(1 - var(--film) * 1.6);
-  transform: translate3d(0, calc(var(--film) * -60px), 0);
-  height: calc(150px * (1 - var(--film)));
-  overflow: visible;
-}
-
-.film-kicker {
-  margin: 0 0 10px;
-  font-size: clamp(15px, 1.4vw, 19px);
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.film-title {
-  margin: 0;
-  font-size: clamp(34px, 5.2vw, 72px);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-}
-
-.film-grad {
-  background: linear-gradient(100deg, var(--iris), #6fd6ff 30%, var(--rose) 62%, var(--ember));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.film-frame {
-  position: relative;
-  width: calc(min(1100px, 76vw) + (100vw - min(1100px, 76vw)) * var(--film));
-  height: calc(min(1100px, 76vw) * 0.5625 + (100vh - min(1100px, 76vw) * 0.5625) * var(--film));
-  border-radius: calc(34px * (1 - var(--film)));
-  overflow: hidden;
-  background: #0b0b0d;
-  border: 1px solid rgba(255, 255, 255, calc(0.12 * (1 - var(--film))));
-  box-shadow:
-    0 40px 120px -30px rgba(123, 108, 255, calc(0.55 * (1 - var(--film)))),
-    inset 0 1px 0 rgba(255, 255, 255, calc(0.25 * (1 - var(--film))));
-}
-
-.film-frame video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.film-watch {
-  position: absolute;
-  left: 50%;
-  bottom: 28px;
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 46px;
-  padding: 0 22px 0 18px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 999px;
-  font: inherit;
-  font-size: 14.5px;
-  font-weight: 600;
-  color: #fff;
-  cursor: pointer;
-  background: rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(255, 255, 255, 0.15);
-  transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2), box-shadow 0.25s ease;
-}
-
-.film-watch:hover {
-  background: rgba(255, 255, 255, 0.28);
-  border-color: rgba(255, 255, 255, 0.45);
-  transform: translateX(-50%) translateY(-2px) scale(1.04);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7), 0 0 28px rgba(255, 255, 255, 0.25);
-}
-
-.film-watch:active {
-  transform: translateX(-50%) translateY(0) scale(0.96);
-}
-
-.film-watch svg {
-  width: 16px;
-  height: 16px;
-  fill: currentColor;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .film { height: auto; }
-  .film-stick { position: static; height: auto; padding-block: 40px; }
-}
-
 /* ========================================================= performance */
 
 @supports (content-visibility: auto) {
@@ -5613,7 +5487,7 @@ html:has(.release) {
 .getit-icon {
   margin: 0 auto 28px;
   border-radius: 24px;
-  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.8), 0 0 40px -8px rgba(255, 194, 26, 0.35);
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.8), 0 0 40px -8px rgba(210, 220, 236, 0.32);
   transition: transform 0.4s var(--settle), box-shadow 0.4s var(--ease);
   animation: floatLogo 6s ease-in-out infinite alternate;
   will-change: transform;
@@ -5621,7 +5495,7 @@ html:has(.release) {
 
 .getit-icon:hover {
   transform: scale(1.08) rotate(1.5deg);
-  box-shadow: 0 24px 54px -10px rgba(0, 0, 0, 0.9), 0 0 54px -2px rgba(255, 194, 26, 0.65);
+  box-shadow: 0 24px 54px -10px rgba(0, 0, 0, 0.9), 0 0 54px -2px rgba(235, 242, 252, 0.55);
 }
 
 @keyframes floatLogo {
@@ -5695,7 +5569,7 @@ main {
   left: -8%;
   width: 650px;
   height: 650px;
-  background: radial-gradient(circle, #ffb300 0%, rgba(255, 179, 0, 0.4) 45%, transparent 70%);
+  background: radial-gradient(circle, #cbd5e1 0%, rgba(203, 213, 225, 0.35) 45%, transparent 70%);
   animation: orbDrift1 18s ease-in-out infinite alternate;
 }
 
@@ -5945,18 +5819,6 @@ main {
 
   .topbar {
     height: 38px;
-  }
-
-  .film-stick {
-    padding-block: 20px;
-  }
-
-  .film-head {
-    margin-bottom: 12px;
-  }
-
-  .film-title {
-    font-size: clamp(22px, 5vh, 32px);
   }
 
   .tour-lyrics {

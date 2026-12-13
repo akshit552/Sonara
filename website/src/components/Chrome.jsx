@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useScrolled } from '../hooks.js'
 import { Link } from '../router.jsx'
-import { MAINTAINER, RELEASES, REPO, TELEGRAM, TELEGRAM_CHANNEL } from '../content.js'
+import { BUY_ME_A_TEA, MAINTAINER, MAINTAINERS, RELEASES, REPO } from '../content.js'
 import { LATEST_RELEASE as RELEASE } from '../releases.js'
-import { DownloadIcon, GithubIcon, Mark, TelegramIcon } from '../icons.jsx'
+import { DownloadIcon, GithubIcon, Mark } from '../icons.jsx'
 
 export const RELEASE_PATH = `/release/${RELEASE.version}`
 
@@ -37,7 +37,7 @@ export function AnnounceBar() {
           New
         </span>
         <span className="announce-text">
-          <strong className="announce-ver">Exhale {RELEASE.version}</strong>
+          <strong className="announce-ver">Sonara {RELEASE.version}</strong>
           <span className="announce-sep" aria-hidden="true">—</span>
           <span className="announce-body">Live glass, word-synced lyrics & now on Windows Desktop</span>
         </span>
@@ -73,7 +73,7 @@ export function TopBar() {
     <div className={`topbar ${scrolled ? 'topbar-scrolled' : ''}`}>
       <div className="topbar-glow" aria-hidden="true" />
       <nav className="topbar-inner" aria-label="Project">
-        <Link className="wordmark" to="/" aria-label="Exhale, home">
+        <Link className="wordmark" to="/" aria-label="Sonara, home">
           <Mark />
         </Link>
         <a href={RELEASES} target="_blank" rel="noreferrer">
@@ -93,33 +93,27 @@ export function TopBar() {
         </Link>
         <a
           className="hide-sm"
-          href={`${REPO}/blob/master/CONTRIBUTING.md`}
+          href={`${REPO}/blob/main/.github/CONTRIBUTING.md`}
           target="_blank"
           rel="noreferrer"
         >
           Contributing
         </a>
-        <a href={`${REPO}/blob/master/LICENSE`} target="_blank" rel="noreferrer">
+        <a href={`${REPO}/blob/main/LICENSE`} target="_blank" rel="noreferrer">
           GPL-3.0
+        </a>
+        <a href={BUY_ME_A_TEA} target="_blank" rel="noreferrer">
+          Buy Me a Tea
         </a>
         <a className="topicon" href={REPO} target="_blank" rel="noreferrer" aria-label="Source on GitHub">
           <GithubIcon />
         </a>
         <a
           className="topicon"
-          href={TELEGRAM_CHANNEL}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Exhale on Telegram"
-        >
-          <TelegramIcon />
-        </a>
-        <a
-          className="topicon"
           href={RELEASES}
           target="_blank"
           rel="noreferrer"
-          aria-label="Download the APK"
+          aria-label="Download Sonara"
         >
           <DownloadIcon />
         </a>
@@ -140,13 +134,13 @@ export function SiteFooter({ onNotes }) {
     <footer className="footer">
       <div className="shell">
         <div className="footer-mark">
-          <img src="/logo.png" alt="Exhale" width="30" height="30" />
-          Exhale
+          <img src="/logo.png" alt="Sonara" width="30" height="30" />
+          Sonara
         </div>
 
         <div className="footer-grid">
           <div>
-            <h4>Exhale</h4>
+            <h4>Sonara</h4>
             <ul>
               <li>
                 <Link to="/">Overview</Link>
@@ -169,7 +163,7 @@ export function SiteFooter({ onNotes }) {
             <h4>This release</h4>
             <ul>
               <li>
-                <Link to={RELEASE_PATH}>Exhale {RELEASE.version}</Link>
+                <Link to={RELEASE_PATH}>Sonara {RELEASE.version}</Link>
               </li>
               {onNotes ? (
                 <li>
@@ -179,7 +173,7 @@ export function SiteFooter({ onNotes }) {
                 </li>
               ) : null}
               <li>
-                <a href={`${REPO}/blob/master/CHANGELOG.md`} target="_blank" rel="noreferrer">
+                <a href={`${REPO}/releases`} target="_blank" rel="noreferrer">
                   Full changelog
                 </a>
               </li>
@@ -207,18 +201,13 @@ export function SiteFooter({ onNotes }) {
                 <Link to="/support">Support</Link>
               </li>
               <li>
-                <a href={TELEGRAM_CHANNEL} target="_blank" rel="noreferrer">
-                  Telegram channel
-                </a>
-              </li>
-              <li>
                 <a href={`${REPO}/issues`} target="_blank" rel="noreferrer">
                   Open issues
                 </a>
               </li>
               <li>
                 <a
-                  href={`${REPO}/blob/master/CONTRIBUTING.md`}
+                  href={`${REPO}/blob/main/.github/CONTRIBUTING.md`}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -257,23 +246,24 @@ export function SiteFooter({ onNotes }) {
             </ul>
           </div>
           <div>
-            <h4>Maintainer</h4>
+            <h4>Maintainers</h4>
             <ul>
               <li>
-                {MAINTAINER.name} — {MAINTAINER.role}
-              </li>
-              <li>
-                <a href={REPO.replace(/\/exhale$/i, '')} target="_blank" rel="noreferrer">
-                  GitHub {MAINTAINER.handle}
+                <a href={MAINTAINERS[0].url} target="_blank" rel="noreferrer">
+                  {MAINTAINERS[0].name}
+                </a>
+                {' & '}
+                <a href={MAINTAINERS[1].url} target="_blank" rel="noreferrer">
+                  {MAINTAINERS[1].name}
                 </a>
               </li>
               <li>
-                <a href={TELEGRAM} target="_blank" rel="noreferrer">
-                  Telegram {MAINTAINER.handle}
+                <a href={BUY_ME_A_TEA} target="_blank" rel="noreferrer">
+                  Buy Me a Tea
                 </a>
               </li>
               <li>
-                <a href={`${REPO}/blob/master/CODE_OF_CONDUCT.md`} target="_blank" rel="noreferrer">
+                <a href={`${REPO}/blob/main/CODE_OF_CONDUCT.md`} target="_blank" rel="noreferrer">
                   Code of conduct
                 </a>
               </li>
@@ -283,7 +273,7 @@ export function SiteFooter({ onNotes }) {
 
         <div className="footer-legal">
           <p>
-            © {year} ozyern. Exhale is free software under the GNU GPL v3, built on
+            © {year} {MAINTAINER.name}. Sonara is free software under the GNU GPL v3, built on
             the work of OpenTune.
           </p>
           <p>

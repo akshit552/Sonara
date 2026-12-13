@@ -159,15 +159,14 @@ is planned, it does not.
 ## Deployment
 
 `.github/workflows/website.yml` builds and publishes to GitHub Pages on any
-push to `master` that touches `website/**`.
+push to `main` that touches `website/**`.
 
 Two things have to be set up once, outside this repo:
 
 1. **Repo → Settings → Pages → Source: GitHub Actions.**
-2. **DNS:** a `CNAME` record for `sonara` pointing at `ozyern.github.io.`
-   `public/CNAME` already carries the domain into the build, so Pages keeps
-   the custom domain across deploys. Tick *Enforce HTTPS* once the certificate
-   is issued.
+2. **DNS (optional custom domain):** add a `CNAME` record pointing at `akshit552.github.io.`
+   and a `public/CNAME` file if deploying to a custom domain. Tick *Enforce HTTPS*
+   once the certificate is issued.
 
 If the site is ever served from a project path instead of the custom domain,
 `base` in `vite.config.js` is the one line that changes.

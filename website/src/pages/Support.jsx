@@ -289,7 +289,7 @@ function Faq() {
         <h2 className="headline-sm">Most of it is already known</h2>
         <p className="sp-sec-dek">
           These are the questions that actually arrive, with the real answers —
-          including the ones where the honest answer is that Exhale cannot do it
+          including the ones where the honest answer is that Sonara cannot do it
           and here is why.
         </p>
       </div>
@@ -324,10 +324,10 @@ function Process() {
     <section className="sp-process">
       <div className="sp-sec-head reveal">
         <p className="kicker">After you send it</p>
-        <h2 className="headline-sm">One person reads these</h2>
+        <h2 className="headline-sm">Maintainers read these</h2>
         <p className="sp-sec-dek">
-          Not a queue, not a bot, and not a team taking shifts. Worth knowing
-          what that means for how long it takes.
+          Not a queue, not a bot, and not an automated triage script. Worth
+          knowing what that means for how long it takes.
         </p>
       </div>
 
@@ -446,7 +446,7 @@ export default function Support() {
             </a>
             <a
               className="rl-more-card"
-              href={`${REPO}/blob/master/CHANGELOG.md`}
+              href={`${REPO}/releases`}
               target="_blank"
               rel="noreferrer"
             >
@@ -459,7 +459,7 @@ export default function Support() {
             </a>
             <a
               className="rl-more-card"
-              href={`${REPO}/blob/master/CONTRIBUTING.md`}
+              href={`${REPO}/blob/main/.github/CONTRIBUTING.md`}
               target="_blank"
               rel="noreferrer"
             >

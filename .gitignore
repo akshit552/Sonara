@@ -203,3 +203,6 @@ apk-out/
 
 # Each version's release notes ship inside the app.
 !app/src/main/assets/changelogs/*.md
+
+# Netlify local state
+.netlify/

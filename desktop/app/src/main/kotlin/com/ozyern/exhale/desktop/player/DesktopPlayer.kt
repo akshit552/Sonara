@@ -102,6 +102,17 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     private val _position = MutableStateFlow(0.0)
     val position: StateFlow<Double> = _position.asStateFlow()
 
+    private val _positionReading = MutableStateFlow(
+        com.ozyern.exhale.desktop.lyrics.PositionReading(0L, System.nanoTime()),
+    )
+    val positionReading: StateFlow<com.ozyern.exhale.desktop.lyrics.PositionReading> = _positionReading.asStateFlow()
+
+    private fun publishPosition(seconds: Double) {
+        val now = System.nanoTime()
+        _position.value = seconds
+        _positionReading.value = com.ozyern.exhale.desktop.lyrics.PositionReading((seconds * 1000.0).toLong(), now)
+    }
+
     private val _buffered = MutableStateFlow(0.0)
 
     /** How far the stream has been fetched, in seconds. Everything past it is not there to seek to yet. */
@@ -121,6 +132,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     @Volatile private var normalizationDb = 0.0
     @Volatile private var fade = 1.0
     @Volatile private var autoplaySeedId: String? = null
+    @Volatile private var pendingSeekTargetSec: Double? = null
+    @Volatile private var pendingSeekUntilNanos: Long = 0L
     private var lastPersistAt = 0L
     private var unshuffled: List<SongItem>? = null
 
@@ -311,7 +324,16 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             // mpv's clock is the video's in video mode; everything else (the bar, the lyrics) runs on
             // the song's, which starts the length of the video's intro later.
             val songSeconds = (seconds - videoOffsetSec).coerceAtLeast(0.0)
-            _position.value = songSeconds
+            val seekTarget = pendingSeekTargetSec
+            if (seekTarget != null) {
+                if (kotlin.math.abs(songSeconds - seekTarget) < 1.5 || System.nanoTime() > pendingSeekUntilNanos) {
+                    pendingSeekTargetSec = null
+                    pendingSeekUntilNanos = 0L
+                } else {
+                    return
+                }
+            }
+            publishPosition(songSeconds)
             _buffered.value = ((deck.bufferedTo() ?: 0.0) - videoOffsetSec).coerceAtLeast(0.0)
             scope.launch {
                 if (deck !== mpv) return@launch
@@ -412,7 +434,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             automixEngine.positionMs.collect { ms ->
                 if (!activeEngineIsAutomix) return@collect
                 val posSec = ms / 1000.0
-                _position.value = posSec
+                publishPosition(posSec)
                 if (_state.value.isPlaying && listenSong != null) {
                     val now = System.nanoTime()
                     if (lastListenTick != 0L) listenedMs += ((now - lastListenTick) / 1_000_000L).coerceIn(0L, 1_000L)
@@ -974,7 +996,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             applyVolume()
 
             val isHiRes = stream.lossless && ((stream.sampleRate ?: 0) > 48_000 || (stream.bitDepth ?: 0) > 16 || stream.describe().contains("HI_RES", true))
-            _position.value = inDeck.position() ?: 0.0
+            publishPosition(inDeck.position() ?: 0.0)
             _buffered.value = inDeck.bufferedTo() ?: 0.0
             _state.update {
                 it.copy(
@@ -1164,7 +1186,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 seekGeneration = if (jumped) it.seekGeneration + 1 else it.seekGeneration,
             )
         }
-        _position.value = positionSeconds
+        publishPosition(positionSeconds)
         remoteClock?.cancel()
         // The other device's clock, carried on here between its messages.
         if (playing) {
@@ -1174,7 +1196,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                     delay(200)
                     val now = System.nanoTime()
                     val next = _position.value + (now - last) / 1e9
-                    _position.value = if (duration > 0) next.coerceAtMost(duration) else next
+                    publishPosition(if (duration > 0) next.coerceAtMost(duration) else next)
                     last = now
                 }
             }
@@ -1205,7 +1227,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         // device, and shows here once it reports back. "Play here" is how the music moves over.
         remote?.let { source ->
             _state.update { it.copy(queue = queue, index = index) }
-            _position.value = startAtSeconds ?: 0.0
+            publishPosition(startAtSeconds ?: 0.0)
             source.playThere(queue, index)
             return
         }
@@ -1268,7 +1290,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 error = null,
             )
         }
-        _position.value = startAt ?: 0.0
+        publishPosition(startAt ?: 0.0)
         _buffered.value = 0.0
         // A new song starts on its own clock; video mode sets its offset again once it knows it.
         if (videoOffsetSec != 0.0) {
@@ -1652,14 +1674,14 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     fun seekTo(seconds: Double) {
         if (remote != null) {
-            _position.value = seconds
+            publishPosition(seconds)
             _state.update { it.copy(seekGeneration = it.seekGeneration + 1) }
             forward(ConnectAction.SEEK, (seconds * 1000).toLong().coerceAtLeast(0))
             return
         }
         val current = _state.value
         if (current.current == null) return
-        _position.value = seconds
+        publishPosition(seconds)
         _state.update { it.copy(seekGeneration = it.seekGeneration + 1) }
         if (loadedSongId != current.current?.id) return
         if (activeEngineIsAutomix) {
@@ -1667,6 +1689,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             return
         }
         cancelAutomixHandoff()
+        pendingSeekTargetSec = seconds
+        pendingSeekUntilNanos = System.nanoTime() + 350_000_000L
         mpv.seekTo(seconds + videoOffsetSec)
     }
 
@@ -1716,14 +1740,14 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                         load(nextIdx)
                     } else {
                         _state.update { it.copy(isPlaying = false) }
-                        _position.value = 0.0
+                        publishPosition(0.0)
                         _buffered.value = 0.0
                     }
                 }
             }
             else -> {
                 _state.update { it.copy(isPlaying = false) }
-                _position.value = 0.0
+                publishPosition(0.0)
                 _buffered.value = 0.0
             }
         }
@@ -1982,7 +2006,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 durationSeconds = saved.songs[saved.index].duration?.toDouble() ?: 0.0,
             )
         }
-        _position.value = saved.positionSeconds
+        publishPosition(saved.positionSeconds)
     }
 
     /** Writes down how long the song that's ending was heard, if it was heard long enough to count. */

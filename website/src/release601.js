@@ -23,9 +23,9 @@ export const RELEASE_601 = {
   /** The light behind the hero's devices. */
   heroImage: '/hero/banner-bg-601.png',
 
-  title: 'Exhale 1.0.601',
+  title: 'Sonara 1.0.601',
   tagline: ['One library.', 'Every screen you own.'],
-  dek: 'Your phone, your PC and now your watch play as one: start a song on one, see it live on the others with its lyrics in step, and send it wherever you are. A new Exhale, rebuilt from the ground up, that keeps everything you had.',
+  dek: 'Your phone, your PC and now your watch play as one: start a song on one, see it live on the others with its lyrics in step, and send it wherever you are. A new Sonara, rebuilt from the ground up, that keeps everything you had.',
 
   eyebrow: 'Now on Wear OS',
 
@@ -48,10 +48,10 @@ export const RELEASE_601 = {
   ],
 
   connect: {
-    eyebrow: 'Exhale Connect',
+    eyebrow: 'Sonara Connect',
     intro: 'Phone. PC. Watch.',
     line: 'Start it anywhere. Hear it where you are.',
-    lede: 'Pair your phone with Exhale for Windows once, on the same Wi-Fi, and the two find each other by themselves from then on. Whatever plays on one shows on the other, live, with its progress and lyrics in step — and either one is a remote for the other.',
+    lede: 'Pair your phone with Sonara for Windows once, on the same Wi-Fi, and the two find each other by themselves from then on. Whatever plays on one shows on the other, live, with its progress and lyrics in step — and either one is a remote for the other.',
     beats: [
       { k: 'Live', t: 'The other device’s song, in your player.', b: 'When your PC is playing, your phone’s own player shows it: the cover, the progress, the lyrics, and “On your PC” under the artist. The same the other way round.' },
       { k: 'Remote', t: 'Every control reaches the device that plays.', b: 'Play, pause, skip and seek from the phone and the PC answers; from the PC and the phone does. Pick a new song on either and it plays on the device that is playing.' },
@@ -63,7 +63,7 @@ export const RELEASE_601 = {
   },
 
   watch: {
-    eyebrow: 'Exhale for Wear OS',
+    eyebrow: 'Sonara for Wear OS',
     line: 'On your wrist. Or out of it.',
     beats: [
       { k: 'Now Playing', t: 'Your music, at a glance.', b: 'The song from your phone or your PC, its cover washed across the watch face, play, skip and the crown for volume.' },
@@ -100,7 +100,7 @@ export const RELEASE_601 = {
     eyebrow: 'Lyrics',
     line: ['Still', 'I', 'choose', 'to', 'be', 'in', 'love', 'with', 'you'],
     beats: [
-      { k: 'Every source', t: 'Asked the way Exhale for Windows asks.', b: 'More songs find timed lyrics, and the right ones.' },
+      { k: 'Every source', t: 'Asked the way Sonara for Windows asks.', b: 'More songs find timed lyrics, and the right ones.' },
       { k: 'Romanized', t: 'Read along in any script.', b: 'Lyrics in other scripts come romanized by default.' },
       { k: 'Duets', t: 'Who sings what.', b: 'Duet lines sit left and right, with the singer marked.' },
     ],
@@ -108,7 +108,7 @@ export const RELEASE_601 = {
 
   update: {
     eyebrow: 'Updating',
-    line: 'A new Exhale. Everything you had.',
+    line: 'A new Sonara. Everything you had.',
     beats: [
       { k: 'Seamless', t: 'An ordinary update.', b: 'Install 1.0.601 over 1.0.506 like any update. Your library, playlists, likes, history, lyrics and downloads come across on first launch, and so do your settings and your YouTube sign-in.' },
       { k: 'Safe', t: 'A copy is kept first.', b: 'Before your library is brought into the new app, an untouched copy is put aside, so an update that is interrupted can never cost you it.' },
@@ -118,7 +118,7 @@ export const RELEASE_601 = {
 
   everything: [
     {
-      group: 'Exhale Connect',
+      group: 'Sonara Connect',
       items: [
         'Pair once; the phone and PC reconnect by themselves on the same Wi-Fi',
         'The other device’s song, progress and lyrics live in your own player',

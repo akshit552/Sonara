@@ -62,7 +62,7 @@ export default function Changelog({ open, onClose }) {
         <header className="notes-head">
           <div>
             <p className="notes-eyebrow">What changed</p>
-            <h2 id="notes-title">Exhale {release.version}</h2>
+            <h2 id="notes-title">Sonara {release.version}</h2>
             <p className="notes-date">
               {release.date} · {release.tag}
             </p>
@@ -108,8 +108,8 @@ export default function Changelog({ open, onClose }) {
 
           <p className="notes-foot">
             Every fix, with the reason it broke, is in{' '}
-            <a href={`${REPO}/blob/master/CHANGELOG.md`} target="_blank" rel="noreferrer">
-              CHANGELOG.md
+            <a href={`${REPO}/releases`} target="_blank" rel="noreferrer">
+              GitHub Releases
             </a>
             . The same notes are in the app under Settings → Updates.
           </p>

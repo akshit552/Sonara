@@ -47,6 +47,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -66,6 +68,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -100,6 +103,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -116,8 +120,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
@@ -136,7 +142,10 @@ import androidx.compose.runtime.DisposableEffect
 import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.data.Settings
+import com.ozyern.exhale.desktop.lyrics.DesktopLyricsStore
+import com.ozyern.exhale.desktop.lyrics.DesktopRomanizer
 import com.ozyern.exhale.desktop.lyrics.Lyrics
+import com.ozyern.exhale.desktop.lyrics.LyricsParser
 import com.ozyern.exhale.desktop.lyrics.LyricsRepository
 import com.ozyern.exhale.desktop.lyrics.LyricsSync
 import com.ozyern.exhale.desktop.player.AudioOutputStatus
@@ -146,6 +155,7 @@ import com.ozyern.exhale.desktop.player.ImmersiveFormat
 import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.player.RepeatMode
 import com.ozyern.exhale.desktop.ui.AmbientGlow
+import com.ozyern.exhale.desktop.ui.AppToast
 import com.ozyern.exhale.desktop.ui.EqualizerBars
 import com.ozyern.exhale.desktop.ui.FluidArtwork
 import com.ozyern.exhale.desktop.ui.LoadingRing
@@ -158,6 +168,7 @@ import com.ozyern.exhale.desktop.ui.fluidBackgroundAvailable
 import com.ozyern.exhale.desktop.ui.formatTime
 import com.ozyern.exhale.desktop.ui.glass.glassPlate
 import com.ozyern.exhale.desktop.ui.rememberArtworkColors
+import com.ozyern.exhale.desktop.ui.typingField
 import com.ozyern.exhale.desktop.ui.rememberPosition
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
 import com.ozyern.exhale.desktop.ui.shell.LocalTitleBarHeight
@@ -226,8 +237,16 @@ fun FullPlayer(
     var panel by remember { mutableStateOf(initialPanel) }
     // The frame-by-frame lyrics clock runs only while lyrics are showing; otherwise it redrew the whole
     // player at the display's full rate for nothing.
-    val smoothPosition = rememberSmoothPositionMs(state, player.position, active = active && panel == PlayerPanel.Lyrics)
+    val smoothPosition = rememberSmoothPositionMs(
+        state,
+        player.position,
+        active = active && ((panel == PlayerPanel.Lyrics && settings.lyricsStyle != "MELODY") || settings.lyricsPreviewStrip),
+        positionReading = player.positionReading,
+        seekGeneration = state.seekGeneration,
+    )
     var menuOpen by remember { mutableStateOf(false) }
+    var editLyricsOpen by remember(song.id) { mutableStateOf(false) }
+    var searchLyricsOpen by remember(song.id) { mutableStateOf(false) }
     // Settings → Lyrics → Open lyrics as: full screen starts lyrics that way when opened from the dock.
     var fullLyrics by remember { mutableStateOf(initialPanel == PlayerPanel.Lyrics && settings.lyricsView == "FULL") }
     // The player stays composed between opens (building it at the start of the morph was the hitch), so
@@ -241,6 +260,8 @@ fun FullPlayer(
             panel = PlayerPanel.None
             fullLyrics = false
             menuOpen = false
+            editLyricsOpen = false
+            searchLyricsOpen = false
             if (focused) focusManager.clearFocus()
         }
     }
@@ -253,13 +274,15 @@ fun FullPlayer(
     }
     val songNudge = LyricsSync.offsetFor(song.id)
     val lyricOffset = settings.lyricsOffsetMs + songNudge
+    val lyricsRevision = DesktopLyricsStore.revisionFor(song.id)
+    val romanizeSong = DesktopLyricsStore.isRomanizeEnabled(song.id, settings.lyricsRomanize)
 
     // Asked again once the song's length is known. Plenty of songs arrive without one — anything off
     // Home or a radio — and the sources that match on runtime have nothing to match against until
     // then, so the first answer is the poor one and this is where the good one arrives.
     val durationKnown = state.durationSeconds > 0
-    val lyrics by produceState<Lyrics?>(initialValue = null, song.id, durationKnown) {
-        if (!durationKnown) value = null
+    val lyrics by produceState<Lyrics?>(initialValue = null, song.id, durationKnown, lyricsRevision) {
+        if (!durationKnown || lyricsRevision > 0) value = null
         value = LyricsRepository.lyricsFor(song, state.durationSeconds.toInt())
     }
 
@@ -300,6 +323,14 @@ fun FullPlayer(
             .focusable()
             .onPreviewKeyEvent {
                 if (!active || it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (editLyricsOpen || searchLyricsOpen) {
+                    if (it.key == Key.Escape) {
+                        editLyricsOpen = false
+                        searchLyricsOpen = false
+                        return@onPreviewKeyEvent true
+                    }
+                    return@onPreviewKeyEvent false
+                }
                 when (it.key) {
                     Key.Escape -> {
                         when {
@@ -375,6 +406,8 @@ fun FullPlayer(
                         position = smoothPosition,
                         lyricOffset = lyricOffset,
                         nudged = songNudge != 0L,
+                        romanize = romanizeSong,
+                        onToggleRomanize = { DesktopLyricsStore.setRomanizeOverride(song.id, !romanizeSong) },
                         onNudge = ::nudge,
                         onResetNudge = { LyricsSync.reset(song.id) },
                         onArtworkBounds = onArtworkBounds,
@@ -390,6 +423,8 @@ fun FullPlayer(
                         position = smoothPosition,
                         lyricOffset = lyricOffset,
                         nudged = songNudge != 0L,
+                        romanize = romanizeSong,
+                        onToggleRomanize = { DesktopLyricsStore.setRomanizeOverride(song.id, !romanizeSong) },
                         onNudge = ::nudge,
                         onResetNudge = { LyricsSync.reset(song.id) },
                         lyricsLeft = settings.lyricsSide == "LEFT",
@@ -413,7 +448,29 @@ fun FullPlayer(
             enter = fadeIn(tween(160)) + scaleIn(spring(0.72f, 420f), initialScale = 0.86f, transformOrigin = TransformOrigin(1f, 0f)),
             exit = fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.92f, transformOrigin = TransformOrigin(1f, 0f)),
         ) {
-            PlayerMenu(song, state, player, onDismiss = { menuOpen = false })
+            PlayerMenu(
+                song = song,
+                state = state,
+                player = player,
+                lyrics = lyrics,
+                romanize = romanizeSong,
+                onToggleRomanize = { DesktopLyricsStore.setRomanizeOverride(song.id, !romanizeSong) },
+                onRefetchLyrics = {
+                    LyricsRepository.invalidate(song.id)
+                    DesktopLyricsStore.bumpRevision(song.id)
+                    AppToast.show("Refreshing lyrics…")
+                    menuOpen = false
+                },
+                onSearchLyrics = {
+                    menuOpen = false
+                    searchLyricsOpen = true
+                },
+                onEditLyrics = {
+                    menuOpen = false
+                    editLyricsOpen = true
+                },
+                onDismiss = { menuOpen = false },
+            )
         }
         AnimatedVisibility(
             visible = syncShownAt > 0L,
@@ -422,6 +479,12 @@ fun FullPlayer(
             exit = fadeOut(tween(220)),
         ) {
             SyncToast(lyricOffset)
+        }
+        if (editLyricsOpen) {
+            EditLyricsModal(song = song, lyrics = lyrics, onDismiss = { editLyricsOpen = false })
+        }
+        if (searchLyricsOpen) {
+            SearchLyricsModal(song = song, durationSeconds = state.durationSeconds.toInt(), onDismiss = { searchLyricsOpen = false })
         }
     }
     }
@@ -440,6 +503,8 @@ private fun SplitPlayer(
     position: State<Long>,
     lyricOffset: Long,
     nudged: Boolean,
+    romanize: Boolean,
+    onToggleRomanize: () -> Unit,
     onNudge: (Long) -> Unit,
     onResetNudge: () -> Unit,
     lyricsLeft: Boolean,
@@ -465,12 +530,12 @@ private fun SplitPlayer(
         val art = minOf(columnWidth, maxHeight - 360.dp).coerceIn(200.dp, 560.dp)
 
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            if (lyricsLeft) PanelSlot(panelFraction, shownPanel, state, player, lyrics, position, lyricOffset, nudged, onNudge, onResetNudge, leading = true)
+            if (lyricsLeft) PanelSlot(panelFraction, shownPanel, state, player, lyrics, position, lyricOffset, nudged, romanize, onToggleRomanize, onNudge, onResetNudge, leading = true)
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 // Title, progress, controls and volume line up under the cover, as the Music app sets them.
-                NowPlayingColumn(state, player, art, art, dismissGesture, onArtworkBounds, artworkAlpha, panel, onToggle, onMore)
+                NowPlayingColumn(state, player, art, art, dismissGesture, onArtworkBounds, artworkAlpha, panel, lyrics, position, lyricOffset, romanize, onToggle, onMore)
             }
-            if (!lyricsLeft) PanelSlot(panelFraction, shownPanel, state, player, lyrics, position, lyricOffset, nudged, onNudge, onResetNudge, leading = false)
+            if (!lyricsLeft) PanelSlot(panelFraction, shownPanel, state, player, lyrics, position, lyricOffset, nudged, romanize, onToggleRomanize, onNudge, onResetNudge, leading = false)
         }
     }
 }
@@ -485,6 +550,8 @@ private fun RowScope.PanelSlot(
     position: State<Long>,
     lyricOffset: Long,
     nudged: Boolean,
+    romanize: Boolean,
+    onToggleRomanize: () -> Unit,
     onNudge: (Long) -> Unit,
     onResetNudge: () -> Unit,
     leading: Boolean,
@@ -517,8 +584,14 @@ private fun RowScope.PanelSlot(
                     modifier = Modifier.fillMaxSize(),
                     offsetMs = lyricOffset,
                     nudged = nudged,
+                    isPlaying = state.isPlaying,
+                    romanize = romanize,
+                    onToggleRomanize = onToggleRomanize,
                     onNudge = onNudge,
                     onResetNudge = onResetNudge,
+                    positionReading = player.positionReading,
+                    seekGeneration = state.seekGeneration,
+                    trackKey = state.current?.id ?: "",
                 )
             }
         }
@@ -539,6 +612,8 @@ private fun FullScreenLyrics(
     position: State<Long>,
     lyricOffset: Long,
     nudged: Boolean,
+    romanize: Boolean,
+    onToggleRomanize: () -> Unit,
     onNudge: (Long) -> Unit,
     onResetNudge: () -> Unit,
     onArtworkBounds: (Rect) -> Unit,
@@ -558,8 +633,14 @@ private fun FullScreenLyrics(
                 anchor = 0.34f,
                 offsetMs = lyricOffset,
                 nudged = nudged,
+                isPlaying = state.isPlaying,
+                romanize = romanize,
+                onToggleRomanize = onToggleRomanize,
                 onNudge = onNudge,
                 onResetNudge = onResetNudge,
+                positionReading = player.positionReading,
+                seekGeneration = state.seekGeneration,
+                trackKey = song.id,
             )
         }
         Spacer(Modifier.height(16.dp))
@@ -704,6 +785,10 @@ private fun NowPlayingColumn(
     onArtworkBounds: (Rect) -> Unit,
     artworkAlpha: () -> Float,
     panel: PlayerPanel,
+    lyrics: Lyrics?,
+    position: State<Long>,
+    lyricOffset: Long,
+    romanize: Boolean,
     onToggle: (PlayerPanel) -> Unit,
     onMore: () -> Unit,
 ) {
@@ -771,7 +856,37 @@ private fun NowPlayingColumn(
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        if (settings.lyricsPreviewStrip && lyrics is Lyrics.Synced && panel != PlayerPanel.Lyrics) {
+            val activeText by remember(lyrics.lines, lyricOffset, romanize, settings.lyricsRomanizeAsMain) {
+                derivedStateOf {
+                    val idx = LyricsParser.currentIndex(lyrics.lines, position.value + lyricOffset)
+                    val line = lyrics.lines.getOrNull(idx)?.takeIf { it.text.isNotBlank() } ?: return@derivedStateOf ""
+                    if (romanize && settings.lyricsRomanizeAsMain) {
+                        line.romanizedText ?: DesktopRomanizer.romanize(line.text) ?: line.text
+                    } else {
+                        line.text
+                    }
+                }
+            }
+            if (activeText.isNotBlank()) {
+                Text(
+                    activeText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onToggle(PlayerPanel.Lyrics) }
+                        .padding(vertical = 4.dp),
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+        }
         Column(Modifier.reveal(0.5f, 20.dp)) { ProgressSection(state, player, settings) }
         Spacer(Modifier.height(4.dp))
         Box(Modifier.reveal(0.56f, 22.dp)) { TransportRow(state, player) }
@@ -1452,8 +1567,20 @@ private fun QueueRow(song: SongItem, player: DesktopPlayer, current: Boolean, pa
 }
 
 /** The player menu, as a card off the More button. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlayer, onDismiss: () -> Unit) {
+internal fun PlayerMenu(
+    song: SongItem,
+    state: PlayerState,
+    player: DesktopPlayer,
+    lyrics: Lyrics? = null,
+    romanize: Boolean = false,
+    onToggleRomanize: () -> Unit = {},
+    onRefetchLyrics: () -> Unit = {},
+    onSearchLyrics: () -> Unit = {},
+    onEditLyrics: () -> Unit = {},
+    onDismiss: () -> Unit,
+) {
     val settings = LocalSettings.current
     val sleepAt by player.sleepTimerEndsAt.collectAsState()
     val sleepAtEndOfSong by player.sleepAtEndOfSong.collectAsState()
@@ -1637,6 +1764,58 @@ internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlaye
         }
 
         com.ozyern.exhale.desktop.ui.MenuDivider()
+        SettingRow(
+            TransportIcons.Lyrics,
+            "Lyrics Style",
+            lyricsStyleLabel(settings.lyricsStyle),
+            open == "lyrics_style",
+            { toggle("lyrics_style") },
+        ) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                LyricsStyleLabels.forEach { (id, label) ->
+                    val selected = settings.lyricsStyle == id
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f))
+                            .border(
+                                0.6.dp,
+                                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.1f),
+                                RoundedCornerShape(8.dp),
+                            )
+                            .clickable { AppSettings.update { it.copy(lyricsStyle = id) } }
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                    ) {
+                        Text(label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = Color.White)
+                    }
+                }
+            }
+        }
+        com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.Language, if (romanize) "Disable Romanization" else "Romanize Lyrics") {
+            onToggleRomanize()
+            onDismiss()
+        }
+        com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.Update, "Refetch Lyrics", onClick = onRefetchLyrics)
+        com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.Search, "Search Lyrics / Switch Source", onClick = onSearchLyrics)
+        com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.TextFields, "Edit Lyrics", onClick = onEditLyrics)
+        if (lyrics is Lyrics.Synced || lyrics is Lyrics.Plain) {
+            com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.Copy, "Copy Lyrics") {
+                val body = when (lyrics) {
+                    is Lyrics.Synced -> lyrics.lines.filter { it.text.isNotBlank() }.joinToString("\n") { it.text }
+                    is Lyrics.Plain -> lyrics.lines.joinToString("\n")
+                    else -> ""
+                }
+                val payload = "${song.title} — ${song.artists.joinToString { it.name }}\n\n$body\n\n$shareLink"
+                runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(payload), null) }
+                AppToast.show("Lyrics copied")
+                onDismiss()
+            }
+        }
+
+        com.ozyern.exhale.desktop.ui.MenuDivider()
         com.ozyern.exhale.desktop.ui.MacMenuRow(NavIcons.Link, "Copy Link") {
             runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(shareLink), null) }
             onDismiss()
@@ -1769,6 +1948,223 @@ private fun MenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
         Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(14.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = Color.White)
+    }
+}
+
+@Composable
+private fun EditLyricsModal(song: SongItem, lyrics: Lyrics?, onDismiss: () -> Unit) {
+    val hasCustom = remember(song.id) { DesktopLyricsStore.customLyrics(song.id) != null }
+    var draft by remember(song.id, lyrics) {
+        mutableStateOf(DesktopLyricsStore.customLyrics(song.id) ?: LyricsRepository.toRawText(lyrics))
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .pointerInput(Unit) { detectTapGestures { onDismiss() } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .widthIn(min = 460.dp, max = 640.dp)
+                .fillMaxWidth(0.6f)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xF2171419))
+                .border(0.7.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Edit Lyrics", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(
+                "${song.title} — LRC timestamps like [00:15.20] are supported.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.6f),
+            )
+            BasicTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                textStyle = TextStyle(color = Color.White, fontSize = 13.sp, lineHeight = 19.sp),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(300.dp)
+                    .typingField()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .border(0.6.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                    .verticalScroll(rememberScrollState())
+                    .padding(12.dp),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (hasCustom) {
+                    ModalAction("Reset to Auto", highlight = false) {
+                        DesktopLyricsStore.clearCustomLyrics(song.id)
+                        AppToast.show("Restored fetched lyrics")
+                        onDismiss()
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+                ModalAction("Cancel", highlight = false, onClick = onDismiss)
+                Spacer(Modifier.width(8.dp))
+                ModalAction("Save", highlight = true) {
+                    val trimmed = draft.trim()
+                    if (trimmed.isNotEmpty()) {
+                        DesktopLyricsStore.saveCustomLyrics(song.id, trimmed)
+                        AppToast.show("Saved custom lyrics")
+                        onDismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchLyricsModal(song: SongItem, durationSeconds: Int, onDismiss: () -> Unit) {
+    var title by remember(song.id) { mutableStateOf(song.title) }
+    var artist by remember(song.id) { mutableStateOf(song.artists.joinToString(", ") { it.name }) }
+    var searching by remember { mutableStateOf(false) }
+    var searchedOnce by remember { mutableStateOf(false) }
+    var results by remember { mutableStateOf<List<Lyrics>>(emptyList()) }
+    val scope = rememberCoroutineScope()
+
+    fun runSearch() {
+        searching = true
+        searchedOnce = true
+        scope.launch {
+            results = LyricsRepository.searchCandidates(title, artist, durationSeconds)
+            searching = false
+        }
+    }
+
+    LaunchedEffect(song.id) { runSearch() }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .pointerInput(Unit) { detectTapGestures { onDismiss() } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier
+                .widthIn(min = 480.dp, max = 660.dp)
+                .fillMaxWidth(0.62f)
+                .heightIn(max = 580.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xF2171419))
+                .border(0.7.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Search Lyrics & Switch Provider", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .weight(1f)
+                        .typingField()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                )
+                BasicTextField(
+                    value = artist,
+                    onValueChange = { artist = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .weight(1f)
+                        .typingField()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                )
+                ModalAction("Search", highlight = true, onClick = ::runSearch)
+            }
+            Box(Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(min = 160.dp, max = 360.dp)) {
+                when {
+                    searching -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(26.dp), strokeWidth = 2.5.dp, color = MaterialTheme.colorScheme.primary)
+                    }
+                    searchedOnce && results.isEmpty() -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                        Text("No matching lyrics found.", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed(results) { _, candidate ->
+                            val (sourceName, badge, preview) = when (candidate) {
+                                is Lyrics.Synced -> Triple(
+                                    candidate.source,
+                                    if (candidate.wordLevel) "Word-synced" else "Synced",
+                                    candidate.lines.filter { it.text.isNotBlank() }.take(2).joinToString(" / ") { it.text },
+                                )
+                                is Lyrics.Plain -> Triple(
+                                    candidate.source,
+                                    "Plain",
+                                    candidate.lines.take(2).joinToString(" / "),
+                                )
+                                Lyrics.NotFound -> Triple("", "", "")
+                            }
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color.White.copy(alpha = 0.06f))
+                                    .border(0.6.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        LyricsRepository.useCandidate(song.id, durationSeconds, candidate)
+                                        AppToast.show("Using $sourceName lyrics")
+                                        onDismiss()
+                                    }
+                                    .padding(12.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(sourceName, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        badge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                                if (preview.isNotBlank()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(preview, color = Color.White.copy(alpha = 0.62f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                ModalAction("Close", highlight = false, onClick = onDismiss)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModalAction(label: String, highlight: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (highlight) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.1f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            label,
+            color = if (highlight) MaterialTheme.colorScheme.onPrimary else Color.White,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 

@@ -6,11 +6,12 @@
  * innertube/). Shipped goes here; planned doesn't.
  */
 
-export const REPO = 'https://github.com/ozyern/exhale'
-export const RELEASES = `${REPO}/releases/latest`
-export const APK_URL = 'https://github.com/ozyern/exhale/releases/download/v1.0.506/Exhale-1.0.506.apk'
-export const WINDOWS_URL = 'https://github.com/ozyern/exhale/releases/download/v1.0.506/Exhale-Setup-1.0.506.exe'
-export const VERSION = '1.0.506'
+export const REPO = 'https://github.com/akshit552/Sonara'
+export const RELEASES = `${REPO}/releases/tag/v1.0.601`
+export const APK_URL = `${REPO}/releases/tag/v1.0.601`
+export const WINDOWS_URL = `${REPO}/releases/tag/v1.0.601`
+export const VERSION = '1.0.601'
+export const BUY_ME_A_TEA = 'https://supportme-akshat.netlify.app/supportme'
 
 /**
  * Palettes. `rose` is the app's DefaultThemeColor; the other two are what
@@ -18,8 +19,8 @@ export const VERSION = '1.0.506'
  */
 export const ALBUMS = [
   {
-    id: 'exhale',
-    title: 'Slow Exhale',
+    id: 'sonara',
+    title: 'Slow Sonara',
     artist: 'Nightwork',
     rose: '#ed5564',
     ember: '#ff8a6b',
@@ -55,12 +56,17 @@ export const artFor = (album, angle = 145) =>
   `linear-gradient(${angle}deg, ${album.ember} 0%, ${album.rose} 46%, ${album.iris} 100%)`
 
 /** The app's own tagline, off its About screen. */
-export const TAGLINE = 'Music, exhaled.'
+export const TAGLINE = 'Sound, refined.'
 
-export const MAINTAINER = { name: 'Aditya Jha', role: 'Lead developer', handle: '@ozyern' }
-export const TELEGRAM = 'https://t.me/ozyern'
-/** The project's announcement channel: releases, test builds and news. */
-export const TELEGRAM_CHANNEL = 'https://t.me/exhalemusic'
+export const MAINTAINERS = [
+  { name: 'Akshit Uikey', url: 'https://github.com/akshit552' },
+  { name: 'Akshat Sharma', url: 'https://github.com/SkyPop18' },
+]
+
+export const MAINTAINER = {
+  name: 'Akshit Uikey & Akshat Sharma',
+  role: 'Maintainers',
+}
 
 /**
  * Real captures of the shipping build, in the order the hero cycles them.
@@ -104,16 +110,10 @@ export const SHOTS_304 = [
   { src: '/shots/304-lyrics.jpg', alt: 'Lyrics lighting word by word, the lines further away falling out of focus.' },
   { src: '/shots/304-downloads.jpg', alt: 'Downloaded songs: the cover edge to edge, then Play and Shuffle as glass capsules.' },
   { src: '/shots/304-settings.jpg', alt: 'Settings as grouped glass tables with coloured glyphs on every row.' },
-  { src: '/shots/304-about.jpg', alt: 'About: the gold release poster, the Exhale wordmark and the build you are on.' },
+  { src: '/shots/304-about.jpg', alt: 'About: the silver release poster, the Sonara wordmark and the build you are on.' },
 ]
 
 export const SHOT304 = { home: 0, player: 1, lyrics: 2, downloads: 3, settings: 4, about: 5 }
-
-/** Screen capture, re-encoded for the web: 30fps, no audio track, ~230KB. */
-export const LYRICS_VIDEO = {
-  src: '/media/lyrics.mp4',
-  poster: '/media/lyrics-poster.jpg',
-}
 
 /** Placeholder words, written for the demo — nobody's lyrics but ours. */
 export const LYRICS = [
@@ -165,7 +165,7 @@ export const OPEN_FACTS = [
 export const ABOUT_FACTS = [
   { label: 'Version', value: VERSION },
   { label: 'Architecture', value: 'Universal' },
-  { label: 'Size', value: '41 MB' },
+  { label: 'Size', value: '129 MB' },
   { label: 'Requires', value: 'Android 13' },
 ]
 
@@ -235,7 +235,7 @@ export const RELEASE_NOTES = [
           },
           {
             title: 'Voice control',
-            body: '“Play … on Exhale” from Google Gemini or Google Assistant finds the song, artist, album or playlist.',
+            body: '“Play … on Sonara” from Google Gemini or Google Assistant finds the song, artist, album or playlist.',
           },
         ],
       },
@@ -335,11 +335,11 @@ export const RELEASE_NOTES = [
           },
           {
             title: 'Save to device',
-            body: 'A tagged .m4a in Music/Exhale, with its cover art and synced lyrics embedded, so the song is a file every other player on the phone can read.',
+            body: 'A tagged .m4a in Music/Sonara, with its cover art and synced lyrics embedded, so the song is a file every other player on the phone can read.',
           },
           {
             title: 'Prefer lossless files',
-            body: 'When a FLAC, WAV or AIFF of the same song is already on your storage, Exhale plays that instead of the stream. Settings → Player and audio.',
+            body: 'When a FLAC, WAV or AIFF of the same song is already on your storage, Sonara plays that instead of the stream. Settings → Player and audio.',
           },
           {
             title: 'Updates without leaving the app',
@@ -412,7 +412,7 @@ export const RELEASE_NOTES = [
             body: 'On devices with a runtime shader, two in-content chips were sampling the backdrop they were drawn into.',
           },
           {
-            title: 'Discord showed “Playing Exhale”',
+            title: 'Discord showed “Playing Sonara”',
             body: 'With a stranger’s artwork. The presence is fixed to Listening, the song, the artist and the cover.',
           },
           {
@@ -435,7 +435,7 @@ export const RELEASE_NOTES = [
         items: [
           {
             title: 'Interface scale',
-            body: 'Exhale’s own copy of Android’s Display Size, for this app only. Ten steps, a scale model of a real screen that redraws as you drag, and an explicit Apply. Settings → Appearance → Display.',
+            body: 'Sonara’s own copy of Android’s Display Size, for this app only. Ten steps, a scale model of a real screen that redraws as you drag, and an explicit Apply. Settings → Appearance → Display.',
           },
           {
             title: 'A welcome, once',
@@ -556,7 +556,7 @@ export const RELEASE_NOTES = [
           },
           {
             title: 'Updates inside the app',
-            body: 'Exhale checks GitHub for newer versions, downloads them with real progress, and hands them to the installer. The notes for the build you are on are compiled in, so they work offline.',
+            body: 'Sonara checks GitHub for newer versions, downloads them with real progress, and hands them to the installer. The notes for the build you are on are compiled in, so they work offline.',
           },
           {
             title: 'A new Home screen',

@@ -155,6 +155,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -396,9 +397,9 @@ fun ExhaleApp(player: DesktopPlayer) {
     val saveable = rememberSaveableStateHolder()
     val density = LocalDensity.current
 
-    // The dock folds while you scroll down through a page and opens again the moment you scroll back.
+    // The dock / mini player bar hides downward while scrolling down and returns when scrolling back up.
     var dockCollapsed by remember { mutableStateOf(false) }
-    val collapseThreshold = with(density) { 28.dp.toPx() }
+    val collapseThreshold = with(density) { 20.dp.toPx() }
     val dockScroll = remember(collapseThreshold) {
         object : NestedScrollConnection {
             private var travel = 0f
@@ -436,6 +437,7 @@ fun ExhaleApp(player: DesktopPlayer) {
         else morph.animateTo(0f, if (reduced) tween(140) else PlayerCloseSpring)
     }
     LaunchedEffect(hasSong) { if (!hasSong) playerOpen = false }
+    LaunchedEffect(playerOpen) { if (!playerOpen) dockCollapsed = false }
     val playerShown by remember { derivedStateOf { playerOpen || morph.value > 0.001f } }
     // The player fills the window: whatever animates behind it can stop.
     val playerCovering by remember { derivedStateOf { morph.value >= 0.999f } }
@@ -850,18 +852,30 @@ fun ExhaleApp(player: DesktopPlayer) {
                         // Slides out past the window's left edge; placement only, so the glass keeps sampling true.
                         .offset { IntOffset(-((SidebarInset + sidebarWidth + 24.dp).toPx() * (1f - sidebarAnim.value)).toInt(), 0) },
                 )
+                val barHidden = animateFloatAsState(
+                    if (dockCollapsed) 1f else 0f,
+                    if (AppSettings.current.reducedMotion) tween(160) else spring(dampingRatio = 0.86f, stiffness = 360f),
+                    label = "player_bar_hidden",
+                )
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .offset { IntOffset(0, ((PlayerBarHeight + 36.dp).toPx() * barHidden.value).roundToInt()) }
                         // Stays as it is while the player grows over it, and is put away once it's covered. It
                         // used to fade, which put its glass inside a translucent layer for the first frames
                         // of every open — the one moment that combination was ever drawn, and the GPU paid
                         // for meeting it there, mid-animation.
-                        .drawWithContent { if (morph.value < 0.3f) drawContent() }
+                        .drawWithContent { if (morph.value < 0.3f && barHidden.value < 0.995f) drawContent() }
                         .padding(start = sidebarSpace + 16.dp, end = 24.dp, bottom = 20.dp)
                         // Centred in what the pages have: it moves half as far as they do.
-                        .graphicsLayer { translationX = sidebarSlide() / 2f },
+                        .graphicsLayer {
+                            translationX = sidebarSlide() / 2f
+                            val s = lerp(1f, 0.94f, barHidden.value)
+                            scaleX = s
+                            scaleY = s
+                            transformOrigin = TransformOrigin(0.5f, 1f)
+                        },
                     contentAlignment = Alignment.BottomCenter,
                 ) {
                     PlayerBar(

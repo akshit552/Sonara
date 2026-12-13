@@ -164,9 +164,9 @@ export function Header({ chapters, version = '1.0.506' }) {
   return (
     <header className={`a6-head ${scrolled ? 'is-scrolled' : ''}`}>
       <div className="a6-head-inner">
-        <Link className="a6-head-brand" to="/" aria-label="Exhale, home">
+        <Link className="a6-head-brand" to="/" aria-label="Sonara, home">
           <img src="/logo.png" alt="" width="26" height="26" />
-          <span>Exhale</span>
+          <span>Sonara</span>
           <b>{version}</b>
         </Link>
         <nav className="a6-head-links" aria-label="Chapters">
@@ -224,14 +224,14 @@ function Hero({ release }) {
 
         <div className="a6-hero-kv">
           <p className="kh-plain-num a6-hero-num">506</p>
-          <h1 className="kh-plain-name">Exhale</h1>
+          <h1 className="kh-plain-name">Sonara</h1>
           <p className="kh-plain-line">What’s new in 1.0.506</p>
         </div>
 
         <div className="a6-hero-devices" aria-hidden="true">
           {/* Windows beside Android: the PC app's About page on the key visual's laptop. */}
           <div className="a6-hero-laptop a6-hero-left">
-            <img src="/hero/506-laptop.png" alt="Exhale for Windows: Settings, About Exhale 1.0.506" decoding="async" />
+            <img src="/hero/506-laptop.png" alt="Sonara for Windows: Settings, About Sonara 1.0.506" decoding="async" />
           </div>
           <Phone shot={SHOT506.lyrics} className="a6-hero-phone a6-hero-right" />
           <Phone shot={SHOT506.about} className="a6-hero-phone a6-hero-mid" />
@@ -258,13 +258,13 @@ function Hero({ release }) {
 /* ------------------------------------------------------------ highlights */
 
 const HIGHLIGHTS = [
-  { win: SHOT506.winHome, kicker: 'New · Windows', title: 'Exhale, on your PC. For the first time.', tint: '#ffb300' },
-  { win: SHOT506.winVideo, kicker: 'Windows', title: 'Music videos in 2160p, lyrics on the picture.', tint: '#ff7043' },
-  { shot: SHOT506.player, kicker: 'Spatial Audio', title: 'On from the very first song.', tint: '#ffb300' },
-  { shot: SHOT506.lyrics, kicker: 'Lyrics', title: 'A letter at a time, right on the beat.', tint: '#ff8a65' },
+  { win: SHOT506.winHome, kicker: 'New · Windows', title: 'Sonara, on your PC. For the first time.', tint: '#cbd5e1' },
+  { win: SHOT506.winVideo, kicker: 'Windows', title: 'Music videos in 2160p, lyrics on the picture.', tint: '#94a3b8' },
+  { shot: SHOT506.player, kicker: 'Spatial Audio', title: 'On from the very first song.', tint: '#cbd5e1' },
+  { shot: SHOT506.lyrics, kicker: 'Lyrics', title: 'A letter at a time, right on the beat.', tint: '#e2e8f0' },
   { shot: SHOT506.search, kicker: 'FLAC', title: 'A lossless store, built in.', tint: '#4dd0e1' },
-  { shot: SHOT506.update, kicker: 'Updates', title: 'Highlights and notes, on the phone.', tint: '#ffd54f' },
-  { shot: SHOT506.about, kicker: 'Design', title: 'Gold, glass and a new wordmark.', tint: '#ffca28' },
+  { shot: SHOT506.update, kicker: 'Updates', title: 'Highlights and notes, on the phone.', tint: '#f1f5f9' },
+  { shot: SHOT506.about, kicker: 'Design', title: 'Silver, glass and a new wordmark.', tint: '#dce3ee' },
 ]
 
 function Highlights() {
@@ -456,7 +456,7 @@ function Windows({ data }) {
           <p className="a6-eyebrow">{data.eyebrow}</p>
           <h2 className="a6-pin-title">{data.line}</h2>
           <p className="a6-win-lede">{data.lede}</p>
-          {/* The key visual's own laptop render, with Exhale for Windows on its screen. */}
+          {/* The key visual's own laptop render, with Sonara for Windows on its screen. */}
           <div className="a6-laptop">
             <img src="/hero/oppo_dev_tablet_left.png" alt={SHOT506.winHome.alt} loading="lazy" decoding="async" />
           </div>
@@ -480,14 +480,14 @@ function GetIt({ release }) {
       <div className="a6-get-cards">
         <a className="a6-get-card reveal" href={APK_URL} target="_blank" rel="noreferrer">
           <p className="a6-eyebrow">Android</p>
-          <h3>Exhale for Android</h3>
+          <h3>Sonara for Android</h3>
           <p>One universal APK for Android 13 and later. After the first install it updates itself.</p>
           <span className="kh-pill kh-pill-primary">Download</span>
         </a>
         {/* The setup, attached to the same release beside the APK. */}
         <a className="a6-get-card reveal" href={WINDOWS_URL} target="_blank" rel="noreferrer">
           <p className="a6-eyebrow">Windows</p>
-          <h3>Exhale for Windows</h3>
+          <h3>Sonara for Windows</h3>
           <p>A setup for Windows 10 and 11, in the same release as the Android app. It updates itself too.</p>
           <span className="kh-pill kh-pill-secondary">Download for Windows</span>
         </a>
@@ -520,11 +520,11 @@ function GetIt({ release }) {
         {ALL_RELEASES.filter((r) => r !== release).map((other) => (
           <Link className="a6-more-card reveal" to={releasePath(other)} key={other.version}>
             <span>Earlier release</span>
-            <b>Exhale {other.version}</b>
+            <b>Sonara {other.version}</b>
             <i>{other.date}</i>
           </Link>
         ))}
-        <a className="a6-more-card reveal" href={`${REPO}/blob/master/CHANGELOG.md`} target="_blank" rel="noreferrer">
+        <a className="a6-more-card reveal" href={`${REPO}/releases`} target="_blank" rel="noreferrer">
           <span>Changelog</span>
           <b>Every fix, with the reason it broke</b>
           <i>On GitHub</i>

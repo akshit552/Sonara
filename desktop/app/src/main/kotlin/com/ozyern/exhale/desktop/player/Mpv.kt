@@ -360,8 +360,8 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
     }
 
     internal companion object {
-        /** How often a playing song's position is read: often enough for progress, fades and the lyrics clock to steer by. */
-        const val PositionPollSeconds = 0.2
+        /** How often a playing song's position is read: 10 Hz, matching Android's lyric playhead polling. */
+        const val PositionPollSeconds = 0.1
 
         /** Seconds of music in hand before a song starts. Holding out for eight made FLAC take ages to load. */
         const val StartingCushionSeconds = 1.5

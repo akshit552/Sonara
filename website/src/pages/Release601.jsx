@@ -22,7 +22,7 @@ import '../release601.css'
  * earlier release's screens would show an app this one no longer is.
  */
 
-const apkUrl = (release) => `${REPO}/releases/download/v${release.version}/exhale-universal-gms.apk`
+const apkUrl = (release) => `${REPO}/releases/tag/v${release.version}`
 
 function Hero({ release }) {
   return (
@@ -33,7 +33,7 @@ function Hero({ release }) {
 
         <div className="a6-hero-kv">
           <p className="kh-plain-num a6-hero-num">{release.code}</p>
-          <h1 className="kh-plain-name">Exhale</h1>
+          <h1 className="kh-plain-name">Sonara</h1>
           <p className="kh-plain-line">What’s new in {release.version}</p>
         </div>
 
@@ -55,7 +55,7 @@ function Hero({ release }) {
   )
 }
 
-/** Exhale Connect: the release's headline, with the key visual's laptop holding the stage. */
+/** Sonara Connect: the release's headline, with the key visual's laptop holding the stage. */
 function Connect({ data }) {
   return (
     <section className="a6-chapter a6-win" id="connect">
@@ -140,13 +140,13 @@ function GetIt({ release }) {
       <div className="a6-get-cards">
         <a className="a6-get-card reveal" href={apkUrl(release)} target="_blank" rel="noreferrer">
           <p className="a6-eyebrow">Android · Wear OS</p>
-          <h3>Exhale for Android</h3>
-          <p>One universal APK for Android 8.0 and later, with Exhale for Wear OS inside it. Installs over 1.0.506 as an ordinary update.</p>
+          <h3>Sonara for Android</h3>
+          <p>One universal APK for Android 8.0 and later, with Sonara for Wear OS inside it. Installs over 1.0.506 as an ordinary update.</p>
           <span className="kh-pill kh-pill-primary">Download</span>
         </a>
         <a className="a6-get-card reveal" href={tagUrl(REPO, release)} target="_blank" rel="noreferrer">
           <p className="a6-eyebrow">Windows</p>
-          <h3>Exhale for Windows</h3>
+          <h3>Sonara for Windows</h3>
           <p>For Windows 10 and 11, from the same release. Pair it with your phone from Settings → Connected devices.</p>
           <span className="kh-pill kh-pill-secondary">Get it on GitHub</span>
         </a>
@@ -179,7 +179,7 @@ function GetIt({ release }) {
         {ALL_RELEASES.filter((r) => r !== release).map((other) => (
           <Link className="a6-more-card reveal" to={releasePath(other)} key={other.version}>
             <span>Earlier release</span>
-            <b>Exhale {other.version}</b>
+            <b>Sonara {other.version}</b>
             <i>{other.date}</i>
           </Link>
         ))}

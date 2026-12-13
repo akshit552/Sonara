@@ -130,8 +130,8 @@ function SplitTitle({ release, onReplay }) {
           The letters are split into spans and hidden from assistive tech; the
           heading's real text is the one line in the middle. */}
       <h1 className="rh-type" key={key}>
-        <Word text="Exhale" from="end" />{' '}
-        <span className="rh-said">Exhale {release.version} — Release Notes</span>{' '}
+        <Word text="Sonara" from="end" />{' '}
+        <span className="rh-said">Sonara {release.version} — Release Notes</span>{' '}
         <Word text="Universal" />
       </h1>
 
@@ -314,9 +314,9 @@ function Everything({ groups, version }) {
  */
 function Poster({ version, href }) {
   return (
-    <section className="rl-poster reveal" aria-label={`Get Exhale ${version}`}>
+    <section className="rl-poster reveal" aria-label={`Get Sonara ${version}`}>
       <img className="rl-poster-mark" src="/media/icon.png" alt="" width="104" height="104" />
-      <img className="rl-poster-word" src="/media/wordmark.png" alt="Exhale" width="900" height="258" />
+      <img className="rl-poster-word" src="/media/wordmark.png" alt="Sonara" width="900" height="258" />
       <p className="rl-poster-ver">{version}</p>
       <div className="rl-poster-actions">
         <a className="btn" href={href} target="_blank" rel="noreferrer">
@@ -340,7 +340,7 @@ function CopyLink({ version }) {
   }, [done])
 
   const copy = async () => {
-    const url = `https://exhale.ozyern.me/release/${version}`
+    const url = `${window.location.origin}/release/${version}`
     try {
       await navigator.clipboard.writeText(url)
       setDone(true)
@@ -423,7 +423,7 @@ export default function Release({ release = LATEST_RELEASE }) {
                 <span className="rl-back-arrow" aria-hidden="true">
                   <ArrowLeftIcon />
                 </span>
-                Exhale
+                Sonara
               </Link>
 
               <p className="rl-eyebrow reveal">
@@ -441,7 +441,7 @@ export default function Release({ release = LATEST_RELEASE }) {
                   to={releasePath(LATEST_RELEASE)}
                   style={{ '--d': '45ms' }}
                 >
-                  A newer release is out: Exhale {LATEST_RELEASE.version} <i>&rsaquo;</i>
+                  A newer release is out: Sonara {LATEST_RELEASE.version} <i>&rsaquo;</i>
                 </Link>
               )}
 
@@ -501,7 +501,7 @@ export default function Release({ release = LATEST_RELEASE }) {
               <div className="rl-more-grid">
                   <Link className="rl-more-card" to="/">
                     <span className="rl-more-tag">Overview</span>
-                    <b>Exhale — a music player that breathes</b>
+                    <b>Sonara — a music player that breathes</b>
                     <span className="rl-more-body">
                       Live glass on every surface, lyrics that land on the beat,
                       and color that follows whatever is playing.
@@ -512,13 +512,13 @@ export default function Release({ release = LATEST_RELEASE }) {
                       <span className="rl-more-tag">
                         {other === LATEST_RELEASE ? 'Latest release' : 'Earlier release'}
                       </span>
-                      <b>Exhale {other.version}</b>
+                      <b>Sonara {other.version}</b>
                       <span className="rl-more-body">{other.date}</span>
                     </Link>
                   ))}
                   <a
                     className="rl-more-card"
-                    href={`${REPO}/blob/master/CHANGELOG.md`}
+                    href={`${REPO}/releases`}
                     target="_blank"
                     rel="noreferrer"
                   >
@@ -531,7 +531,7 @@ export default function Release({ release = LATEST_RELEASE }) {
                   </a>
                   <a
                     className="rl-more-card"
-                    href={`${REPO}/blob/master/CONTRIBUTING.md`}
+                    href={`${REPO}/blob/main/.github/CONTRIBUTING.md`}
                     target="_blank"
                     rel="noreferrer"
                   >

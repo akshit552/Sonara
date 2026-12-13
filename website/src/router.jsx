@@ -28,10 +28,10 @@ export function useRoute() {
     window.addEventListener('popstate', sync)
     // Fired by `navigate` below: pushState does not notify anybody, including
     // the code that called it.
-    window.addEventListener('exhale:route', sync)
+    window.addEventListener('sonara:route', sync)
     return () => {
       window.removeEventListener('popstate', sync)
-      window.removeEventListener('exhale:route', sync)
+      window.removeEventListener('sonara:route', sync)
     }
   }, [])
 
@@ -50,7 +50,7 @@ export function navigate(to, { replace = false } = {}) {
   if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'
   if (!to.includes('#')) window.scrollTo(0, 0)
 
-  window.dispatchEvent(new Event('exhale:route'))
+  window.dispatchEvent(new Event('sonara:route'))
 }
 
 /**

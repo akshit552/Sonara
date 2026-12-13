@@ -35,7 +35,7 @@ export const RELEASE = {
   kicker: 'Release',
   read: '3 min read',
 
-  title: 'Exhale 1.0.203',
+  title: 'Sonara 1.0.203',
 
   dek: 'The whole interface at your size, a library shaped like a library, and a player menu you reach the verb in. Everything that moved since the first public release.',
 
