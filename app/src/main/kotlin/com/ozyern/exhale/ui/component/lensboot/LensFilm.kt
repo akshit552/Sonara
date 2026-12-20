@@ -20,10 +20,10 @@ import kotlin.math.PI
  * second shot, the wordmark decoding out of type, is cut.) A frame is a pure function of film time.
  */
 internal object LensFilm {
-    const val DURATION = 1.465f
+    const val DURATION = 1.62f
 
     /** A frame where the mark has fully formed, shown alone when motion is reduced. */
-    const val SETTLED = 1.0f
+    const val SETTLED = 1.15f
 
     /** World units: the frame is 2 tall, y up; a narrow stage widens until this half-width fits. */
     const val CONTENT_HALF_WIDTH = 0.82f
@@ -97,21 +97,38 @@ internal object LensFilm {
 
     val SYMBOL = Shot(
         start = 0f, end = DURATION,
-        slotCenterX = -0.0143f, slotCenterY = -0.0038f, slotW = 0.56f, slotH = 0.624f,
+        slotCenterX = -0.01f, slotCenterY = 0f, slotW = 0.58f, slotH = 0.64f,
         dome = Dome(
-            -0.01f, 0f, 3.3f, 1f,
-            from = Profile(0.4597f, 0.7245f, 45f, 0.2f), to = Profile(0.1004f, 0.4008f, 45f, 0.2f),
-            radius = Curve(0.05f, 0.1f, 0.12f, 0.29f, 0.21f, 0.415f, 0.42f, 0.478f, 0.75f, 0.526f, 1.17f, 0.54f),
-            height = Curve(0.05f, 0f, 0.12f, 0.1f, 0.21f, 0.1507f, 0.45f, 0.1796f, 0.75f, 0.2432f, 1f, 0.245f, 1.15f, 0.22f, 1.3f, 0.022f),
-            morph = Curve(0.28f, 0f, 0.45f, 1f),
-            settle = Curve(0.21f, 0f, 0.6f, 0.7379f, 1f, 1f),
+            0f, 0f, 3.2f, 1f,
+            from = Profile(0.42f, 0.72f, 45f, 0.22f), to = Profile(0.09f, 0.38f, 45f, 0.18f),
+            radius = Curve(0.0f, 0.08f, 0.12f, 0.27f, 0.24f, 0.42f, 0.48f, 0.50f, 0.85f, 0.56f, 1.28f, 0.58f, 1.62f, 0.60f),
+            height = Curve(0.0f, 0f, 0.12f, 0.095f, 0.26f, 0.165f, 0.50f, 0.205f, 0.82f, 0.26f, 1.08f, 0.245f, 1.32f, 0.11f, 1.56f, 0.01f),
+            morph = Curve(0.24f, 0f, 0.52f, 1f),
+            settle = Curve(0.18f, 0f, 0.62f, 0.76f, 1.08f, 1f),
         ),
-        look = Look(dispersion = 100f, dispersionKnee = 0.9f, maxSlope = 1.4f, softbox = 4f, ringWidth = 0.02f, dome = 0.9f),
-        fade = Curve(0.04f, 0f, 0.25f, 1f),
-        colour = Curve(0.1f, 0.3f, 0.21f, 1f),
-        ring = Curve(0.1f, 0f, 0.2f, 0.012f, 0.3f, 0.008f, 0.42f, 0f, 0.5f, 0f, 0.62f, 0.012f, 0.85f, 0.008f, 1f, 0f),
-        ringReach = Curve(0.1f, 0.05f, 0.42f, 0.05f, 0.55f, 0.03f, 0.63f, 0.07f, 0.8f, 0.16f, 1f, 0.26f),
-        recede = Curve(1.2f, 1f, 1.24f, 0.973f, 1.273f, 0.926f, 1.307f, 0.87f, 1.34f, 0.814f, 1.373f, 0.743f, 1.407f, 0.612f, 1.44f, 0.426f, 1.465f, 0.3f),
+        look = Look(
+            depth = 1.1f,
+            dispersion = 118f,
+            dispersionKnee = 0.82f,
+            maxSlope = 1.45f,
+            softbox = 4.6f,
+            ringLight = 1.6f,
+            ringLightWidth = 0.36f,
+            ringWidth = 0.024f,
+            dome = 0.94f,
+            exposure = 1.08f,
+            vignette = 0.28f,
+            saturation = 1.55f,
+            black = 0.008f,
+        ),
+        fade = Curve(0.0f, 0f, 0.20f, 1f, 1.44f, 1f, 1.62f, 0.92f),
+        colour = Curve(0.06f, 0.35f, 0.22f, 1f, 1.15f, 0.92f, 1.55f, 0.35f),
+        ring = Curve(0.08f, 0f, 0.20f, 0.014f, 0.34f, 0.009f, 0.48f, 0.002f, 0.62f, 0.013f, 0.88f, 0.008f, 1.18f, 0f),
+        ringReach = Curve(0.08f, 0.04f, 0.42f, 0.06f, 0.58f, 0.035f, 0.72f, 0.09f, 0.95f, 0.19f, 1.2f, 0.30f),
+        rippleHeight = 0.007f,
+        rippleDecay = 0.55f,
+        dots = Curve(0.0f, 1f, 0.75f, 0.9f, 1.18f, 0.18f, 1.42f, 0f),
+        resolve = Curve(0.55f, 0f, 0.82f, 0.45f, 1.12f, 1f),
     )
 
     // The wordmark shot that followed the symbol was cut: the intro ends on the mark.

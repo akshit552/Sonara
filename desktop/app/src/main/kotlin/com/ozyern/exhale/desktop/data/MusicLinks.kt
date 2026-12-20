@@ -52,8 +52,8 @@ object MusicLinks {
         val url = raw.toHttpUrlOrNull() ?: return@withContext null
         val host = url.host.lowercase(Locale.ROOT)
 
-        // YouTube needs no lookup: the link carries the id. Exhale's own share links keep YouTube's shape.
-        if (host.endsWith("youtube.com") || host == "youtu.be" || host == ShareLinks.DOMAIN) {
+        // YouTube needs no lookup: the link carries the id. Legacy exhale.ozyern.me share links keep YouTube's shape.
+        if (host.endsWith("youtube.com") || host == "youtu.be" || host == ShareLinks.DOMAIN || host == "exhale.ozyern.me") {
             val id = url.queryParameter("v") ?: url.pathSegments.firstOrNull()?.takeIf { host == "youtu.be" }
             if (id != null) return@withContext YouTube.queue(listOf(id)).getOrNull()?.firstOrNull()
             return@withContext null

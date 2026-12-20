@@ -136,43 +136,48 @@ fun BootSplash(
             drawRect(Color.Black)
 
             // The ripples, under the disc.
-            BEATS_MS.forEach { beat ->
+            BEATS_MS.forEachIndexed { idx, beat ->
                 val x = (t - beat) / RIPPLE_MS
                 if (x in 0f..1f) {
+                    val ease = outCubic(x)
                     drawCircle(
-                        color = RingGold.copy(alpha = 0.55f * (1f - x)),
-                        radius = r0 * (1f + 2.4f * outCubic(x)),
+                        color = RingGold.copy(alpha = (0.58f - idx * 0.08f) * (1f - ease)),
+                        radius = r0 * (1f + 2.6f * ease),
                         center = c,
-                        style = Stroke(width = 2.dp.toPx() * (1f - 0.6f * x)),
+                        style = Stroke(width = (2.2f - 1.4f * ease).dp.toPx()),
                     )
                 }
             }
 
             val beat = BEATS_MS.sumOf { pulse(t - it).toDouble() }.toFloat()
             val zoom = inCubic(phase(t, ZOOM_START, ZOOM_END))
-            val discIn = outBack(phase(t, 0f, 450f))
-            val discR = (r0 * discIn * (1f + 0.09f * beat) + (cover - r0) * zoom).coerceAtLeast(0f)
-            // The neon mark carries its own light, so the gold disc is now its glow: a soft halo that
-            // swells with each beat and spreads through the screen in the rush.
+            val discIn = outBack(phase(t, 0f, 440f))
+            val discR = (r0 * discIn * (1f + 0.085f * beat) + (cover - r0) * zoom).coerceAtLeast(0f)
+            // Soft dual-layer warm-gold halo that swells with each beat and opens cleanly into the app.
             if (discR > 0f) {
+                val outerR = discR * 2.15f
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(GoldLight.copy(alpha = 0.30f + 0.20f * beat), GoldDeep.copy(alpha = 0.10f), Color.Transparent),
+                        listOf(
+                            GoldLight.copy(alpha = (0.34f + 0.22f * beat) * (1f - 0.35f * zoom)),
+                            GoldDeep.copy(alpha = 0.14f * (1f - 0.4f * zoom)),
+                            Color.Transparent,
+                        ),
                         center = c,
-                        radius = discR * 1.8f,
+                        radius = outerR,
                     ),
-                    radius = discR * 1.8f,
+                    radius = outerR,
                     center = c,
                 )
             }
 
-            val markIn = phase(t, 100f, 550f)
-            // Outgrows the disc in the zoom, so the black strokes sweep past the camera.
-            val markSize = r0 * 2f * 0.95f * outBack(markIn) * (1f + 0.09f * beat) *
-                (1f + 16f * zoom.pow(1.6f))
-            val spin = -140f * (1f - outCubic(markIn)) + 35f * zoom
-            if (markSize > 0f && mark != null) {
-                // The glyph fills most but not all of its image, so the image is drawn that much larger.
+            val markIn = phase(t, 90f, 520f)
+            val markFade = outCubic(phase(t, 60f, 340f)) * (1f - inCubic(phase(t, REVEAL_START - 40f, TOTAL_MS)))
+            // Smooth cinematic scale-in, breathing pulse, and sweep-through zoom without jerky overshoot.
+            val markSize = r0 * 2f * 0.96f * outBack(markIn) * (1f + 0.085f * beat) *
+                (1f + 12f * zoom.pow(1.75f))
+            val spin = -90f * (1f - outCubic(markIn)) + 22f * zoom
+            if (markSize > 0f && markFade > 0.01f && mark != null) {
                 val layer = (markSize / MARK_FILL).toInt().coerceAtLeast(1)
                 rotate(spin, pivot = c) {
                     drawImage(
@@ -182,6 +187,7 @@ fun BootSplash(
                             (c.y - layer / 2f).toInt(),
                         ),
                         dstSize = androidx.compose.ui.unit.IntSize(layer, layer),
+                        alpha = markFade,
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                     )
                 }

@@ -60,7 +60,7 @@ import kotlin.math.roundToInt
  * only the formed mark.
  */
 @Composable
-fun LiquidLensBoot(onFinished: () -> Unit, modifier: Modifier = Modifier, speed: Float = 1.2f) {
+fun LiquidLensBoot(onFinished: () -> Unit, modifier: Modifier = Modifier, speed: Float = 1.15f) {
     val finish by rememberUpdatedState(onFinished)
     val context = LocalContext.current
     // Exhale's own reading of "no animations": the system's animator scale at zero.
@@ -68,21 +68,52 @@ fun LiquidLensBoot(onFinished: () -> Unit, modifier: Modifier = Modifier, speed:
         android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        // No runtime shaders: the mark simply rises out of the dark.
-        val alpha = remember { Animatable(0f) }
+        // No runtime shaders: soft warm-gold halo and crisp Sonara mark rising smoothly out of pure black.
+        val progress = remember { Animatable(0f) }
         LaunchedEffect(Unit) {
-            alpha.animateTo(1f, tween(900))
-            delay(600)
+            progress.animateTo(
+                1f,
+                tween(820, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            )
+            delay(360)
             finish()
         }
-        Box(modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black), contentAlignment = Alignment.Center) {
+        val p = progress.value
+        val scale = 0.86f + 0.14f * p
+        Box(
+            modifier
+                .fillMaxSize()
+                .background(androidx.compose.ui.graphics.Color.Black)
+                .pointerInput(Unit) { detectTapGestures { finish() } },
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = size.minDimension * 0.34f * (0.75f + 0.25f * p)
+                drawCircle(
+                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(
+                            androidx.compose.ui.graphics.Color(0xFFFFE07A).copy(alpha = 0.24f * p),
+                            androidx.compose.ui.graphics.Color(0xFFDEB41A).copy(alpha = 0.08f * p),
+                            androidx.compose.ui.graphics.Color.Transparent,
+                        ),
+                        center = center,
+                        radius = r,
+                    ),
+                    radius = r,
+                    center = center,
+                )
+            }
             androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(R.drawable.sonara_splash_mark),
                 contentDescription = null,
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(androidx.compose.ui.graphics.Color(0xFFFFE07A)),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(androidx.compose.ui.graphics.Color(0xFFFFE899)),
                 modifier = Modifier
-                    .size(androidx.compose.ui.unit.Dp(120f))
-                    .alpha(alpha.value),
+                    .size(androidx.compose.ui.unit.Dp(116f))
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = p
+                    },
             )
         }
         return
@@ -156,14 +187,12 @@ private class BootKit(private val context: Context) {
         val look = shot.look
         val aspect = size.width / size.height
         val half = LensFilm.viewHalf(aspect)
-        // The symbol falls away into the cut: its rect shrinks about its centre. In steps of
-        // [RECEDE_STEP]: each new size rebuilds the type floor on the CPU, which every frame of
-        // the fall was the stutter at the end of the film.
-        val k = if (f.recede >= 1f) 1f else (kotlin.math.round(f.recede / RECEDE_STEP) * RECEDE_STEP).coerceAtLeast(0f)
-        rect[0] = mark.rect[0] + mark.rect[2] * (1 - k) / 2
-        rect[1] = mark.rect[1] + mark.rect[3] * (1 - k) / 2
-        rect[2] = mark.rect[2] * k
-        rect[3] = mark.rect[3] * k
+        // Keep the symbol full-size during the lens film so the CPU type floor is built once
+        // and never stutters; LensBootSplash handles the silky GPU zoom-dissolve exit.
+        rect[0] = mark.rect[0]
+        rect[1] = mark.rect[1]
+        rect[2] = mark.rect[2]
+        rect[3] = mark.rect[3]
         floor.build(aspect, half, mark, rect)
 
         shader.setFloatUniform("res", size.width, size.height)
@@ -172,8 +201,8 @@ private class BootKit(private val context: Context) {
         shader.setInputShader("markTex", mark.shader)
         shader.setFloatUniform("markRect", rect[0], rect[1], rect[2], rect[3])
         shader.setFloatUniform("markSize", mark.full.width.toFloat(), mark.full.height.toFloat())
-        shader.setFloatUniform("ink", 0.93f, 0.947f, 1f)
-        shader.setFloatUniform("floorCol", 0.0012f, 0.0014f, 0.002f)
+        shader.setFloatUniform("ink", 0.98f, 0.96f, 0.92f)
+        shader.setFloatUniform("floorCol", 0.0010f, 0.0012f, 0.0018f)
         shader.setFloatUniform("depth", look.depth)
         shader.setFloatUniform("ior", look.ior)
         shader.setFloatUniform("dispersion", f.dispersion)
@@ -215,9 +244,6 @@ private class BootKit(private val context: Context) {
         drawRect(brush)
     }
 }
-
-/** How finely the receding mark's size is followed by the type floor beneath it. */
-private const val RECEDE_STEP = 0.04f
 
 /**
  * A logo for one shot: its picture (white on transparent) at [TEXELS_PER_UNIT], a small copy for
@@ -395,7 +421,7 @@ private class TypeFloor(private val atlas: GlyphAtlas) {
  */
 @Composable
 fun LensBootSplash(onFinished: () -> Unit) {
-    val fade = remember { Animatable(1f) }
+    val exit = remember { Animatable(0f) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val ended = remember { booleanArrayOf(false) }
     LiquidLensBoot(
@@ -403,14 +429,21 @@ fun LensBootSplash(onFinished: () -> Unit) {
             if (!ended[0]) {
                 ended[0] = true
                 scope.launch {
-                    fade.animateTo(0f, tween(480, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                    exit.animateTo(
+                        1f,
+                        tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                    )
                     onFinished()
                 }
             }
         },
-        // Alpha applied to the one draw, not an offscreen copy of the whole screen per frame.
+        // Pure GPU zoom-dissolve into the live app beneath, with zero full-screen offscreen copies.
         modifier = Modifier.graphicsLayer {
-            alpha = fade.value
+            val e = exit.value
+            val zoom = 1f + 0.08f * e
+            scaleX = zoom
+            scaleY = zoom
+            alpha = 1f - e
             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
         },
     )

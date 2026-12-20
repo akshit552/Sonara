@@ -216,7 +216,7 @@ object DiscordPresence {
     private const val AppIconUrl = "https://raw.githubusercontent.com/ozyern/Exhale/refs/heads/master/assets/icon_dark.png"
 
     /** Where the mark leads when someone clicks it. */
-    private const val WebsiteUrl = "https://exhale.ozyern.me/"
+    private const val WebsiteUrl = "https://github.com/akshit552/Sonara"
 
     /**
      * The player's position and the wall clock are read from two different places, so the start time
