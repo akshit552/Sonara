@@ -12,6 +12,11 @@ on:
         description: 'Release tag (e.g. v1.0.703)'
         required: true
         type: string
+      platform:
+        description: 'Which platform to build (all, android, windows)'
+        required: false
+        default: 'all'
+        type: string
 
 permissions:
   contents: write
@@ -19,6 +24,7 @@ permissions:
 jobs:
   release:
     name: Build Android APKs (universal, arm64, arm32) and publish release
+    if: github.event.inputs.platform != 'windows'
     runs-on: ubuntu-latest
 
     steps:
@@ -161,6 +167,7 @@ jobs:
 
   windows:
     name: Build Windows setup installer
+    if: github.event.inputs.platform != 'android'
     runs-on: windows-latest
     timeout-minutes: 60
 
