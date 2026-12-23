@@ -163,7 +163,7 @@ spotify/native/target/
 # Local-only folders: reference assets, resumes, dev scripts, generated/tooling output
 design-reference/
 resume/
-scripts/
+/scripts/
 artifacts/
 agent/
 .agents/
@@ -188,7 +188,7 @@ renovate.json
 __pycache__/
 apk-out/
 
-# libmpv for the Windows app is ~120 MB; fetched by desktop/scripts/fetch-libmpv.ps1.
+# libmpv for the Windows app is ~120 MB; fetched by desktop//scripts/fetch-libmpv.ps1.
 /desktop/resources/windows/*.dll
 
 # Each version's release notes ship inside the app.
