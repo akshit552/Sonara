@@ -246,7 +246,7 @@ namespace ExhaleSetup
         /** Closes Exhale if it's running from [dir] (or anywhere, for an old install): the launcher and the app it spawned. */
         static void CloseRunning(string dir)
         {
-            foreach (var process in Process.GetProcessesByName("Exhale"))
+            foreach (var process in Process.GetProcessesByName("Sonara"))
             {
                 try
                 {
@@ -267,7 +267,7 @@ namespace ExhaleSetup
         public static void Install(InstallOptions options, ProgressSink progress)
         {
             string dir = options.Directory;
-            progress(0, "Getting ready", "Closing Exhale if it's open");
+            progress(0, "Getting ready", "Closing Sonara if it's open");
             CloseRunning(dir);
 
             // Versions before this installer came as an MSI. Remove it quietly so there's one Exhale.
@@ -294,7 +294,7 @@ namespace ExhaleSetup
             // on disk. A full drive, an antivirus lock or a cancelled install then leaves the copy that
             // was working, where deleting first left no Exhale at all.
             Directory.CreateDirectory(dir);
-            string staging = System.IO.Path.Combine(dir, ".exhale-staging");
+            string staging = System.IO.Path.Combine(dir, ".sonara-staging");
             TryDelete(staging);
             Directory.CreateDirectory(staging);
             try
@@ -371,8 +371,8 @@ namespace ExhaleSetup
 
         static void FinishInstall(InstallOptions options, string dir, ProgressSink progress)
         {
-            progress(0.96, "Finishing up", "Adding Exhale to Windows");
-            string exe = System.IO.Path.Combine(dir, "Exhale.exe");
+            progress(0.96, "Finishing up", "Adding Sonara to Windows");
+            string exe = System.IO.Path.Combine(dir, "Sonara.exe");
             using (var uninstaller = Resource("uninstaller.exe"))
             {
                 if (uninstaller != null)
@@ -381,8 +381,8 @@ namespace ExhaleSetup
                 }
             }
 
-            string startMenu = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Exhale.lnk");
-            string desktop = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Exhale.lnk");
+            string startMenu = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Sonara.lnk");
+            string desktop = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Sonara.lnk");
             if (options.StartMenuShortcut) Shortcut(startMenu, exe, dir); else TryDeleteFile(startMenu);
             if (options.DesktopShortcut) Shortcut(desktop, exe, dir); else TryDeleteFile(desktop);
 
@@ -409,10 +409,10 @@ namespace ExhaleSetup
 
         public static void Uninstall(string dir, bool removeData, ProgressSink progress)
         {
-            progress(0, "Getting ready", "Closing Exhale if it's open");
+            progress(0, "Getting ready", "Closing Sonara if it's open");
             CloseRunning(dir);
-            TryDeleteFile(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Exhale.lnk"));
-            TryDeleteFile(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Exhale.lnk"));
+            TryDeleteFile(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Sonara.lnk"));
+            TryDeleteFile(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Sonara.lnk"));
             try { Registry.CurrentUser.DeleteSubKeyTree(Product.UninstallKey, false); } catch (Exception) { }
 
             var targets = new List<string>();
@@ -423,7 +423,7 @@ namespace ExhaleSetup
             for (int i = 0; i < files.Count; i++)
             {
                 TryDeleteFile(files[i]);
-                if (i % 25 == 0) progress(0.05 + 0.9 * i / count, files[i].StartsWith(Product.DataDir) ? "Removing your settings and library" : "Removing Exhale", System.IO.Path.GetFileName(files[i]));
+                if (i % 25 == 0) progress(0.05 + 0.9 * i / count, files[i].StartsWith(Product.DataDir) ? "Removing your settings and library" : "Removing Sonara", System.IO.Path.GetFileName(files[i]));
             }
             foreach (var target in targets) TryDelete(target);
             progress(1, "Done", "");
@@ -443,7 +443,7 @@ namespace ExhaleSetup
 
         public static void Launch(string dir)
         {
-            try { Process.Start(new ProcessStartInfo(System.IO.Path.Combine(dir, "Exhale.exe")) { WorkingDirectory = dir, UseShellExecute = true }); }
+            try { Process.Start(new ProcessStartInfo(System.IO.Path.Combine(dir, "Sonara.exe")) { WorkingDirectory = dir, UseShellExecute = true }); }
             catch (Exception) { }
         }
 
@@ -453,7 +453,7 @@ namespace ExhaleSetup
             if (p.StartsWith("runtime/")) return "Unpacking the Java runtime";
             if (p.Contains("libmpv")) return "Unpacking the audio engine";
             if (p.Contains("skiko")) return "Unpacking the renderer";
-            return "Copying Exhale";
+            return "Copying Sonara";
         }
 
         static void Shortcut(string path, string target, string workingDir)
@@ -527,7 +527,7 @@ namespace ExhaleSetup
         {
             try
             {
-                string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ExhaleSetup-fonts");
+                string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "SonaraSetup-fonts");
                 Directory.CreateDirectory(folder);
                 string file = System.IO.Path.Combine(folder, "linotte.ttf");
                 if (!File.Exists(file))
@@ -938,7 +938,7 @@ namespace ExhaleSetup
             // Brand, top left.
             var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(40, 34, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
             if (logo != null) brand.Children.Add(new Image { Source = logo, Width = 40, Height = 40, Margin = new Thickness(0, 0, 14, 0) });
-            var name = Theme.Text("exhale", 32, FontWeights.Bold, Theme.Ink, true);
+            var name = Theme.Text("sonara", 32, FontWeights.Bold, Theme.Ink, true);
             name.VerticalAlignment = VerticalAlignment.Center;
             brand.Children.Add(name);
             var subtitle = Theme.Text(uninstall ? "Uninstall" : "Setup", 20, FontWeights.Normal, Theme.Dim, true);
@@ -1056,11 +1056,11 @@ namespace ExhaleSetup
             FrameworkElement next;
             if (uninstall)
             {
-                next = index == 0 ? ConfirmPage() : index == 1 ? ProgressPage("Removing Exhale") : DonePage();
+                next = index == 0 ? ConfirmPage() : index == 1 ? ProgressPage("Removing Sonara") : DonePage();
             }
             else
             {
-                next = index == 0 ? WelcomePage() : index == 1 ? PrivacyPage() : index == 2 ? OptionsPage() : index == 3 ? ProgressPage("Installing Exhale") : DonePage();
+                next = index == 0 ? WelcomePage() : index == 1 ? PrivacyPage() : index == 2 ? OptionsPage() : index == 3 ? ProgressPage("Installing Sonara") : DonePage();
             }
 
             if (currentPage != null)
@@ -1158,7 +1158,7 @@ namespace ExhaleSetup
             }
 
             var licence = new TextBlock { FontFamily = Theme.BodyFont, FontSize = 13, Foreground = Theme.Brush(Theme.Faint), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
-            licence.Inlines.Add("Exhale is free software under the ");
+            licence.Inlines.Add("Sonara is free software under the ");
             var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run("GNU General Public License v3")) { Foreground = Theme.Brush(Theme.Accent), TextDecorations = null, Cursor = Cursors.Hand };
             link.Click += delegate { try { Process.Start(new ProcessStartInfo(Product.LicenceUrl) { UseShellExecute = true }); } catch (Exception) { } };
             licence.Inlines.Add(link);
@@ -1170,7 +1170,7 @@ namespace ExhaleSetup
         /** What Exhale talks to, shown before anything is installed: no account of its own, nothing collected. */
         FrameworkElement PrivacyPage()
         {
-            var panel = Heading("Your privacy", "Exhale has no account of its own, no ads and no analytics. It only connects to the services that play and describe your music.");
+            var panel = Heading("Your privacy", "Sonara has no account of its own, no ads and no analytics. It only connects to the services that play and describe your music.");
             panel.Children[1].SetValue(MarginProperty, new Thickness(0, 10, 0, 18));
             panel.Children.Add(PrivacyRow("YouTube Music", "Search, streaming, and your library and playlists if you sign in."));
             panel.Children.Add(PrivacyRow("Lyrics, artwork and lossless", "Lyric sites, Apple Music and Tidal (moving covers) and the lossless sources get a song's title and artist. A shared Apple Music or Deezer link is looked up there."));
@@ -1213,7 +1213,7 @@ namespace ExhaleSetup
 
         FrameworkElement OptionsPage()
         {
-            var panel = Heading("Where should Exhale live?", null);
+            var panel = Heading("Where should Sonara live?", null);
             panel.Children[0].SetValue(MarginProperty, new Thickness(0, 0, 0, 22));
 
             var field = new Grid { Height = 48, Margin = new Thickness(0, 0, 0, 10) };
@@ -1253,9 +1253,9 @@ namespace ExhaleSetup
             spaceText.Margin = new Thickness(2, 0, 0, 26);
             panel.Children.Add(spaceText);
 
-            desktopShortcut = desktopShortcut ?? new CheckRow("Put Exhale on the desktop", null, true);
-            startMenuShortcut = startMenuShortcut ?? new CheckRow("Add Exhale to the Start menu", "So you can find it by searching \"Exhale\".", true);
-            launchAfter = launchAfter ?? new CheckRow("Open Exhale when setup finishes", null, true);
+            desktopShortcut = desktopShortcut ?? new CheckRow("Put Sonara on the desktop", null, true);
+            startMenuShortcut = startMenuShortcut ?? new CheckRow("Add Sonara to the Start menu", "So you can find it by searching \"Sonara\".", true);
+            launchAfter = launchAfter ?? new CheckRow("Open Sonara when setup finishes", null, true);
             Detach(desktopShortcut); Detach(startMenuShortcut); Detach(launchAfter);
             panel.Children.Add(desktopShortcut);
             panel.Children.Add(startMenuShortcut);
@@ -1271,13 +1271,13 @@ namespace ExhaleSetup
 
         void Browse()
         {
-            using (var dialog = new System.Windows.Forms.FolderBrowserDialog { Description = "Choose where to install Exhale", SelectedPath = pathBox.Text, ShowNewFolderButton = true })
+            using (var dialog = new System.Windows.Forms.FolderBrowserDialog { Description = "Choose where to install Sonara", SelectedPath = pathBox.Text, ShowNewFolderButton = true })
             {
                 if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
                 {
                     string chosen = dialog.SelectedPath;
                     // Choosing "D:\Apps" means "D:\Apps\Exhale", not scattering files into D:\Apps.
-                    if (!chosen.TrimEnd('\\').EndsWith("Exhale", StringComparison.OrdinalIgnoreCase)) chosen = System.IO.Path.Combine(chosen, "Exhale");
+                    if (!chosen.TrimEnd('\\').EndsWith("Sonara", StringComparison.OrdinalIgnoreCase)) chosen = System.IO.Path.Combine(chosen, "Sonara");
                     pathBox.Text = chosen;
                 }
             }
@@ -1289,7 +1289,7 @@ namespace ExhaleSetup
             {
                 string dir = System.IO.Path.GetFullPath(pathBox.Text.Trim());
                 Directory.CreateDirectory(dir);
-                string probe = System.IO.Path.Combine(dir, ".exhale-write-test");
+                string probe = System.IO.Path.Combine(dir, ".sonara-write-test");
                 File.WriteAllText(probe, "");
                 File.Delete(probe);
                 // Room for the new copy beside the old one while it's swapped in, plus a margin.
@@ -1297,7 +1297,7 @@ namespace ExhaleSetup
                 long free = new DriveInfo(System.IO.Path.GetPathRoot(dir)).AvailableFreeSpace;
                 if (free < need)
                 {
-                    MessageBox.Show(this, "There isn't enough free space there: Exhale needs " + FormatSize(need) + " and the drive has " + FormatSize(free) + ". Free some space or pick another drive.", "Sonara Setup", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(this, "There isn't enough free space there: Sonara needs " + FormatSize(need) + " and the drive has " + FormatSize(free) + ". Free some space or pick another drive.", "Sonara Setup", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return false;
                 }
                 installDir = dir;
@@ -1305,14 +1305,14 @@ namespace ExhaleSetup
             }
             catch (Exception)
             {
-                MessageBox.Show(this, "Exhale can't be installed there. Pick a folder you can write to — the default, in your user folder, always works.", "Sonara Setup", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, "Sonara can't be installed there. Pick a folder you can write to — the default, in your user folder, always works.", "Sonara Setup", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
         }
 
         FrameworkElement ConfirmPage()
         {
-            var panel = Heading("Uninstall Sonara?", "This removes Exhale " + (Installer.ExistingVersion() ?? "") + " from " + installDir + ", along with its Start menu and desktop shortcuts.");
+            var panel = Heading("Uninstall Sonara?", "This removes Sonara " + (Installer.ExistingVersion() ?? "") + " from " + installDir + ", along with its Start menu and desktop shortcuts.");
             removeData = new CheckRow("Also delete my settings, library and cache", "Everything in " + Product.DataDir + ". Leave this off to keep it for next time.", false);
             panel.Children.Add(removeData);
             return panel;
@@ -1378,18 +1378,18 @@ namespace ExhaleSetup
 
             if (uninstall)
             {
-                panel.Children.Add(Theme.Text("Exhale has been removed", 30, FontWeights.Bold, Theme.Ink, true));
+                panel.Children.Add(Theme.Text("Sonara has been removed", 30, FontWeights.Bold, Theme.Ink, true));
                 var body = Theme.Text(removeData != null && removeData.Checked ? "Your settings and library were deleted too." : "Your settings and library are still in " + Product.DataDir + ", ready if you come back.", 15, FontWeights.Normal, Theme.Dim);
                 body.Margin = new Thickness(0, 10, 0, 0);
                 panel.Children.Add(body);
             }
             else
             {
-                panel.Children.Add(Theme.Text("Exhale is ready", 30, FontWeights.Bold, Theme.Ink, true));
+                panel.Children.Add(Theme.Text("Sonara is ready", 30, FontWeights.Bold, Theme.Ink, true));
                 var body = Theme.Text("Find it in the Start menu" + (desktopShortcut != null && desktopShortcut.Checked ? " or on your desktop" : "") + ". Take a breath, press play.", 15, FontWeights.Normal, Theme.Dim);
                 body.Margin = new Thickness(0, 10, 0, 28);
                 panel.Children.Add(body);
-                launchAfter = launchAfter ?? new CheckRow("Open Exhale when setup finishes", null, true);
+                launchAfter = launchAfter ?? new CheckRow("Open Sonara when setup finishes", null, true);
                 Detach(launchAfter);
                 panel.Children.Add(launchAfter);
             }
@@ -1440,7 +1440,7 @@ namespace ExhaleSetup
             busy = false;
             if (error != null)
             {
-                MessageBox.Show(this, (uninstall ? "Exhale couldn't be fully removed: " : "Exhale couldn't be installed: ") + error
+                MessageBox.Show(this, (uninstall ? "Sonara couldn't be fully removed: " : "Sonara couldn't be installed: ") + error
                     + (uninstall ? "" : "\n\nThe copy you had (if any) is untouched. You can try again."), Title, MessageBoxButton.OK, MessageBoxImage.Error);
                 // Back to where it can be tried again: the progress page has nothing for Next to do.
                 if (!uninstall) Show(2); else Show(0);
