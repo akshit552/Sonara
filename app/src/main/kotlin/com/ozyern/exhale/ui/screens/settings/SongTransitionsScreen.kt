@@ -5,8 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
-import com.ozyern.exhale.ui.component.sf
-import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -57,7 +55,6 @@ import com.ozyern.exhale.ui.component.EnumDialog
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
 import com.ozyern.exhale.ui.ios.compat.AppTheme
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.Slider
 import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.ios.compat.Text
@@ -75,7 +72,9 @@ fun SongTransitionsScreen(navController: NavController) {
     val (autoMix, onAutoMixChange) = rememberPreference(AutoDjMixingEnabledKey, defaultValue = false)
     val (duration, onDurationChange) = rememberPreference(CrossfadeDurationKey, defaultValue = 5f)
     val (creative, onCreativeChange) = rememberPreference(CreativeTransitionsEnabledKey, defaultValue = false)
-    val (bitPerfect) = rememberPreference(BitPerfectKey, false)
+    val (bypassEffects) = rememberPreference(BitPerfectKey, false)
+    val dacReady by com.ozyern.exhale.playback.audio.bitperfect.BitPerfectOutput.ready.collectAsStateWithLifecycle()
+    val bitPerfect = bypassEffects || dacReady
     val (reverb, onReverbChange) = rememberEnumPreference(DjReverbTypeKey, ReverbType.AUTO)
     val (delay, onDelayChange) = rememberEnumPreference(DjDelayTypeKey, DelayType.AUTO)
     var showReverbDialog by rememberSaveable { mutableStateOf(false) }
@@ -215,7 +214,7 @@ fun SongTransitionsScreen(navController: NavController) {
                 IosSettingsGroup(
                     items = listOf(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.ic_queue_crossfade),
+                            icon = settingsGlyph(R.drawable.glyph_crossfade),
                             title = { Text(stringResource(R.string.song_transitions)) },
                             trailingContent = { Switch(checked = enabled, onCheckedChange = onEnabledChange) },
                             onClick = { onEnabledChange(!enabled) },
@@ -230,21 +229,21 @@ fun SongTransitionsScreen(navController: NavController) {
                     title = stringResource(R.string.transition_style),
                     items = listOf(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.equalizer),
+                            icon = settingsGlyph(R.drawable.glyph_wand),
                             title = { Text(stringResource(R.string.transition_automix)) },
                             description = { Text(stringResource(R.string.transition_automix_desc)) },
                             enabled = transitionsAvailable,
-                            trailingContent = { if (transitionsAvailable && autoMix) CheckMark() else Spacer(Modifier.size(24.dp)) },
+                            trailingContent = { if (transitionsAvailable && autoMix) SettingsCheckMark() else Spacer(Modifier.size(24.dp)) },
                             onClick = if (transitionsAvailable) {
                                 { onAutoMixChange(true) }
                             } else null,
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.ic_queue_crossfade),
+                            icon = settingsGlyph(R.drawable.glyph_crossfade),
                             title = { Text(stringResource(R.string.crossfade)) },
                             description = { Text(stringResource(R.string.transition_crossfade_desc)) },
                             enabled = transitionsAvailable,
-                            trailingContent = { if (transitionsAvailable && !autoMix) CheckMark() else Spacer(Modifier.size(24.dp)) },
+                            trailingContent = { if (transitionsAvailable && !autoMix) SettingsCheckMark() else Spacer(Modifier.size(24.dp)) },
                             onClick = if (transitionsAvailable) {
                                 { onAutoMixChange(false) }
                             } else null,
@@ -257,7 +256,7 @@ fun SongTransitionsScreen(navController: NavController) {
                     IosSettingsGroup(
                         items = listOf(
                             IosSettingsItem(
-                                icon = painterResource(R.drawable.equalizer),
+                                icon = settingsGlyph(R.drawable.glyph_spark),
                                 title = { Text(stringResource(R.string.creative_transitions)) },
                                 description = { Text(stringResource(R.string.creative_transitions_desc)) },
                                 trailingContent = { Switch(checked = creative, onCheckedChange = onCreativeChange) },
@@ -269,7 +268,7 @@ fun SongTransitionsScreen(navController: NavController) {
                     IosSettingsGroup(
                         items = listOf(
                             IosSettingsItem(
-                                icon = painterResource(R.drawable.equalizer),
+                                icon = settingsGlyph(R.drawable.glyph_analyze),
                                 title = { Text(stringResource(R.string.analyze_library)) },
                                 description = {
                                     Text(
@@ -284,7 +283,7 @@ fun SongTransitionsScreen(navController: NavController) {
                                 },
                             ),
                             IosSettingsItem(
-                                icon = painterResource(R.drawable.equalizer),
+                                icon = settingsGlyph(R.drawable.glyph_split),
                                 title = { Text(stringResource(R.string.split_stems_library)) },
                                 onClick = {
                                     scope.launch(Dispatchers.IO) {
@@ -295,7 +294,7 @@ fun SongTransitionsScreen(navController: NavController) {
                                 },
                             ),
                             IosSettingsItem(
-                                icon = painterResource(R.drawable.equalizer),
+                                icon = settingsGlyph(R.drawable.glyph_gem),
                                 title = { Text(stringResource(R.string.stem_quality)) },
                                 description = {
                                     Text(stringResource(if (stemQuality == StemQuality.FAST) R.string.stem_quality_fast else R.string.stem_quality_demucs))
@@ -303,7 +302,7 @@ fun SongTransitionsScreen(navController: NavController) {
                                 onClick = { showStemQualityDialog = true },
                             ),
                             IosSettingsItem(
-                                icon = painterResource(R.drawable.equalizer),
+                                icon = settingsGlyph(R.drawable.glyph_model),
                                 title = { Text(stringResource(R.string.demucs_model)) },
                                 description = {
                                     Text(
@@ -323,7 +322,7 @@ fun SongTransitionsScreen(navController: NavController) {
                                 },
                             ),
                             IosSettingsItem(
-                                icon = painterResource(R.drawable.equalizer),
+                                icon = settingsGlyph(R.drawable.glyph_import),
                                 title = { Text(stringResource(R.string.demucs_auto_download)) },
                                 description = { Text(stringResource(R.string.demucs_auto_download_desc)) },
                                 trailingContent = {
@@ -341,7 +340,7 @@ fun SongTransitionsScreen(navController: NavController) {
                                 },
                             ),
                             IosSettingsItem(
-                                icon = painterResource(R.drawable.equalizer),
+                                icon = settingsGlyph(R.drawable.glyph_storage),
                                 title = { Text(stringResource(R.string.stems_storage)) },
                                 description = { Text(android.text.format.Formatter.formatShortFileSize(context, stemBytes)) },
                                 onClick = {
@@ -359,7 +358,7 @@ fun SongTransitionsScreen(navController: NavController) {
                             title = stringResource(R.string.stem_lab),
                             items = listOf(
                                 IosSettingsItem(
-                                    icon = painterResource(R.drawable.equalizer),
+                                    icon = settingsGlyph(R.drawable.glyph_split),
                                     title = { Text(stringResource(R.string.stem_lab_split_now_playing)) },
                                     description = {
                                         Text(
@@ -384,13 +383,13 @@ fun SongTransitionsScreen(navController: NavController) {
                         IosSettingsGroup(
                             items = listOf(
                                 IosSettingsItem(
-                                    icon = painterResource(R.drawable.equalizer),
+                                    icon = settingsGlyph(R.drawable.glyph_hall),
                                     title = { Text(stringResource(R.string.dj_reverb_type)) },
                                     description = { Text(reverb.displayName()) },
                                     onClick = { showReverbDialog = true },
                                 ),
                                 IosSettingsItem(
-                                    icon = painterResource(R.drawable.equalizer),
+                                    icon = settingsGlyph(R.drawable.glyph_echo),
                                     title = { Text(stringResource(R.string.dj_delay_type)) },
                                     description = { Text(delay.displayName()) },
                                     onClick = { showDelayDialog = true },
@@ -462,8 +461,8 @@ private fun DelayType.displayName(): String = stringResource(
 )
 
 @Composable
-private fun CheckMark() {
-    SymbolIcon(symbol = sf("checkmark"), contentDescription = null, tint = AppTheme.colorScheme.primary)
+internal fun SettingsCheckMark() {
+    com.ozyern.exhale.ui.ios.component.IosCheckmark(color = com.ozyern.exhale.ui.ios.foundation.IosTheme.tint)
 }
 
 @Composable

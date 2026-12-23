@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.phoneconnect
@@ -57,7 +56,7 @@ internal object HandoffWaiting {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Songs from your PC", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "A song handed over from Sonara for Windows, waiting to play on this phone"
+                    description = "A song handed over from Exhale for Windows, waiting to play on this phone"
                 },
             )
         }

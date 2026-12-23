@@ -41,6 +41,9 @@
     <!-- Microphone feature for music recognition (not required) -->
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <!-- Required for installing downloaded updates. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Android TV -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -83,7 +86,7 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
-            android:taskAffinity="com.sonara.music.locklyrics"
+            android:taskAffinity="com.ozyern.exhale.locklyrics"
             android:showWhenLocked="true"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Exhale" />
@@ -145,7 +148,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="sonara" />
                 <data android:scheme="exhale" />
                 <data android:host="party" />
             </intent-filter>
@@ -158,7 +160,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="sonara" />
                 <data android:scheme="exhale" />
             </intent-filter>
 
@@ -173,20 +174,19 @@
                 <data android:host="listen" />
             </intent-filter>
 
-            <!-- Links shared from Exhale (exhale.ozyern.me). Verified separately from the YouTube
-                 hosts below, against /.well-known/assetlinks.json on the domain. -->
-            <intent-filter android:autoVerify="true">
+            <!-- Links shared from Sonara (akshit552.github.io/Sonara). -->
+            <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="https" />
-                <data android:host="exhale.ozyern.me" />
-                <data android:pathPrefix="/watch" />
-                <data android:pathPrefix="/playlist" />
-                <data android:pathPrefix="/channel/" />
-                <data android:pathPrefix="/browse/" />
+                <data android:host="akshit552.github.io" />
+                <data android:pathPrefix="/Sonara/watch" />
+                <data android:pathPrefix="/Sonara/playlist" />
+                <data android:pathPrefix="/Sonara/channel/" />
+                <data android:pathPrefix="/Sonara/browse/" />
             </intent-filter>
 
             <!-- Youtube filter -->
@@ -260,6 +260,16 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <activity
+            android:name=".core.updater.UpdateInstallActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Exhale" />
+
+        <receiver
+            android:name=".core.updater.UpdateInstallReceiver"
+            android:exported="false" />
+
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
@@ -267,10 +277,25 @@
 
         <!-- App-icon variants. Exactly one is enabled; see utils/AppIcon.kt. Alias names are
              what launchers pin shortcuts to, so .LauncherWhite keeps its name for the gold icon. -->
-        <!-- Default: the GTA VI celebration icon. -->
+        <!-- Default: the Doomsday icon. -->
+        <activity-alias
+            android:name=".LauncherDoomsday"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_doomsday"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_doomsday"
+            android:targetActivity=".WelcomeActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- The GTA VI celebration icon, the default before Doomsday. -->
         <activity-alias
             android:name=".LauncherGtavi"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
@@ -414,7 +439,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Now Playing Widget (Apple Music styled, row + square + wide) -->
+        <!-- Now Playing Widget (Studio styled, row + square + wide) -->
         <receiver
             android:name=".widget.NowPlayingWidgetReceiver"
             android:exported="true"

@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.library
@@ -52,7 +51,6 @@ import com.ozyern.exhale.desktop.ui.playNow
 import com.ozyern.exhale.desktop.ui.rememberItemOpener
 import com.ozyern.exhale.innertube.YouTube
 import com.ozyern.exhale.innertube.models.AlbumItem
-import com.ozyern.exhale.innertube.models.Artist
 import com.ozyern.exhale.innertube.models.ArtistItem
 import com.ozyern.exhale.innertube.models.PlaylistItem
 import com.ozyern.exhale.innertube.models.SongItem
@@ -75,7 +73,7 @@ enum class LibrarySection(val title: String) {
     Albums("Albums"),
     Songs("Songs"),
     MusicVideos("Music Videos"),
-    Downloaded("Downloaded"),
+    Downloads("Downloads"),
     AllPlaylists("All Playlists"),
     Favorites("Favorite Songs"),
 }
@@ -112,23 +110,21 @@ object AccountLibrary {
 fun LibrarySectionScreen(section: LibrarySection, feed: HomeFeed, player: DesktopPlayer, state: PlayerState, insets: ChromeInsets) {
     // New is laid out like the Music app's, not as a library grid.
     if (section == LibrarySection.New) return NewScreen(feed, player, state, insets)
-    if (section == LibrarySection.Downloaded) return DownloadedScreen(player, state, insets)
+    if (section == LibrarySection.Downloads) return DownloadsScreen(player, state, insets)
     val favorites by DesktopPrefs.favorites.collectAsState()
     val picked by DesktopPrefs.artists.collectAsState()
-    val localPlaylists by DesktopPrefs.playlists.collectAsState()
-    val downloadedPlaylists by DesktopPrefs.downloadedPlaylists.collectAsState()
     val account by AccountSession.account.collectAsState()
     val open = rememberItemOpener(player)
     val navigator = LocalNavigator.current
 
     val remote by produceState<List<YTItem>?>(null, section, account) {
         value = when (section) {
-            LibrarySection.New, LibrarySection.Downloaded -> emptyList()
+            LibrarySection.New -> withContext(Dispatchers.IO) { YouTube.newReleaseAlbums().getOrNull().orEmpty() }
             LibrarySection.Songs, LibrarySection.MusicVideos, LibrarySection.Favorites, LibrarySection.RecentlyAdded -> AccountLibrary.load("songs")
             LibrarySection.Albums -> AccountLibrary.load("FEmusic_liked_albums")
             LibrarySection.Artists -> AccountLibrary.load("FEmusic_library_corpus_artists")
             LibrarySection.AllPlaylists -> AccountLibrary.load("FEmusic_liked_playlists")
-            LibrarySection.Radio -> emptyList()
+            LibrarySection.Radio, LibrarySection.Downloads -> emptyList()
         }
     }
 
@@ -142,7 +138,7 @@ fun LibrarySectionScreen(section: LibrarySection, feed: HomeFeed, player: Deskto
             else -> emptyList()
         }
     }
-    val cards: List<YTItem> = remember(section, favorites, picked, remote, downloadedPlaylists, localPlaylists) {
+    val cards: List<YTItem> = remember(section, favorites, picked, remote) {
         when (section) {
             LibrarySection.New -> remote.orEmpty()
             LibrarySection.Albums -> {
@@ -157,34 +153,7 @@ fun LibrarySectionScreen(section: LibrarySection, feed: HomeFeed, player: Deskto
                     .map { ArtistItem(id = it.id!!, title = it.name, thumbnail = null, shuffleEndpoint = null, radioEndpoint = null) }
                 (chosen + remote.orEmpty().filterIsInstance<ArtistItem>() + fromFavorites).distinctBy { it.id }
             }
-            LibrarySection.AllPlaylists -> {
-                val yt = remote.orEmpty().filterIsInstance<PlaylistItem>().filter { it.id.isNotBlank() }
-                val dl = downloadedPlaylists.map { pl ->
-                    PlaylistItem(
-                        id = pl.id,
-                        title = pl.name,
-                        author = pl.author?.let { Artist(name = it, id = null) },
-                        songCountText = "${pl.songIds.size} ${if (pl.songIds.size == 1) "song" else "songs"}",
-                        thumbnail = pl.thumbnail,
-                        playEndpoint = null,
-                        shuffleEndpoint = null,
-                        radioEndpoint = null,
-                    )
-                }
-                val local = localPlaylists.map { pl ->
-                    PlaylistItem(
-                        id = pl.id,
-                        title = pl.name,
-                        author = null,
-                        songCountText = "${pl.songIds.size} ${if (pl.songIds.size == 1) "song" else "songs"}",
-                        thumbnail = pl.thumbnail,
-                        playEndpoint = null,
-                        shuffleEndpoint = null,
-                        radioEndpoint = null,
-                    )
-                }
-                (yt + dl + local).distinctBy { it.id }
-            }
+            LibrarySection.AllPlaylists -> remote.orEmpty().filterIsInstance<PlaylistItem>().filter { it.id.isNotBlank() }
             else -> emptyList()
         }
     }
@@ -241,7 +210,7 @@ fun LibrarySectionScreen(section: LibrarySection, feed: HomeFeed, player: Deskto
         when {
             section == LibrarySection.Radio -> itemsIndexed(feed.topPicks, key = { i, pick -> "radio:$i:${pick.item.id}" }) { i, pick ->
                 Box(Modifier.cascade(i, cascade)) {
-                    StationCard(pick.title, pick.eyebrow, pick.image, onClick = { player.playItem(pick.item) }, artSize = 176.dp)
+                    StationCard(pick.title, pick.eyebrow, pick.image, item = pick.item, onClick = { player.playItem(pick.item) }, artSize = 176.dp)
                 }
             }
             isSongPage -> itemsIndexed(songs, key = { i, song -> "song:$i:${song.id}" }) { i, song ->

@@ -81,7 +81,6 @@ import com.ozyern.exhale.ui.screens.library.apple.SfStyle
 import com.ozyern.exhale.ui.theme.LocalAccentColor
 import com.ozyern.exhale.ui.utils.fadingEdge
 import com.ozyern.exhale.designsystem.ExhaleDesignTokens
-import com.ozyern.exhale.tv.tvFocusHighlight
 
 /** Panel corner. A tall panel, so a rounded rect rather than the phone bar's capsule. */
 private val SideBarShape = ContinuousRoundedRectangle(20.dp)
@@ -259,21 +258,12 @@ fun AppFloatingSideBar(
                     text = stringResource(R.string.edit),
                     style = SfStyle(17.sp, 22.sp, FontWeight.SemiBold),
                     color = panelChrome,
-                    modifier = Modifier
-                        .height(44.dp)
-                        .clip(SideRowShape)
-                        .tvFocusHighlight(SideRowShape)
-                        .clickable(onClick = onEditClick)
-                        .padding(horizontal = 8.dp, vertical = 11.dp),
+                    modifier = Modifier.height(44.dp).clickable(onClick = onEditClick).padding(top = 11.dp),
                 )
             }
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .tvFocusHighlight(CircleShape)
-                    .clickable(onClick = onToggleCollapsed),
+                modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onToggleCollapsed),
             ) {
                 SymbolIcon(
                     symbol = sf("sidebar.left"),
@@ -358,7 +348,7 @@ private fun SideNavTabs(
 ) {
     // The tab group uses the phone nav bar's glass settings; only the panel uses side-panel tuning.
     val glassConfig = LocalGlassEffectConfig.current
-    val appleMusicUi = LocalAppleMusicUi.current
+    val studioUi = LocalStudioUi.current
 
     val sideThemeDark = AppTheme.colorScheme.surface.luminance() <= 0.5f
     val sideAmbient = Color.Unspecified // plain: no artwork-driven tinting
@@ -370,7 +360,7 @@ private fun SideNavTabs(
     // Open, the selection is a soft rounded rectangle; as an icon rail it stays round.
     val rowShape = if (collapsed) SideRowShape else SideRowSelectedShape
 
-    val puckWash = if (appleMusicUi && sideThemeDark && puckColorIsDefault) {
+    val puckWash = if (studioUi && sideThemeDark && puckColorIsDefault) {
         Color(0xFF333333)
     } else if (glassConfig.puckColor.isSpecified) {
         glassConfig.puckColor
@@ -380,7 +370,7 @@ private fun SideNavTabs(
         com.ozyern.exhale.ui.theme.GlassTintTokens.neutralTintColor(sideThemeDark)
     }
     val isHeroContext = sideAmbient.isSpecified && !sideAmbient.isHueless()
-    val puckRestAlpha = if (appleMusicUi && sideThemeDark && puckColorIsDefault) {
+    val puckRestAlpha = if (studioUi && sideThemeDark && puckColorIsDefault) {
         0.80f
     } else if (!glassConfig.puckColor.isSpecified) {
         if (sideThemeDark) {
@@ -467,7 +457,7 @@ private fun SideNavTabs(
             tabs.forEach { tab ->
                 SideTabRow(
                     tab = tab,
-                    appleMusicUi = appleMusicUi,
+                    studioUi = studioUi,
                     contentColor = if (tab.selected) selectedContentColor else inactiveContentColor,
                     alpha = 1f,
                     collapsed = collapsed,
@@ -476,7 +466,6 @@ private fun SideNavTabs(
                         .fillMaxWidth()
                         .height(SideTabHeight)
                         .clip(rowShape)
-                        .tvFocusHighlight(rowShape)
                         .tapClickable(onClick = tab.onClick),
                 )
             }
@@ -557,7 +546,6 @@ fun SideBarAccountRow(
             .fillMaxWidth()
             .height(82.dp)
             .clip(SideRowShape)
-            .tvFocusHighlight(SideRowShape)
             .clickable(onClick = onClick)
             .padding(horizontal = if (collapsed) 20.dp else 25.dp),
     ) {
@@ -579,7 +567,7 @@ fun SideBarAccountRow(
 @Composable
 private fun SideTabRow(
     tab: SideTab,
-    appleMusicUi: Boolean,
+    studioUi: Boolean,
     contentColor: Color,
     alpha: Float,
     modifier: Modifier = Modifier,
@@ -610,7 +598,7 @@ private fun SideTabRow(
                     selected = tab.selected,
                 )
             } else {
-                Icon(painter = painterResource(tab.screen.icon(appleMusicUi)), contentDescription = stringResource(tab.screen.titleId), modifier = Modifier.size(SideRowIconSize), tint = LocalAccentColor.current)
+                Icon(painter = painterResource(tab.screen.icon(studioUi)), contentDescription = stringResource(tab.screen.titleId), modifier = Modifier.size(SideRowIconSize), tint = LocalAccentColor.current)
             }
         }
         if (!collapsed) {
@@ -641,7 +629,6 @@ private fun SideBarLinkRow(link: SideBarLink, contentColor: Color) {
             .fillMaxWidth()
             .height(SideTabHeight)
             .clip(SideRowShape)
-            .tvFocusHighlight(SideRowShape)
             .clickable(onClick = link.onClick)
             .padding(horizontal = 12.dp),
     ) {

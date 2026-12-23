@@ -1,11 +1,11 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.screens.musicchem
 
+import com.ozyern.exhale.ui.component.dissolveUnderTopBar
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -209,7 +209,7 @@ fun MusicChemScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 overscrollEffect = heroZoom.listOverscroll(),
-                modifier = Modifier.heroPullZoom(heroZoom).hazeSource(hazeState),
+                modifier = Modifier.dissolveUnderTopBar().hazeSource(hazeState).heroPullZoom(heroZoom),
                 state = lazyListState,
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             ) {
@@ -230,6 +230,8 @@ fun MusicChemScreen(
                         modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
                     )
                 }
+
+                item(key = "sync") { ChemSyncChip(ink, Modifier.padding(start = ChemGutter, bottom = 14.dp)) }
 
                 if (!hasData) {
                     item(key = "empty") {

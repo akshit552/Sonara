@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.player
@@ -124,6 +123,10 @@ fun VideoSurface(
             reportBounds(null)
             if (handed != 0L) reportGone(handed)
         }
+    }
+    DisposableEffect(canvas) {
+        com.ozyern.exhale.desktop.HiddenPaint.surfaces++
+        onDispose { com.ozyern.exhale.desktop.HiddenPaint.surfaces-- }
     }
     SwingPanel(background = Color.Black, factory = { canvas }, modifier = modifier)
 }

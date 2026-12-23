@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.openflac
@@ -98,7 +97,7 @@ object OpenFlac {
         val pageUrl: String,
     )
 
-    private const val UserAgent = "Sonara Music"
+    private const val UserAgent = "Exhale (+https://github.com/ozyern/exhale)"
     private const val ShelfSize = 20
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }

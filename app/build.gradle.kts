@@ -33,14 +33,15 @@ android {
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
-        applicationId = "com.sonara.music"
+        applicationId = "com.ozyern.exhale"
         minSdk = 26
         targetSdk = 36
         val nightlyRunForVersion = (project.findProperty("nightlyRun") as String?)?.toIntOrNull() ?: 0
         require(nightlyRunForVersion in 0..9_998) { "Nightly run number exceeds the updater version-code range" }
         versionCode = appVersionCode * 10_000 + if (nightlyRunForVersion == 0) 9_999 else nightlyRunForVersion
         versionName = appVersionName
-        buildConfigField("Boolean", "GITHUB_UPDATER_ENABLED", "false")
+        buildConfigField("String", "COMPOSE_VERSION", "\"${libs.versions.compose.get()}\"")
+        buildConfigField("Boolean", "GITHUB_UPDATER_ENABLED", (project.findProperty("githubUpdater") == "true").toString())
 
         testInstrumentationRunner = providers.gradleProperty("exhaleTestRunner")
             .orElse("androidx.test.runner.AndroidJUnitRunner").get()
@@ -63,6 +64,13 @@ android {
         // shelf is simply left out.
         val jamendoClientId = localProperties.getProperty("JAMENDO_CLIENT_ID") ?: System.getenv("JAMENDO_CLIENT_ID") ?: ""
         buildConfigField("String", "JAMENDO_CLIENT_ID", "\"$jamendoClientId\"")
+
+        // The clients of Exhale's Google Cloud project, for Music Chem's copy in Google Drive: GMS builds
+        // go by the "Android" one, FOSS builds sign in through the browser with the "Desktop app" one. See
+        // docs/google-cloud-sync.md. Without them the sign-in is left out.
+        listOf("GOOGLE_ANDROID_CLIENT_ID", "GOOGLE_DESKTOP_CLIENT_ID", "GOOGLE_DESKTOP_CLIENT_SECRET").forEach { name ->
+            buildConfigField("String", name, "\"${localProperties.getProperty(name) ?: System.getenv(name) ?: ""}\"")
+        }
 
         // The short commit the build came from, shown on the Software update card.
         val gitCommit = runCatching {
@@ -87,21 +95,12 @@ android {
             dimension = "variant"
             isDefault = true
             buildConfigField("Boolean", "CAST_AVAILABLE", "false")
-            buildConfigField("Boolean", "IS_TV_BUILD", "false")
         }
 
         // GMS variant - with Google Cast support (requires Google Play Services)
         create("gms") {
             dimension = "variant"
             buildConfigField("Boolean", "CAST_AVAILABLE", "true")
-            buildConfigField("Boolean", "IS_TV_BUILD", "false")
-        }
-
-        // TV variant - Leanback & low-end Android TV / TV box build (FOSS, no GMS/Wear bloat)
-        create("tv") {
-            dimension = "variant"
-            buildConfigField("Boolean", "CAST_AVAILABLE", "false")
-            buildConfigField("Boolean", "IS_TV_BUILD", "true")
         }
         
         create("universal") {
@@ -165,10 +164,8 @@ android {
             isShrinkResources = true
             isCrunchPngs = false
             isDebuggable = false
-            signingConfig = if (file("keystore/release.keystore").exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (file("keystore/release.keystore").exists()) {
+                signingConfig = signingConfigs.getByName("release")
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -189,6 +186,11 @@ android {
             applicationIdSuffix = ".preview"
             signingConfig = signingConfigs.getByName("persistentDebug")
             matchingFallbacks += listOf("release")
+            // -PfastPreview: an unshrunk build for trying changes out; never for measuring.
+            if (providers.gradleProperty("fastPreview").isPresent) {
+                isMinifyEnabled = false
+                isShrinkResources = false
+            }
         }
     }
 
@@ -208,7 +210,6 @@ android {
     }
 
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
-    sourceSets.getByName("tv").kotlin.srcDir("src/foss/kotlin")
 
     kotlin {
         jvmToolchain(21)
@@ -233,7 +234,6 @@ android {
         warningsAsErrors = false
         abortOnError = false
         checkDependencies = false
-        checkReleaseBuilds = false
     }
 
     androidResources {
@@ -242,7 +242,7 @@ android {
 
     externalNativeBuild {
         cmake {
-            path = file("src/main/cpp/analyzer/CMakeLists.txt")
+            path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
         }
     }
@@ -378,6 +378,8 @@ dependencies {
     "gmsImplementation"(libs.cast.framework)
     // Exhale for Wear OS talks to the phone over the Data Layer, which needs Play services.
     "gmsImplementation"(libs.play.services.wearable)
+    // Google's own consent sheet for Music Chem's copy in Google Drive; FOSS builds go through the browser.
+    "gmsImplementation"(libs.play.services.auth)
     "gmsImplementation"(libs.coroutines.play.services)
     // Opens the watch app after sending it an update, so its install prompt is on screen.
     "gmsImplementation"(libs.wear.remote.interactions)
@@ -449,6 +451,7 @@ dependencies {
     implementation(libs.onnxruntime)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.koin.test)
     // The upgrade from Exhale master's library, tested on the JVM (MasterLibraryUpgradeTest).
     testImplementation(libs.robolectric)

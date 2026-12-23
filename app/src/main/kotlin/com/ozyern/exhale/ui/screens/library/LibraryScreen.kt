@@ -28,8 +28,12 @@ fun LibraryScreen(navController: NavController) {
     var filterType by rememberEnumPreference(ChipSortTypeKey, LibraryFilter.LIBRARY)
 
     val back = { filterType = LibraryFilter.LIBRARY }
+    // The lists are states of this one route, so the dock's tap on Library has to close them here.
+    if (filterType != LibraryFilter.LIBRARY) {
+        com.ozyern.exhale.ui.utils.ScrollToTopOnReselect(navController) { back() }
+    }
     Box(modifier = Modifier.fillMaxSize()) {
-        // Apple Music's Library and its lists: new screens on the plain system background.
+        // The reference design's Library and its lists: new screens on the plain system background.
         when (filterType) {
             LibraryFilter.LIBRARY -> AppleLibraryScreen(
                 navController = navController,

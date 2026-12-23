@@ -59,7 +59,7 @@
     <string name="excluded_folders">Dossiers exclus</string>
     <string name="excluded_folders_desc">Choisir quels dossiers de l\'appareil sont analysés par le mode local uniquement</string>
     <string name="excluded_folders_empty">Aucun dossier contenant de la musique n\'a encore été trouvé. Appuyez sur Analyser l\'appareil pour chercher à nouveau.</string>
-    <string name="excluded_folders_permission">Sonara a besoin de l\'autorisation de lire les fichiers audio sur cet appareil avant de pouvoir lister vos dossiers.</string>
+    <string name="excluded_folders_permission">Exhale a besoin de l\'autorisation de lire les fichiers audio sur cet appareil avant de pouvoir lister vos dossiers.</string>
     <string name="excluded_folders_custom">Exclus manuellement</string>
     <string name="exclude_folder_add">Ajouter un dossier</string>
     <string name="v2_menu_add">Ajouter</string>
@@ -75,7 +75,7 @@
     <string name="v2_route_more">Options audio…</string>
     <string name="v2_menu_more">Plus…</string>
     <string name="save_downloads_to_music">Enregistrer les téléchargements dans le dossier Musique</string>
-    <string name="save_downloads_to_music_desc">Conserver également chaque téléchargement sous forme de fichier M4A dans Musique/Sonara, lisible dans n\'importe quelle application</string>
+    <string name="save_downloads_to_music_desc">Conserver également chaque téléchargement sous forme de fichier M4A dans Musique/Exhale, lisible dans n\'importe quelle application</string>
     <string name="audio_quality_settings">Paramètres de qualité audio</string>
     <string name="queue_playing_next">À suivre</string>
     <string name="queue_playing_from">Depuis %1$s</string>
@@ -157,11 +157,11 @@
     <string name="exhale_canvas_desc">Remplace la pochette statique dans le lecteur par une vidéo animée en boucle lorsqu\'elle est disponible pour le titre en cours</string>
     <string name="canvas_source">Source du Canvas</string>
     <string name="canvas_source_auto">Auto</string>
-    <string name="canvas_source_auto_desc">Essaie d\'abord Apple Music, puis bascule sur Sonara et Tidal. Choisit automatiquement la meilleure correspondance pour la chanson</string>
+    <string name="canvas_source_auto_desc">Essaie d\'abord Apple Music, puis bascule sur Exhale et Tidal. Choisit automatiquement la meilleure correspondance pour la chanson</string>
     <string name="canvas_source_apple_music">Apple Music</string>
     <string name="canvas_source_apple_music_desc">Utilise exclusivement les visuels animés d\'Apple Music. N\'affiche un Canvas que si Apple Music en possède un pour le titre</string>
-    <string name="canvas_source_exhale">Sonara</string>
-    <string name="canvas_source_exhale_desc">Utilise exclusivement la bibliothèque Canvas sélectionnée par Sonara. N\'affiche un Canvas que s\'il a été ajouté pour le titre</string>
+    <string name="canvas_source_exhale">Exhale</string>
+    <string name="canvas_source_exhale_desc">Utilise exclusivement la bibliothèque Canvas sélectionnée par Exhale. N\'affiche un Canvas que s\'il a été ajouté pour le titre</string>
     <string name="canvas_source_tidal">Tidal</string>
     <string name="canvas_source_tidal_desc">Utilise exclusivement les visuels animés de Tidal. N\'affiche un Canvas que si Tidal en possède un pour le titre</string>
     <string name="canvas_source_spotify">Spotify</string>
@@ -199,9 +199,9 @@
     <string name="general_settings">Paramètres généraux</string>
 
 	<string name="player_background_style">Style d\'arrière-plan du lecteur</string>
-    <string name="apple_music_player_v17">Lecteur Apple Music V17 (Bêta)</string>
-    <string name="apple_music_player_v17_description">Disposition alternative du lecteur en plein écran dans le style Apple Music. Les autocollants personnalisés ne sont pas affichés lorsque cette option est active.</string>
-    <string name="apple_music_player_v17_options">Options du lecteur Apple Music V17</string>
+    <string name="studio_player_v17">Lecteur Studio V17 (Bêta)</string>
+    <string name="studio_player_v17_description">Disposition alternative du lecteur en plein écran dans le style Studio. Les autocollants personnalisés ne sont pas affichés lorsque cette option est active.</string>
+    <string name="studio_player_v17_options">Options du lecteur Studio V17</string>
     <string name="player_look">Apparence du lecteur</string>
     <string name="player_look_squared">Carré (Classique)</string>
     <string name="player_look_hero">Hero Blend</string>
@@ -209,7 +209,7 @@
     <string name="show_up_next_desc">Afficher la chanson suivante sous les informations du titre actuel</string>
     <string name="up_next">À suivre</string>
     <string name="v2_player_icons">Icônes du lecteur V2</string>
-    <string name="v2_player_icons_desc">Personnaliser les icônes du lecteur Apple Music V17</string>
+    <string name="v2_player_icons_desc">Personnaliser les icônes du lecteur Studio V17</string>
     <string name="v2_player_icon_play">V2 Lecture</string>
     <string name="v2_player_icon_pause">V2 Pause</string>
     <string name="v2_player_icon_previous">V2 Précédent</string>
@@ -256,7 +256,7 @@
     <string name="slim">Mince</string>
     <string name="waveform">Forme d\'onde</string>
     <string name="brand_font">Police d\'affichage</string>
-    <string name="brand_font_desc">Utiliser Chillax pour le nom SONARA et le titre de la page d\'artiste</string>
+    <string name="brand_font_desc">Utiliser Chillax pour le nom EXHALE et le titre de la page d\'artiste</string>
     <string name="custom_font">Police personnalisée</string>
     <string name="custom_font_none">Appuyez pour installer une police .ttf ou .otf, appliquée à toute l\'application</string>
     <string name="custom_font_set">Police personnalisée installée — appuyez pour remplacer</string>
@@ -276,8 +276,8 @@
     <string name="player_theme_tilt_vertical">Verticale</string>
     <string name="player_theme_tilt_horizontal">Horizontale</string>
     <string name="player_theme_tilt_diagonal">Diagonale</string>
-    <string name="player_theme_artwork_locked">Apple Music génère ses propres visuels, les formes ne sont donc pas disponibles avec ce mode.</string>
-    <string name="player_theme_artwork_locked_v17">Le lecteur Apple Music V17 utilise sa propre disposition de vignette — Vinyle et Trèfle ne sont pas disponibles.</string>
+    <string name="player_theme_artwork_locked">Studio génère ses propres visuels, les formes ne sont donc pas disponibles avec ce mode.</string>
+    <string name="player_theme_artwork_locked_v17">Le lecteur Studio V17 utilise sa propre disposition de vignette — Vinyle et Trèfle ne sont pas disponibles.</string>
     <string name="slider_style">Barre de recherche</string>
     <string name="slim_navbar">Barre de navigation inférieure compacte</string>
     <string name="auto_playlists">Playlists automatiques</string>
@@ -464,10 +464,6 @@
     <string name="audio_offload_disabled_by_crossfade">Désactivé car le fondu enchaîné est actif</string>
 
     <!-- Bit Perfect -->
-    <string name="audio_bit_perfect">Bit Perfect</string>
-    <string name="audio_bit_perfect_description_hw">Désactive l\'égaliseur et le saut de silence pour ne pas altérer le signal, et demande un mélangeur passthrough bit-perfect matériel pour votre DAC USB connecté</string>
-    <string name="audio_bit_perfect_description_sw">Désactive l\'égaliseur et le saut de silence pour ne pas altérer le signal. Le passthrough matériel Bit-Perfect nécessite Android 14+, un DAC USB et la prise en charge par le constructeur — indisponible sur cet appareil actuellement</string>
-    <string name="audio_bit_perfect_disabled_by_crossfade">Désactivé car le fondu enchaîné est actif</string>
 
     <!-- Spatial audio -->
     <string name="spatial_audio">Audio spatial</string>
@@ -490,7 +486,7 @@
     <string name="enable_scrobbling">Activer le scrobbling</string>
     <string name="lastfm_now_playing">Envoyer « En cours de lecture »</string>
     <string name="last_fm_send_likes">Envoyer les mentions J\'aime / Je n\'aime pas</string>
-    <string name="last_fm_send_likes_description">Aimer / Ne plus aimer les chansons sur Last.fm lorsqu\'elles le sont dans Sonara</string>
+    <string name="last_fm_send_likes_description">Aimer / Ne plus aimer les chansons sur Last.fm lorsqu\'elles le sont dans Exhale</string>
     <string name="logging_in">Connexion en cours…</string>
 
     <string name="scrobbling_configuration">Configuration du scrobbling</string>
@@ -556,12 +552,12 @@
     <string name="glow">Lueur</string>
     <string name="slide">Glissement</string>
     <string name="karaoke">Karaoké</string>
-    <string name="apple_music_style">Apple Music</string>
-    <string name="apple_music_style_letter">Apple Music V2 (Lettre par lettre)</string>
+    <string name="lyrics_style_studio">Studio</string>
+    <string name="lyrics_style_studio_letter">Studio V2 (Lettre par lettre)</string>
     <string name="lyrics_animation_standard">Standard</string>
-    <string name="exhale_1">Sonara (Fluide)</string>
-    <string name="apple_music_lyrics_blur">Flou des paroles Apple Music</string>
-    <string name="apple_music_lyrics_blur_desc">Appliquer un flou sur les lignes de paroles inactives pour un effet de mise au point de qualité</string>
+    <string name="exhale_1">Exhale (Fluide)</string>
+    <string name="studio_lyrics_blur">Flou des paroles Studio</string>
+    <string name="studio_lyrics_blur_desc">Appliquer un flou sur les lignes de paroles inactives pour un effet de mise au point de qualité</string>
     <string name="lyrics_v2_fluid">Paroles V2 (Fluide)</string>
     <string name="lyrics_animation_metro">MetroLyrics</string>
     <string name="lyrics_text_size">Taille du texte des paroles</string>
@@ -589,19 +585,19 @@
     <string name="wrapped_total_artists_subtitle">artistes uniques</string>
     <string name="wrapped_total_songs_title">Vous avez écouté</string>
     <string name="wrapped_total_songs_subtitle">chansons uniques</string>
-    <string name="wrapped_intro_title">Sonara</string>
+    <string name="wrapped_intro_title">Exhale</string>
     <string name="wrapped_intro_subtitle">il est temps de découvrir ce que vous avez écouté</string>
     <string name="wrapped_intro_button">C\'est parti !</string>
-    <string name="wrapped_end_thanks">Merci d\'avoir écouté la musique avec Sonara !</string>
+    <string name="wrapped_end_thanks">Merci d\'avoir écouté la musique avec Exhale !</string>
     <string name="wrapped_end_create_playlist">Créer votre playlist Rétrospective</string>
     <string name="wrapped_end_creating_playlist">Création en cours…</string>
     <string name="wrapped_end_playlist_saved">Playlist enregistrée</string>
-    <string name="wrapped_logo_content_description">Logo Sonara</string>
+    <string name="wrapped_logo_content_description">Logo Exhale</string>
     <string name="wrapped_year">2025</string>
 	<string name="wrapped_ready_title">VOTRE RÉTROSPECTIVE EST PRÊTE !</string>
     <string name="wrapped_ready_subtitle">Il est temps de découvrir ce que vous avez aimé cette année.</string>
     <string name="wrapped_thank_you">Merci de votre écoute</string>
-    <string name="wrapped_special_thanks">Remerciements particuliers à la communauté open-source sur laquelle Sonara est bâti</string>
+    <string name="wrapped_special_thanks">Remerciements particuliers à la communauté open-source sur laquelle Exhale est bâti</string>
     <string name="wrapped_close">Fermer la rétrospective</string>
     <string name="wrapped_playlist_title">Votre Rétrospective %s</string>
     <string name="wrapped_create_playlist">Créer une playlist</string>
@@ -632,7 +628,7 @@
     <string name="error_eq_apply_failed">Échec de l\'application du profil d\'égaliseur : %1$s</string>
 
     <!-- Exhale Equalizer Strings -->
-    <string name="exhale_equalizer">Égaliseur Sonara</string>
+    <string name="exhale_equalizer">Égaliseur Exhale</string>
     <string name="exhale_equalizer_desc">Réglages acoustiques et effets professionnels</string>
     <string name="eq_simple">Simple</string>
     <string name="eq_advanced">Avancé</string>
@@ -640,7 +636,7 @@
     <string name="eq_label_mid">Médiums</string>
     <string name="eq_label_treble">Aigus</string>
     <string name="eq_preset_flat">Plat</string>
-    <string name="eq_preset_exhale_signature">Signature Sonara</string>
+    <string name="eq_preset_exhale_signature">Signature Exhale</string>
     <string name="eq_preset_acoustic">Acoustique</string>
     <string name="eq_preset_spatial">Scène 3D</string>
     <string name="eq_preset_bass_boost">Amplification des basses</string>
@@ -657,9 +653,9 @@
     <string name="eq_preset_dirac_music">Dirac Musique</string>
     <string name="eq_preset_dirac_movie">Dirac Film</string>
     <string name="eq_preset_dirac_game">Dirac Jeu</string>
-    <string name="eq_enable_title">Égaliseur Sonara</string>
+    <string name="eq_enable_title">Égaliseur Exhale</string>
     <string name="eq_enable_summary">Activer/désactiver le traitement audio professionnel</string>
-    <string name="eq_label_exhale">Signature Sonara</string>
+    <string name="eq_label_exhale">Signature Exhale</string>
     <string name="eq_label_dolby">Dolby Atmos</string>
     <string name="eq_label_dirac">Audio Dirac</string>
     <string name="eq_reset">Réinitialiser</string>
@@ -677,9 +673,9 @@
     <string name="plays">écoutes</string>
     <string name="casting_to">Diffusion sur %s</string>
     <string name="progress_percent">Progression %s%%</string>
-    <string name="listening_to_exhale">Écoute sur Sonara</string>
+    <string name="listening_to_exhale">Écoute sur Exhale</string>
     <string name="listen_on_youtube_music">Écouter sur YouTube Music</string>
-    <string name="visit_exhale">Visiter Sonara</string>
+    <string name="visit_exhale">Visiter Exhale</string>
     <string name="open">Ouvrir</string>
     <string name="failed_to_create_image">Échec de la création de l\'image : %s</string>
     <string name="copied_title">Titre copié</string>
@@ -696,13 +692,13 @@
     <!-- Widget strings -->
     <string name="album_art">Pochette d\'album</string>
     <string name="no_song_playing">Aucune chanson en cours de lecture</string>
-    <string name="tap_to_open">Appuyez pour ouvrir Sonara</string>
+    <string name="tap_to_open">Appuyez pour ouvrir Exhale</string>
     <string name="previous">Précédent</string>
     <string name="play_pause">Lecture/Pause</string>
     <string name="next">Suivant</string>
     <string name="like">J\'aime</string>
     <string name="not_playing">Aucune chanson en cours de lecture</string>
-    <string name="tap_to_play">Appuyez pour ouvrir Sonara</string>
+    <string name="tap_to_play">Appuyez pour ouvrir Exhale</string>
     <string name="widget_description">Widget de lecteur de musique avec commandes de lecture</string>
     <string name="queue_widget_description">Lecteur de musique avec aperçu de la file d\'attente</string>
     <string name="turntable_widget_description">Widget de musique circulaire avec commandes de lecture et de favoris</string>
@@ -934,7 +930,7 @@
     <string name="crash_share_logs">Partager les journaux</string>
     <string name="copy_logs">Copier les journaux</string>
     <string name="crash_share_title">Partager le rapport de plantage</string>
-    <string name="crash_report_subject">Rapport de plantage Sonara</string>
+    <string name="crash_report_subject">Rapport de plantage Exhale</string>
     <string name="crash_close">Fermer</string>
     <string name="crash_no_log">Aucun journal de plantage disponible</string>
 
@@ -988,7 +984,7 @@
     <string name="delete_from_history">Supprimer de l\'historique</string>
     <string name="re_listen">Réécouter</string>
     <string name="hold_to_recognize">Maintenir l\'icône de recherche pour reconnaître la musique</string>
-    <string name="play_on_app">Écouter sur Sonara</string>
+    <string name="play_on_app">Écouter sur Exhale</string>
     <string name="recognized_track">Titre reconnu</string>
 
 	<!-- CSV Import Strings -->
@@ -1027,9 +1023,9 @@
     <string name="discord_rpc_preview">Aperçu du Rich Presence</string>
     <string name="discord_presence">Présence</string>
     <string name="discord_connect_description">Connectez-vous à Discord pour partager ce que vous écoutez</string>
-    <string name="discord_playing_exhale">Joue à Sonara</string>
-    <string name="discord_watching_exhale">Regarde Sonara</string>
-    <string name="discord_competing_exhale">Participe à Sonara</string>
+    <string name="discord_playing_exhale">Joue à Exhale</string>
+    <string name="discord_watching_exhale">Regarde Exhale</string>
+    <string name="discord_competing_exhale">Participe à Exhale</string>
     <string name="discord_activity_name">Nom de l\'activité</string>
     <string name="discord_activity_name_description">Nom personnalisé pour l\'activité (laisser vide par défaut)</string>
     <string name="discord_advanced_mode">Mode avancé</string>
@@ -1089,7 +1085,7 @@
 
     <string name="perm_required">Requis</string>
     <string name="perm_permissions">Autorisations</string>
-    <string name="perm_intro_text">Ces autorisations sont nécessaires au bon fonctionnement de Sonara. Veuillez les accorder pour continuer.</string>
+    <string name="perm_intro_text">Ces autorisations sont nécessaires au bon fonctionnement de Exhale. Veuillez les accorder pour continuer.</string>
 
     <string name="perm_notif_title">Notifications</string>
     <string name="perm_notif_desc">Sachez immédiatement quand votre musique est en cours de lecture et contrôlez-la depuis la barre de notification.</string>
@@ -1099,7 +1095,7 @@
 
     <string name="feat_discover">Découvrir</string>
     <string name="feat_features">Fonctionnalités</string>
-    <string name="feat_intro">Explorez tout ce que Sonara a à offrir pour votre expérience musicale.</string>
+    <string name="feat_intro">Explorez tout ce que Exhale a à offrir pour votre expérience musicale.</string>
 
     <string name="feat_lyrics_title">Paroles intelligentes</string>
     <string name="feat_lyrics_desc">Profitez de paroles synchronisées mot à mot pour des millions de chansons.</string>
@@ -1129,7 +1125,7 @@
     <string name="welcome_update_status">À jour</string>
     <string name="welcome_update_intro">Assure que vous disposez des dernières fonctionnalités et améliorations de sécurité.</string>
     <string name="welcome_checking_updates">Recherche de mises à jour…</string>
-    <string name="welcome_up_to_date">Sonara est à jour !</string>
+    <string name="welcome_up_to_date">Exhale est à jour !</string>
     <string name="welcome_update_available">Une nouvelle version est disponible : %s</string>
     <string name="welcome_everything_ready">Tout est maintenant à jour</string>
     <string name="commits_title">Commits</string>
@@ -1309,8 +1305,8 @@
     <string name="support_upi">UPI</string>
     <string name="support_kofi">Ko-fi</string>
     <string name="support_kofi_desc">Offrir un café au développeur</string>
-    <string name="donation_prompt_title">Vous appréciez Sonara ?</string>
-    <string name="donation_prompt_message">Si Sonara vous est utile, pensez à faire un petit don pour soutenir le projet. C\'est totalement facultatif et jamais obligatoire.</string>
+    <string name="donation_prompt_title">Vous appréciez Exhale ?</string>
+    <string name="donation_prompt_message">Si Exhale vous est utile, pensez à faire un petit don pour soutenir le projet. C\'est totalement facultatif et jamais obligatoire.</string>
     <string name="donation_prompt_upi">Soutenir via UPI</string>
     <string name="donation_prompt_kofi">Soutenir via Ko-fi</string>
     <string name="donation_prompt_later">Plus tard</string>
@@ -1409,7 +1405,7 @@
     <string name="network_storage_scanned">%1$d chansons ajoutées, %2$d déjà présentes dans la bibliothèque.</string>
     <string name="network_storage_truncated"> L\'analyse s\'est arrêtée à la limite autorisée.</string>
     <string name="network_storage_remove_title">Supprimer %1$s ?</string>
-    <string name="network_storage_remove_text">Le serveur sera retiré de Sonara. Les chansons déjà ajoutées resteront dans la bibliothèque.</string>
+    <string name="network_storage_remove_text">Le serveur sera retiré de Exhale. Les chansons déjà ajoutées resteront dans la bibliothèque.</string>
     <string name="network_storage_err_auth">Nom d\'utilisateur ou mot de passe incorrect.</string>
     <string name="network_storage_err_not_found">Dossier ou partage introuvable.</string>
     <string name="network_storage_err_connection">Impossible d\'atteindre le serveur.</string>
@@ -1425,7 +1421,7 @@
     <string name="jam_reconnecting">Reconnexion en cours…</string>
     <string name="jam_copy">Copier</string>
     <string name="jam_share">Partager</string>
-    <string name="jam_share_text">Rejoignez ma session Sonara : %2$s (code %1$s)</string>
+    <string name="jam_share_text">Rejoignez ma session Exhale : %2$s (code %1$s)</string>
     <string name="jam_now_playing">En cours de lecture</string>
     <string name="jam_members">Membres (%1$d sur %2$d)</string>
     <string name="jam_you">(vous)</string>

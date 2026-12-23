@@ -17,6 +17,12 @@ import java.time.ZoneOffset
 import com.music.innertube.models.IpVersion
 
 val IsFirstRunKey = booleanPreferencesKey("isFirstRun")
+
+/** The [SetupVersion] this install last went through; nothing stored means a build from before it was counted. */
+val SetupVersionKey = intPreferencesKey("setupVersion")
+
+/** Raise it when setup has something new to offer, and everyone who updates is taken through it once. */
+const val SetupVersion = 1
 /** Set once, the first time the app ever runs — gates the donation prompt on "used for
  *  a while" rather than showing it to a brand new install. */
 val FirstLaunchTimestampKey = longPreferencesKey("firstLaunchTimestamp")
@@ -26,7 +32,7 @@ val AppIconKey = stringPreferencesKey("appIcon")
 
 /**
  * Long-press menus as a full-screen overlay (true) rather than a bottom sheet (false).
- * One switch for the whole app -- see OverlayMenu, which shares MenuState with
+ * One switch for the whole app -- see ExhaleGlassMoreMenu, which shares MenuState with
  * BottomSheetMenu so no call site knows which is in use.
  */
 val OverlayMenuStyleKey = booleanPreferencesKey("overlayMenuStyle")
@@ -38,13 +44,16 @@ val V2PlayerIconsKey = stringPreferencesKey("v2PlayerIcons")
 /** JSON sticker arrangement drawn over the player. See ui/player/customize/DiyLayout.kt. */
 val DiyLayoutKey = stringPreferencesKey("diyLayout")
 val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
+
+/** The app's Haptic feedback switch (OHaptics); the system's Touch feedback setting also applies. */
+val HapticsEnabledKey = booleanPreferencesKey("hapticsEnabled")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
 val SelectedThemeColorKey = intPreferencesKey("selectedThemeColor")
 val DarkModeKey = stringPreferencesKey("darkMode")
 val PureBlackKey = booleanPreferencesKey("pureBlack")
 val PureBlackMiniPlayerKey = booleanPreferencesKey("pureBlackMiniPlayer")
 val MiniPlayerOutlineKey = booleanPreferencesKey("miniPlayerOutline")
-val UseAppleMusicPlayerKey = booleanPreferencesKey("useAppleMusicPlayer")
+val UseStudioPlayerKey = booleanPreferencesKey("useAppleMusicPlayer")
 
 val ShowPlayerThumbnailShadowKey = booleanPreferencesKey("showPlayerThumbnailShadow")
 val PlayerThumbnailShadowElevationKey = floatPreferencesKey("playerThumbnailShadowElevation")
@@ -93,6 +102,9 @@ val SpeedDialColumnsOverrideKey = intPreferencesKey("speedDialColumnsOverride")
 val PureBlackHeroBackgroundKey = booleanPreferencesKey("pureBlackHeroBackground")
 /** Replace live blur (Haze progressive/merge bands) with flat colour for low-power devices. */
 val ReduceDynamicBlurKey = booleanPreferencesKey("reduceDynamicBlur")
+
+/** The Exhale mark on a shared lyrics card. */
+val LyricsCardLogoKey = booleanPreferencesKey("lyricsCardLogo")
 enum class TopBarBlurStyle {
     SINGLE_PASS,
     HAZE_PROGRESSIVE,
@@ -112,7 +124,7 @@ enum class PlayerLook {
 }
 
 val PlayerLookKey = stringPreferencesKey("playerLook")
-/** Apple Music v2 opens full bleed until someone picks square artwork. */
+/** Studio v2 opens full bleed until someone picks square artwork. */
 val DefaultPlayerLook = PlayerLook.HERO
 val ShowUpNextKey = booleanPreferencesKey("showUpNext")
 /** Tab view only: caps the expanded player to a phone-like width instead of stretching
@@ -215,6 +227,10 @@ val AudioOffload = booleanPreferencesKey("enableOffload")
  *  decoded samples reach the sink unmodified, and forces audio offload on. Master
  *  switch — wins over those other settings' own toggles while it's active. */
 val BitPerfectKey = booleanPreferencesKey("bitPerfect")
+val BitPerfectModeKey = stringPreferencesKey("bitPerfectMode")
+val PreferUsbDacKey = booleanPreferencesKey("preferUsbDac")
+val UsbAllowFixedVolumeKey = booleanPreferencesKey("usbAllowFixedVolume")
+val ConvertForLimitedDacKey = booleanPreferencesKey("convertForLimitedDac")
 
 /** Spatial audio: stereo widening + cross-feed inside the player's own processor
  *  chain ([com.ozyern.exhale.playback.audio.SpatialAudioProcessor]). Bypassed while
@@ -224,6 +240,10 @@ val SpatialAudioKey = booleanPreferencesKey("spatialAudio")
 val EightDEnabledKey = booleanPreferencesKey("eightDEnabled")
 val EightDRotationHzKey = floatPreferencesKey("eightDRotationHz")
 val EightDDepthKey = floatPreferencesKey("eightDDepth")
+/** Turn 8D on whenever headphones are the output (wired, USB-C or Bluetooth) and off when they go. */
+/** The tallest music-video picture to stream, in lines; 0 is Auto (up to 1080p). */
+val VideoQualityKey = intPreferencesKey("videoQuality")
+val EightDAutoHeadphonesKey = booleanPreferencesKey("eightDAutoHeadphones")
 
 /** Center-channel reduction for a stereo karaoke mix. */
 val VocalSuppressionKey = floatPreferencesKey("vocalSuppression")
@@ -303,6 +323,8 @@ val SkipSilenceKey = booleanPreferencesKey("skipSilence")
 val SkipSilenceInstantKey = booleanPreferencesKey("skipSilenceInstant")
 val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
 val AutoLoadMoreKey = booleanPreferencesKey("autoLoadMore")
+/** What a song tapped in search queues after it: its mix, or the rest of the results. */
+val SearchQueueModeKey = stringPreferencesKey("searchQueueMode")
 val DisableLoadMoreWhenRepeatAllKey = booleanPreferencesKey("disableLoadMoreWhenRepeatAll")
 val AutoDownloadOnLikeKey = booleanPreferencesKey("autoDownloadOnLike")
 /** Copy finished downloads into Music/Exhale as real .m4a files (Android 10+). */
@@ -427,7 +449,6 @@ val LyricsProviderOrderKey = stringPreferencesKey("lyricsProviderOrder")
 val QueueEditLockKey = booleanPreferencesKey("queueEditLock")
 val ShowWrappedCardKey = booleanPreferencesKey("show_wrapped_card")
 val WrappedSeenKey = booleanPreferencesKey("wrapped_seen")
-val HomeSignInCardDismissedKey = booleanPreferencesKey("home_sign_in_card_dismissed")
 val RandomizeHomeOrderKey = booleanPreferencesKey("randomizeHomeOrder")
 val AlbumCanvasEnabledKey = booleanPreferencesKey("albumCanvasEnabled")
 
@@ -608,7 +629,7 @@ enum class PlayerBackgroundStyle {
     GRADIENT,
     BLUR,
     GLOW_ANIMATED,
-    APPLE_MUSIC,
+    STUDIO,
     LIVE_MESH,
     /**
      * the reference app's Now Playing backdrop: four colour blobs sampled off the sleeve, blurred
@@ -679,7 +700,7 @@ val LyricsGlowEffectKey = booleanPreferencesKey("lyricsGlowEffect")
 val FlamingoBrightSingingWordsKey = booleanPreferencesKey("flamingoBrightSingingWords")
 val FlamingoWordSwellKey = booleanPreferencesKey("flamingoWordSwell")
 val FlamingoGlowColorKey = intPreferencesKey("flamingoGlowColor")
-val AppleMusicLyricsBlurKey = booleanPreferencesKey("appleMusicLyricsBlur")
+val StudioLyricsBlurKey = booleanPreferencesKey("appleMusicLyricsBlur")
 val LyricsStandardBlurKey = booleanPreferencesKey("lyricsStandardBlur")
 
 val LiquidGlassGlobalEnabledKey = booleanPreferencesKey("liquidGlassGlobalEnabled")
@@ -703,6 +724,8 @@ val LiquidGlassHighlightColorKey = intPreferencesKey("liquidGlassHighlightColor"
 /** Specular rim opacity, 0..1. */
 val LiquidGlassHighlightOpacityKey = floatPreferencesKey("liquidGlassHighlightOpacity")
 val LiquidGlassVibrancyKey = floatPreferencesKey("liquidGlassVibrancy")
+/** Clear (0) to Tinted (1): moves frost, tint, lens and rim of every glass surface together. */
+val LiquidGlassIntensityKey = floatPreferencesKey("liquidGlassIntensity")
 val LiquidGlassBlurRadiusKey = floatPreferencesKey("liquidGlassBlurRadius")
 /** 0.3..1 backdrop resolution of the long-press menu glass. 1 = full resolution. */
 val MenuBackdropResolutionKey = floatPreferencesKey("menuBackdropResolution")
@@ -740,7 +763,7 @@ val OneTapFullscreenLyricsKey = booleanPreferencesKey("oneTapFullscreenLyrics")
 /** Controls collapse toward the top by default; false collapses them toward the bottom. */
 val FullscreenLyricsCollapseTopKey = booleanPreferencesKey("fullscreenLyricsCollapseTop")
 val HideVolumeBarKey = booleanPreferencesKey("hideVolumeBar")
-val AppleMusicUiKey = booleanPreferencesKey("appleMusicUi")
+val StudioUiKey = booleanPreferencesKey("appleMusicUi")
 /** Shows a multi-icon tab row instead of the simple mini bar. Off by default. */
 val MiniBarTabStyleKey = booleanPreferencesKey("miniBarTabStyle")
 
@@ -796,8 +819,12 @@ val HomeBackgroundEnabledKey = booleanPreferencesKey("homeBackgroundEnabled")
 
 /** Exhale master's live background behind Home: the playing song's artwork, moving slowly. */
 val HomeLiveArtworkKey = booleanPreferencesKey("homeLiveArtwork")
+/** The whole-app theme in use, by id ([com.ozyern.exhale.ui.theme.Doomsday.Id]); empty for Exhale's own. */
+val AppThemeKey = stringPreferencesKey("appTheme")
+/** The slow embers behind Home and the player in the Doomsday theme. */
+val DoomsdayEmbersKey = booleanPreferencesKey("doomsdayEmbers")
 
-/** The same live background under the Apple Music v2 and Espresso players. */
+/** The same live background under the Studio v2 and Espresso players. */
 val PlayerLiveArtworkKey = booleanPreferencesKey("playerLiveArtwork")
 val HomeBackgroundPathKey = stringPreferencesKey("homeBackgroundPath")
 
@@ -850,15 +877,15 @@ enum class LyricsAnimationStyle {
     GLOW,
     SLIDE,
     KARAOKE,
-    APPLE,
-    APPLE_V2,
+    STUDIO,
+    STUDIO_V2,
     STANDARD,
     EXHALE_1,
     LYRICS_V2,
     METRO_LYRICS,
 
     /**
-     * the reference app's treatment: Apple Music's karaoke view, rendered by
+     * The reference app's treatment: the reference design's karaoke view, rendered by
      * `com.mocharealm.accompanist:lyrics-ui`. The only style that animates the whole
      * column rather than one line at a time, which is what the smooth catch-up scroll,
      * the depth-of-field falloff and duet (left/right) alignment all need.
@@ -871,6 +898,13 @@ enum class LyricsAnimationStyle {
     /** Exhale master's Melody: every word a note on one curving line, a point of light running along it. */
     MELODY,
 }
+
+/** The immersive lyrics stage: light round the rim, the clock, pictures beside words, and no flight. */
+val ImmersiveBeamsKey = booleanPreferencesKey("immersiveBeams")
+val ImmersiveEmeraldKey = booleanPreferencesKey("immersiveEmerald")
+val ImmersiveClockKey = booleanPreferencesKey("immersiveClock")
+val ImmersiveWordIconsKey = booleanPreferencesKey("immersiveWordIcons")
+val ImmersiveCalmKey = booleanPreferencesKey("immersiveCalm")
 
 val LyricsTextSizeKey = floatPreferencesKey("lyricsTextSize")
 val LyricsFontKey = stringPreferencesKey("lyricsFont")
@@ -946,6 +980,9 @@ val VisitorDataKey = stringPreferencesKey("visitorData")
 val DataSyncIdKey = stringPreferencesKey("dataSyncId")
 val InnerTubeCookieKey = stringPreferencesKey("innerTubeCookie")
 val AccountNameKey = stringPreferencesKey("accountName")
+
+/** What setup was asked to call the listener; used while no account is signed in. */
+val ListenerNameKey = stringPreferencesKey("listenerName")
 val AccountEmailKey = stringPreferencesKey("accountEmail")
 val AccountChannelHandleKey = stringPreferencesKey("accountChannelHandle")
 val UseLoginForBrowse = booleanPreferencesKey("useLoginForBrowse")
@@ -1206,10 +1243,5 @@ val IntroStyleKey = stringPreferencesKey("introStyle")
 
 enum class IntroStyle { NEON, LENS, OFF }
 
-/** Android TV mode: AUTO detects Leanback/television hardware, ON forces TV shell & D-pad focus rings. */
-val TvModeKey = stringPreferencesKey("tvMode")
-enum class TvModePreference { AUTO, ON, OFF }
-
-/** Low-end TV optimization: disables glass blur, live shaders, and heavy transitions for 1-2 GB TV boxes. */
-val LowEndTvModeKey = stringPreferencesKey("lowEndTvMode")
-enum class LowEndTvPreference { AUTO, ON, OFF }
+/** Debug builds only: run the page change and the dock lens 5x slower to check them frame by frame. */
+val DebugSlowAnimationsKey = booleanPreferencesKey("debugSlowAnimations")

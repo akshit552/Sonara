@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.screens
@@ -53,7 +52,7 @@ import com.ozyern.exhale.ui.utils.sharedTitleTarget
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
 /**
- * Apple Music's album page head: the cover edge to edge from the top of the screen, running down
+ * The reference design's album page head: the cover edge to edge from the top of the screen, running down
  * into the page's colour, with the title, the artist and a short line of facts sitting on its foot;
  * shuffle, a wide Play and add-to-library under them; then Apple's notes on the record.
  *

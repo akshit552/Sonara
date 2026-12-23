@@ -1,7 +1,9 @@
 package com.ozyern.exhale.ui.screens.settings
 
-import com.ozyern.exhale.ui.component.sf
-import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.component.topBarContentPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -13,7 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -30,7 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,14 +39,10 @@ import com.ozyern.exhale.ui.ios.compat.AppTheme
 import androidx.compose.foundation.clickable
 import com.ozyern.exhale.ui.ios.compat.Slider
 import com.ozyern.exhale.ui.ios.compat.Switch
-import androidx.compose.material3.SwitchDefaults
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
-import com.ozyern.exhale.ui.ios.compat.TopAppBar
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -109,17 +105,14 @@ import com.ozyern.exhale.ui.component.ColorPickerDialog
 import com.ozyern.exhale.ui.component.DefaultDialog
 import com.ozyern.exhale.ui.component.GlassEffectConfig
 import com.ozyern.exhale.ui.component.LocalAppBackdrop
-import com.ozyern.exhale.ui.component.LocalAppleMusicUi
+import com.ozyern.exhale.ui.component.LocalStudioUi
 import com.ozyern.exhale.ui.screens.Screens
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.ui.component.liquidGlass
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
-import com.ozyern.exhale.ui.component.IconButton as AppIconButton
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,14 +136,17 @@ private fun ColorSwatch(color: Color, modifier: Modifier = Modifier) {
 @Composable
 fun GlassEffectSettings(
     navController: NavController,
-    scrollBehavior: TopAppBarScrollBehavior,
     advanced: Boolean = false,
 ) {
     val (vibrancy, onVibrancyChange) = rememberPreference(
         LiquidGlassVibrancyKey, defaultValue = 2.0f
     )
     val (blurRadius, onBlurRadiusChange) = rememberPreference(
-        LiquidGlassBlurRadiusKey, defaultValue = 3f
+        LiquidGlassBlurRadiusKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.blurRadius
+    )
+    val (intensity, onIntensityChange) = rememberPreference(
+        com.ozyern.exhale.constants.LiquidGlassIntensityKey,
+        defaultValue = com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens.DefaultIntensity,
     )
     val (menuResolution, onMenuResolutionChange) = rememberPreference(
         MenuBackdropResolutionKey, defaultValue = 1f
@@ -199,7 +195,7 @@ fun GlassEffectSettings(
         Color(surfaceTintColorInt)
     }
     val (surfaceOpacity, onSurfaceOpacityChange) = rememberPreference(
-        LiquidGlassSurfaceOpacityKey, defaultValue = 0.5f
+        LiquidGlassSurfaceOpacityKey, defaultValue = com.ozyern.exhale.ui.component.GlassSettingsDefaults.surfaceOpacity
     )
     // 0 marks the theme-adaptive default text color (see MainActivity); the picker
     // then shows the color the current theme resolves to.
@@ -301,15 +297,22 @@ fun GlassEffectSettings(
         puckColor = if (puckColorInt == 0) Color.Unspecified else Color(puckColorInt),
         puckOpacity = puckOpacity,
         textColor = textColor,
+        intensity = intensity,
     )
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    // The preview stays put while the sliders under it scroll, so the title is the compact one.
+    SettingsScaffold(
+        navController = navController,
+        title = stringResource(R.string.liquid_glass_settings),
+        titleAlpha = 1f,
+    ) { chrome ->
     Column(
-        Modifier
-            .widthIn(max = 720.dp)
+        chrome.contentModifier()
             .fillMaxSize()
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-            .padding(horizontal = 16.dp),
+            .windowInsetsPadding(
+                LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+            )
+            .padding(start = 16.dp, top = topBarContentPadding(), end = 16.dp),
     ) {
         GlassLivePreview(
             config = previewConfig,
@@ -321,26 +324,11 @@ fun GlassEffectSettings(
                 .animateContentSize(),
         )
 
-        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Blur strength",
-                    style = AppTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = "${blurRadius.roundToInt()}%",
-                    style = AppTheme.typography.bodyMedium,
-                    color = AppTheme.colorScheme.secondary,
-                )
-            }
-            Slider(
-                value = blurRadius.coerceIn(0f, 100f),
-                onValueChange = onBlurRadiusChange,
-                valueRange = 0f..100f,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        GlassIntensitySlider(
+            value = intensity,
+            onValueChange = onIntensityChange,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        )
 
         Column(
             Modifier
@@ -364,35 +352,35 @@ fun GlassEffectSettings(
             title = stringResource(R.string.liquid_glass_effects),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_highlight),
                     title = { Text(stringResource(R.string.liquid_glass_vibrancy)) },
                     description = { Text(stringResource(R.string.liquid_glass_vibrancy_desc)) },
                     onClick = { showVibrancyDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.sliders),
+                    icon = settingsGlyph(R.drawable.glyph_blur),
                     title = { Text(stringResource(R.string.liquid_glass_blur_radius)) },
                     description = { Text(stringResource(R.string.liquid_glass_blur_radius_desc)) },
                     onClick = { showBlurRadiusDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_gem),
                     title = { Text(stringResource(R.string.menu_backdrop_resolution)) },
                     description = { Text(stringResource(R.string.menu_backdrop_resolution_desc)) },
                     onClick = { showMenuResolutionDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_lens),
                     title = { Text(stringResource(R.string.liquid_glass_lens_height)) },
                     onClick = { showLensHeightDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_refract),
                     title = { Text(stringResource(R.string.liquid_glass_lens_amount)) },
                     onClick = { showLensAmountDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_aberration),
                     title = { Text(stringResource(R.string.liquid_glass_chromatic_aberration)) },
                     trailingContent = {
                         Switch(
@@ -403,7 +391,7 @@ fun GlassEffectSettings(
                     onClick = { onChromaticAberrationChange(!chromaticAberration) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_depth),
                     title = { Text(stringResource(R.string.liquid_glass_depth_effect)) },
                     trailingContent = {
                         Switch(
@@ -422,20 +410,20 @@ fun GlassEffectSettings(
             title = stringResource(R.string.liquid_glass_appearance),
             items = listOfNotNull(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.palette),
+                    icon = settingsGlyph(R.drawable.glyph_drop),
                     title = { Text(stringResource(R.string.liquid_glass_surface_tint)) },
                     description = { Text(stringResource(R.string.liquid_glass_surface_tint_desc)) },
                     trailingContent = { ColorSwatch(surfaceTintColor) },
                     onClick = { showSurfaceTintDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_opacity),
                     title = { Text(stringResource(R.string.liquid_glass_surface_opacity)) },
                     description = { Text(stringResource(R.string.liquid_glass_surface_opacity_desc)) },
                     onClick = { showSurfaceOpacityDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_glass),
                     title = { Text(stringResource(R.string.liquid_glass_style)) },
                     description = {
                         Text(
@@ -451,31 +439,31 @@ fun GlassEffectSettings(
                     onClick = { showGlassStyleDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.palette),
+                    icon = settingsGlyph(R.drawable.glyph_drop),
                     title = { Text(stringResource(R.string.liquid_glass_puck_color)) },
                     description = { Text(stringResource(R.string.liquid_glass_puck_color_desc)) },
                     onClick = { showPuckColorDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_opacity),
                     title = { Text(stringResource(R.string.liquid_glass_puck_opacity)) },
                     description = { Text(stringResource(R.string.liquid_glass_puck_opacity_desc)) },
                     onClick = { showPuckOpacityDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.palette),
+                    icon = settingsGlyph(R.drawable.glyph_highlight),
                     title = { Text(stringResource(R.string.liquid_glass_highlight_color)) },
                     description = { Text(stringResource(R.string.liquid_glass_highlight_color_desc)) },
                     onClick = { showHighlightColorDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_bright),
                     title = { Text(stringResource(R.string.liquid_glass_highlight_opacity)) },
                     description = { Text(stringResource(R.string.liquid_glass_highlight_opacity_desc)) },
                     onClick = { showHighlightOpacityDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.contrast),
+                    icon = settingsGlyph(R.drawable.glyph_contrast),
                     title = { Text(stringResource(R.string.liquid_glass_adaptive_contrast)) },
                     description = { Text(stringResource(R.string.liquid_glass_adaptive_contrast_desc)) },
                     trailingContent = {
@@ -492,7 +480,7 @@ fun GlassEffectSettings(
                     null
                 } else {
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.palette),
+                        icon = settingsGlyph(R.drawable.glyph_text_color),
                         title = { Text(stringResource(R.string.liquid_glass_text_color)) },
                         description = { Text(stringResource(R.string.liquid_glass_text_color_desc)) },
                         trailingContent = { ColorSwatch(textColor) },
@@ -508,7 +496,7 @@ fun GlassEffectSettings(
             title = stringResource(R.string.liquid_glass_per_component),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.music_note),
+                    icon = settingsGlyph(R.drawable.glyph_mini_player),
                     title = { Text(stringResource(R.string.liquid_glass_mini_player)) },
                     trailingContent = {
                         Switch(
@@ -519,7 +507,7 @@ fun GlassEffectSettings(
                     onClick = { onMiniPlayerEnabledChange(!miniPlayerEnabled) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.nav_bar),
+                    icon = settingsGlyph(R.drawable.glyph_nav_bar),
                     title = { Text(stringResource(R.string.liquid_glass_nav_bar)) },
                     trailingContent = {
                         Switch(
@@ -530,7 +518,7 @@ fun GlassEffectSettings(
                     onClick = { onNavBarEnabledChange(!navBarEnabled) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.nav_bar),
+                    icon = settingsGlyph(R.drawable.glyph_side_panel),
                     title = { Text(stringResource(R.string.liquid_glass_side_panel)) },
                     description = { Text(stringResource(R.string.liquid_glass_side_panel_desc)) },
                     trailingContent = {
@@ -551,39 +539,39 @@ fun GlassEffectSettings(
                 title = stringResource(R.string.liquid_glass_side_panel_overrides),
                 items = listOf(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.tune),
+                        icon = settingsGlyph(R.drawable.glyph_highlight),
                         title = { Text(stringResource(R.string.liquid_glass_vibrancy)) },
                         onClick = { showSidePanelVibrancyDialog = true }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.sliders),
+                        icon = settingsGlyph(R.drawable.glyph_blur),
                         title = { Text(stringResource(R.string.liquid_glass_blur_radius)) },
                         onClick = { showSidePanelBlurRadiusDialog = true }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.tune),
+                        icon = settingsGlyph(R.drawable.glyph_lens),
                         title = { Text(stringResource(R.string.liquid_glass_lens_height)) },
                         onClick = { showSidePanelLensHeightDialog = true }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.tune),
+                        icon = settingsGlyph(R.drawable.glyph_refract),
                         title = { Text(stringResource(R.string.liquid_glass_lens_amount)) },
                         onClick = { showSidePanelLensAmountDialog = true }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.palette),
+                        icon = settingsGlyph(R.drawable.glyph_drop),
                         title = { Text(stringResource(R.string.liquid_glass_surface_tint)) },
                         description = { Text(stringResource(R.string.liquid_glass_side_panel_surface_tint_desc)) },
                         trailingContent = { ColorSwatch(sidePanelTintColor) },
                         onClick = { showSidePanelColorDialog = true }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.tune),
+                        icon = settingsGlyph(R.drawable.glyph_opacity),
                         title = { Text(stringResource(R.string.liquid_glass_surface_opacity)) },
                         onClick = { showSidePanelSurfaceOpacityDialog = true }
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.palette),
+                        icon = settingsGlyph(R.drawable.glyph_text_color),
                         title = { Text(stringResource(R.string.liquid_glass_text_color)) },
                         description = { Text(stringResource(R.string.liquid_glass_side_panel_text_color_desc)) },
                         trailingContent = { ColorSwatch(sidePanelTextColor) },
@@ -607,7 +595,7 @@ fun GlassEffectSettings(
                 title = "More controls",
                 items = listOf(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.tune),
+                        icon = settingsGlyph(R.drawable.glyph_advanced),
                         title = { Text("Advanced glass settings") },
                         description = { Text("Style, color, highlights and per-component effects") },
                         onClick = { navController.navigate("settings/appearance/liquidglass/advanced") },
@@ -626,7 +614,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = vibrancy; showVibrancyDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 2.0f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = vibrancy; showVibrancyDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onVibrancyChange(tempValue); showVibrancyDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -645,7 +632,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = blurRadius; showBlurRadiusDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 3f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = blurRadius; showBlurRadiusDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onBlurRadiusChange(tempValue); showBlurRadiusDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -664,7 +650,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = menuResolution; showMenuResolutionDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 1f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = menuResolution; showMenuResolutionDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onMenuResolutionChange(tempValue); showMenuResolutionDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -683,7 +668,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = lensHeight; showLensHeightDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 0.60f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = lensHeight; showLensHeightDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onLensHeightChange(tempValue); showLensHeightDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -705,7 +689,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = lensAmount; showLensAmountDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 0.69f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = lensAmount; showLensAmountDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onLensAmountChange(tempValue); showLensAmountDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -725,7 +708,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = sidePanelVibrancy; showSidePanelVibrancyDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 1.2f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = sidePanelVibrancy; showSidePanelVibrancyDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onSidePanelVibrancyChange(tempValue); showSidePanelVibrancyDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -744,7 +726,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = sidePanelBlurRadius; showSidePanelBlurRadiusDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 2f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = sidePanelBlurRadius; showSidePanelBlurRadiusDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onSidePanelBlurRadiusChange(tempValue); showSidePanelBlurRadiusDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -763,7 +744,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = sidePanelLensHeight; showSidePanelLensHeightDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 0.4f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = sidePanelLensHeight; showSidePanelLensHeightDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onSidePanelLensHeightChange(tempValue); showSidePanelLensHeightDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -785,7 +765,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = sidePanelLensAmount; showSidePanelLensAmountDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 0.6f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = sidePanelLensAmount; showSidePanelLensAmountDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onSidePanelLensAmountChange(tempValue); showSidePanelLensAmountDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -805,7 +784,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = sidePanelSurfaceOpacity; showSidePanelSurfaceOpacityDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = 0.5f }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = sidePanelSurfaceOpacity; showSidePanelSurfaceOpacityDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onSidePanelSurfaceOpacityChange(tempValue); showSidePanelSurfaceOpacityDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -853,7 +831,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = surfaceOpacity; showSurfaceOpacityDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = if (settingsDark) GlassTintTokens.DefaultSurfaceOpacityDark else GlassTintTokens.DefaultSurfaceOpacityLight }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = surfaceOpacity; showSurfaceOpacityDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onSurfaceOpacityChange(tempValue); showSurfaceOpacityDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -870,7 +847,6 @@ fun GlassEffectSettings(
         DefaultDialog(
             onDismiss = { showGlassStyleDialog = false },
             buttons = {
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { showGlassStyleDialog = false }) { Text(stringResource(android.R.string.cancel)) }
             }
         ) {
@@ -939,7 +915,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = puckOpacity; showPuckOpacityDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = if (settingsDark) GlassTintTokens.DefaultPuckOpacityDark else GlassTintTokens.DefaultPuckOpacityLight }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = puckOpacity; showPuckOpacityDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onPuckOpacityChange(tempValue); showPuckOpacityDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -978,7 +953,6 @@ fun GlassEffectSettings(
             onDismiss = { tempValue = highlightOpacity; showHighlightOpacityDialog = false },
             buttons = {
                 TextButton(onClick = { tempValue = if (settingsDark) GlassTintTokens.DefaultHighlightOpacityDark else GlassTintTokens.DefaultHighlightOpacityLight }) { Text(stringResource(R.string.reset)) }
-                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { tempValue = highlightOpacity; showHighlightOpacityDialog = false }) { Text(stringResource(android.R.string.cancel)) }
                 TextButton(onClick = { onHighlightOpacityChange(tempValue); showHighlightOpacityDialog = false }) { Text(stringResource(android.R.string.ok)) }
             }
@@ -1022,19 +996,6 @@ fun GlassEffectSettings(
     }
 
     }
-
-    TopAppBar(
-            windowInsets = appTopBarWindowInsets(),
-        title = { Text(stringResource(R.string.liquid_glass_settings)) },
-        navigationIcon = {
-            AppIconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                SymbolIcon(symbol = sf("arrow.left"), contentDescription = null)
-            }
-        }
-    )
 }
 
 /**
@@ -1045,13 +1006,13 @@ fun GlassEffectSettings(
  * into `RenderNode::prepareTreeImpl`, crashing the renderer.
  */
 @Composable
-private fun GlassLivePreview(
+internal fun GlassLivePreview(
     config: GlassEffectConfig,
     modifier: Modifier = Modifier,
 ) {
     val previewBackdrop = rememberLayerBackdrop()
     val pillShape = ContinuousRoundedRectangle(percent = 50)
-    val appleMusicUi = LocalAppleMusicUi.current
+    val studioUi = LocalStudioUi.current
 
     // Same source PlayerThemeScreen previews from: whatever is actually playing.
     val playerConnection = LocalPlayerConnection.current
@@ -1156,7 +1117,7 @@ private fun GlassLivePreview(
                             // the preview reports the bar's true proportions.
                             Icon(
                                 painter = painterResource(
-                                    screen.icon(appleMusicUi)
+                                    screen.icon(studioUi)
                                 ),
                                 contentDescription = null,
                                 tint = if (selected) config.textColor else Color.White,
@@ -1184,7 +1145,7 @@ private fun GlassLivePreview(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painter = painterResource(Screens.Search.icon(appleMusicUi)),
+                        painter = painterResource(Screens.Search.icon(studioUi)),
                         contentDescription = null,
                         tint = config.textColor,
                         modifier = Modifier.size(26.dp),
@@ -1219,5 +1180,51 @@ private fun Modifier.bleedHorizontally(amount: Dp) = this.layout { measurable, c
     )
     layout(placeable.width - extra, placeable.height) {
         placeable.place(-bleedPx, 0)
+    }
+}
+
+/**
+ * Settings › Liquid glass's main control, as DrizL Music and iOS present it: one slider from Clear
+ * (sharp, refractive, brightly rimmed) to Tinted (frosted and darker, for contrast), moving every
+ * glass surface along [com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens.intensity].
+ */
+@Composable
+fun GlassIntensitySlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(com.ozyern.exhale.R.string.glass_intensity_title),
+                style = AppTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${(value * 100f).roundToInt()}%",
+                style = AppTheme.typography.bodyMedium,
+                color = AppTheme.colorScheme.secondary,
+            )
+        }
+        Slider(
+            value = value.coerceIn(0f, 1f),
+            onValueChange = onValueChange,
+            valueRange = 0f..1f,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(com.ozyern.exhale.R.string.glass_intensity_clear),
+                style = AppTheme.typography.labelMedium,
+                color = AppTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(com.ozyern.exhale.R.string.glass_intensity_tinted),
+                style = AppTheme.typography.labelMedium,
+                color = AppTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

@@ -1,11 +1,11 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.pages
 
+import com.ozyern.exhale.desktop.ui.itemMenu
 import com.ozyern.exhale.desktop.ui.OptionsIcons
 import com.ozyern.exhale.desktop.ui.OptionsItem
 import com.ozyern.exhale.desktop.ui.OptionsGroup
@@ -104,7 +104,6 @@ import com.ozyern.exhale.desktop.ui.EqualizerBars
 import com.ozyern.exhale.desktop.ui.ItemCard
 import com.ozyern.exhale.desktop.ui.LocalNavigator
 import com.ozyern.exhale.desktop.ui.NavIcons
-import com.ozyern.exhale.desktop.ui.SongContextMenuBox
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.cascade
 import com.ozyern.exhale.desktop.ui.feedIntro
@@ -116,6 +115,7 @@ import com.ozyern.exhale.desktop.ui.playNow
 import com.ozyern.exhale.desktop.ui.rememberCascade
 import com.ozyern.exhale.desktop.ui.rememberItemOpener
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
+import com.ozyern.exhale.desktop.ui.shell.LocalTitleBarHeight
 import com.ozyern.exhale.innertube.YouTube
 import com.ozyern.exhale.innertube.models.AlbumItem
 import com.ozyern.exhale.innertube.models.ArtistItem
@@ -246,10 +246,10 @@ fun ArtistScreen(
     }
 }
 
-private fun ArtistSection.isVideos(): Boolean = items.all { it is SongItem } && title.contains("video", ignoreCase = true)
+internal fun ArtistSection.isVideos(): Boolean = items.all { it is SongItem } && title.contains("video", ignoreCase = true)
 
 /** The newest album, single or EP on the page, by year; YouTube lists each shelf newest first. */
-private fun latestRelease(sections: List<ArtistSection>): AlbumItem? {
+internal fun latestRelease(sections: List<ArtistSection>): AlbumItem? {
     val releases = sections.filter { section -> section.items.all { it is AlbumItem } }.mapNotNull { it.items.firstOrNull() as? AlbumItem }
     return releases.maxByOrNull { it.year ?: 0 } ?: releases.firstOrNull()
 }
@@ -329,7 +329,7 @@ private fun ArtistHero(
 
     BoxWithConstraints(Modifier.fillMaxWidth().onSizeChanged { onHeight(it.height.toFloat()) }) {
         // The Mac's hero is a wide band, not a screenful: the songs start on the first screen.
-        val height = (maxWidth * 0.42f).coerceIn(340.dp, 560.dp)
+        val height = (maxWidth * 0.42f).coerceIn(340.dp, 560.dp) + LocalTitleBarHeight.current
         val pageWidth = maxWidth
         Box(Modifier.fillMaxWidth().height(height)) {
             AsyncImage(
@@ -363,12 +363,15 @@ private fun ArtistHero(
             // Enough shade at the lower left to read the name over any photo.
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 0.88f to Color.Black.copy(alpha = 0.3f), 1f to Color.Transparent)))
 
+            // And at the top for the caption's buttons, which sit on the photo itself here.
+            Box(Modifier.fillMaxWidth().height(110.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent))))
+
             // Top right: the star (the Music app's favourite; here it keeps the artist in Pins) and ⋯.
             val pins by DesktopPrefs.pins.collectAsState()
             val pinned = pins.any { it.id == artistId }
             var more by remember { mutableStateOf(false) }
             Row(
-                Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 28.dp).stage(0.3f, progress),
+                Modifier.align(Alignment.TopEnd).padding(top = LocalTitleBarHeight.current + 14.dp, end = 28.dp).stage(0.3f, progress),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 HeroButton(if (pinned) NavIcons.Star else NavIcons.StarOutline, if (pinned) "Unfavorite" else "Favorite", onClick = {
@@ -377,7 +380,6 @@ private fun ArtistHero(
                 Box {
                     HeroButton(NavIcons.More, "More", onClick = { more = true })
                     OptionsMenu(expanded = more, onDismiss = { more = false }) {
-                        OptionsHeader(image = image, title = name, subtitle = "Artist", roundImage = true)
                         OptionsQuickActions(
                             listOf(
                                 OptionsAction(OptionsIcons.Play, "Play", enabled = canPlay) { onPlay(); more = false },
@@ -393,12 +395,12 @@ private fun ArtistHero(
                         )
                         OptionsGroup(
                             listOf(
-                                OptionsItem(OptionsIcons.Radio, "Start radio", "Create a station based on this item") { onRadio(); more = false },
-                                OptionsItem(OptionsIcons.Pin, if (pinned) "Unpin" else "Pin", "Keep it at the top of your Library") {
+                                OptionsItem(OptionsIcons.Radio, "Start radio") { onRadio(); more = false },
+                                OptionsItem(OptionsIcons.Pin, if (pinned) "Unpin" else "Pin") {
                                     DesktopPrefs.togglePin(Pin(Pin.Kind.Artist, artistId, name, null, image))
                                     more = false
                                 },
-                                OptionsItem(NavIcons.TextFields, "Name style\u2026", "How the name is lettered here") { more = false; choosing = true },
+                                OptionsItem(NavIcons.TextFields, "Name style") { more = false; choosing = true },
                             ),
                         )
                     }
@@ -595,7 +597,7 @@ private fun StickyArtistBar(visible: Boolean, name: String, image: String?, star
                 translationY = -(1f - shown) * 18.dp.toPx()
             }
             .background(Brush.verticalGradient(0f to ground.copy(alpha = 0.97f), 0.72f to ground.copy(alpha = 0.86f), 1f to Color.Transparent))
-            .padding(start = start + 62.dp, end = 40.dp, top = 16.dp, bottom = 28.dp),
+            .padding(start = start + 62.dp, end = 40.dp, top = LocalTitleBarHeight.current + 10.dp, bottom = 28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
@@ -770,14 +772,14 @@ private fun VideoCard(song: SongItem, active: Boolean, playing: Boolean, onClick
     val scale by pressScale(pressed, pressedScale = 0.97f)
     val zoom by animateFloatAsState(if (hovered) 1.07f else 1f, spring(dampingRatio = 0.9f, stiffness = 220f), label = "video_zoom")
     val shape = RoundedCornerShape(10.dp)
-    SongContextMenuBox(song = song, modifier = modifier) {
     Column(
-        Modifier
+        modifier
             .width(272.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
+            .itemMenu(song)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
@@ -817,7 +819,6 @@ private fun VideoCard(song: SongItem, active: Boolean, playing: Boolean, onClick
         Spacer(Modifier.height(10.dp))
         Text(song.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
         if (song.artists.isNotEmpty()) ArtistLinks(song.artists, MaterialTheme.typography.bodySmall, Color.White.copy(alpha = 0.55f))
-    }
     }
 }
 

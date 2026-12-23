@@ -1,7 +1,6 @@
 ﻿/*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.library
@@ -138,6 +137,7 @@ fun NewScreen(feed: HomeFeed, player: DesktopPlayer, state: PlayerState, insets:
                             playing = active && state.isPlaying,
                             onClick = { open(album) },
                             width = width,
+                            menuFor = album,
                         )
                     }
                 }

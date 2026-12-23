@@ -5,36 +5,28 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import android.app.Activity
 import android.content.Context
 import androidx.core.content.edit
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.ozyern.exhale.ui.ios.compat.AppTheme
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.Slider
 import com.ozyern.exhale.ui.ios.compat.Switch
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
-import com.ozyern.exhale.ui.ios.compat.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,11 +35,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.AppBackgroundColorKey
 import com.ozyern.exhale.constants.AppTextColorKey
@@ -90,7 +80,6 @@ import com.ozyern.exhale.ui.component.ColorPickerDialog
 import com.ozyern.exhale.ui.screens.Screens
 import com.ozyern.exhale.ui.component.DefaultDialog
 import com.ozyern.exhale.ui.component.EnumDialog
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
 import com.ozyern.exhale.ui.component.MenuSheetCornerRadius
@@ -101,8 +90,6 @@ import com.ozyern.exhale.ui.utils.GridColumnChoices
 import com.ozyern.exhale.ui.utils.GridSpacingChoices
 import com.ozyern.exhale.ui.utils.HomeCardCornerRadiusChoices
 import com.ozyern.exhale.ui.utils.HomeHeroCardHeightChoices
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import kotlin.math.roundToInt
@@ -212,7 +199,7 @@ fun AppearanceAdvancedSettings(
     }
 
     val (reduceDynamicBlur, onReduceDynamicBlurChange) = rememberPreference(ReduceDynamicBlurKey, false)
-    val (topBarBlurStyle, onTopBarBlurStyleChange) = rememberEnumPreference(TopBarBlurStyleKey, TopBarBlurStyle.HAZE_PROGRESSIVE)
+    val (topBarBlurStyle, onTopBarBlurStyleChange) = rememberEnumPreference(TopBarBlurStyleKey, TopBarBlurStyle.SINGLE_PASS)
     var showTopBarBlurDialog by rememberSaveable { mutableStateOf(false) }
     val (showHomeFab, onShowHomeFabChange) = rememberPreference(ShowHomeFabKey, defaultValue = true)
     val (hideHomeFavoriteIcon, onHideHomeFavoriteIconChange) = rememberPreference(
@@ -395,7 +382,7 @@ fun AppearanceAdvancedSettings(
                     title = stringResource(R.string.theme_colors),
                     items = listOf(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_moon),
                             title = { Text(stringResource(R.string.pure_black)) },
                             description = { Text(stringResource(R.string.pure_black_desc)) },
                             trailingContent = {
@@ -412,14 +399,14 @@ fun AppearanceAdvancedSettings(
                     title = stringResource(R.string.app_background_text_color),
                     items = listOf(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.palette),
+                            icon = settingsGlyph(R.drawable.glyph_palette),
                             title = { Text(stringResource(R.string.background_color)) },
                             description = { Text(stringResource(R.string.app_background_text_color_desc)) },
                             trailingContent = { AdvancedColorSwatch(backgroundColor) },
                             onClick = { showBackgroundColorPicker = true }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.palette),
+                            icon = settingsGlyph(R.drawable.glyph_text_color),
                             title = { Text(stringResource(R.string.text_color)) },
                             trailingContent = { AdvancedColorSwatch(appTextColor) },
                             onClick = { showAppTextColorPicker = true }
@@ -428,7 +415,7 @@ fun AppearanceAdvancedSettings(
                         // overrides (0 = system semantic) so light/dark, glass
                         // chrome and materials all follow IosTheme again.
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.refresh),
+                            icon = settingsGlyph(R.drawable.glyph_system_colors),
                             title = { Text(stringResource(R.string.use_system_colors)) },
                             onClick = {
                                 onBackgroundColorChange(0)
@@ -444,7 +431,7 @@ fun AppearanceAdvancedSettings(
                     title = "Layout & behaviour",
                     items = listOf(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.tune),
+                            icon = settingsGlyph(R.drawable.glyph_overscroll),
                             title = { Text(stringResource(R.string.ios_overscroll)) },
                             description = { Text(stringResource(R.string.ios_overscroll_desc)) },
                             trailingContent = {
@@ -453,7 +440,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { onIosOverscrollChange(!iosOverscroll) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.settings),
+                            icon = settingsGlyph(R.drawable.glyph_popup),
                             title = { Text(stringResource(R.string.enable_settings_popup)) },
                             description = { Text(stringResource(R.string.enable_settings_popup_desc)) },
                             trailingContent = {
@@ -465,7 +452,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { onEnableSettingsPopupChange(!enableSettingsPopup) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_grid),
                             title = { Text(stringResource(R.string.library_icons_only)) },
                             description = { Text(stringResource(R.string.library_icons_only_desc)) },
                             trailingContent = {
@@ -483,7 +470,7 @@ fun AppearanceAdvancedSettings(
                     items = optionalTabs.map { tab ->
                         val visible = tab.route !in hiddenTabs
                         IosSettingsItem(
-                            icon = painterResource(tab.icon(false)),
+                            icon = settingsGlyph(tab.glyph()),
                             title = { Text(stringResource(tab.titleId)) },
                             trailingContent = {
                                 Switch(checked = visible, onCheckedChange = { onTabVisibilityChange(tab, it) })
@@ -499,7 +486,7 @@ fun AppearanceAdvancedSettings(
                     title = "Player",
                     items = listOf(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.hide_image),
+                            icon = settingsGlyph(R.drawable.glyph_image_off),
                             title = { Text(stringResource(R.string.hide_player_thumbnail)) },
                             description = { Text(stringResource(R.string.hide_player_thumbnail_desc)) },
                             trailingContent = {
@@ -511,7 +498,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { onHidePlayerThumbnailChange(!hidePlayerThumbnail) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.image),
+                            icon = settingsGlyph(R.drawable.glyph_corner_card),
                             title = { Text(stringResource(R.string.thumbnail_corner_radius)) },
                             description = { Text(stringResource(R.string.thumbnail_corner_radius_desc)) },
                             trailingContent = {
@@ -524,7 +511,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { showThumbnailCornerRadiusDialog = true }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.tune),
+                            icon = settingsGlyph(R.drawable.glyph_corner_sheet),
                             title = { Text(stringResource(R.string.sheet_corner_radius)) },
                             trailingContent = {
                                 Text(
@@ -536,7 +523,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { showSheetCornerRadiusDialog = true }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.tune),
+                            icon = settingsGlyph(R.drawable.glyph_quality),
                             title = { Text(stringResource(R.string.show_audio_quality_badge)) },
                             trailingContent = {
                                 Switch(
@@ -547,7 +534,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { onShowAudioQualityBadgeChange(!showAudioQualityBadge) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.nav_bar),
+                            icon = settingsGlyph(R.drawable.glyph_mini_player),
                             title = { Text(stringResource(R.string.mini_bar_tab_style)) },
                             description = { Text(stringResource(R.string.mini_bar_tab_style_desc)) },
                             trailingContent = {
@@ -556,7 +543,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { onMiniBarTabStyleChange(!miniBarTabStyle) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.nav_bar),
+                            icon = settingsGlyph(R.drawable.glyph_dock_melt),
                             title = { Text(stringResource(R.string.nav_bar_melt_transition)) },
                             description = { Text(stringResource(R.string.nav_bar_melt_transition_desc)) },
                             trailingContent = {
@@ -568,7 +555,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { onNavBarMeltTransitionChange(!navBarMeltTransition) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.chat_msg),
+                            icon = settingsGlyph(R.drawable.glyph_comment),
                             title = { Text(stringResource(R.string.show_comment_button)) },
                             description = { Text(stringResource(R.string.show_comment_button_description)) },
                             trailingContent = {
@@ -585,7 +572,7 @@ fun AppearanceAdvancedSettings(
                     title = "Lyrics effects",
                     items = listOf(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.play),
+                            icon = settingsGlyph(R.drawable.glyph_tap),
                             title = { Text(stringResource(R.string.lyrics_thumbnail_play_pause)) },
                             description = { Text(stringResource(R.string.lyrics_thumbnail_play_pause_desc)) },
                             trailingContent = {
@@ -597,7 +584,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { onEnableLyricsThumbnailPlayPauseChange(!enableLyricsThumbnailPlayPause) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.expand_more),
+                            icon = settingsGlyph(R.drawable.glyph_collapse),
                             title = { Text(stringResource(R.string.fullscreen_lyrics_collapse_top)) },
                             description = { Text(stringResource(R.string.fullscreen_lyrics_collapse_top_desc)) },
                             trailingContent = {
@@ -617,7 +604,7 @@ fun AppearanceAdvancedSettings(
                     title = "Other",
                     items = listOf(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.tab),
+                            icon = settingsGlyph(R.drawable.glyph_chips),
                             title = { Text(stringResource(R.string.default_lib_chips)) },
                             description = {
                                 Text(
@@ -634,7 +621,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { showDefaultChipDialog = true }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_grid),
                             title = { Text(stringResource(R.string.grid_cell_size)) },
                             description = {
                                 Text(
@@ -647,13 +634,13 @@ fun AppearanceAdvancedSettings(
                             onClick = { showGridSizeDialog = true }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_density),
                             title = { Text(stringResource(R.string.display_density)) },
                             description = { Text(DensityScale.fromValue(densityScale).label) },
                             onClick = { showDensityScaleDialog = true }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.album),
+                            icon = settingsGlyph(R.drawable.glyph_album),
                             title = { Text(stringResource(R.string.local_albums_by_year)) },
                             description = { Text(stringResource(R.string.local_albums_by_year_desc)) },
                             trailingContent = {
@@ -670,7 +657,7 @@ fun AppearanceAdvancedSettings(
                     title = stringResource(R.string.grid_and_cards),
                     items = listOf(
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.remove),
+                            icon = settingsGlyph(R.drawable.glyph_still),
                             title = { Text(stringResource(R.string.reduce_dynamic_blur)) },
                             description = { Text(stringResource(R.string.reduce_dynamic_blur_desc)) },
                             trailingContent = {
@@ -679,7 +666,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { onReduceDynamicBlurChange(!reduceDynamicBlur) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_blur_top),
                             title = { Text(stringResource(R.string.top_bar_blur_style)) },
                             description = {
                                 Text(stringResource(
@@ -692,7 +679,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { showTopBarBlurDialog = true },
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.mic),
+                            icon = settingsGlyph(R.drawable.glyph_mic),
                             title = { Text(stringResource(R.string.show_home_fab)) },
                             description = { Text(stringResource(R.string.show_home_fab_desc)) },
                             trailingContent = {
@@ -701,7 +688,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { onShowHomeFabChange(!showHomeFab) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.favorite_border),
+                            icon = settingsGlyph(R.drawable.glyph_heart_off),
                             title = { Text(stringResource(R.string.hide_home_favorite_icon)) },
                             description = { Text(stringResource(R.string.hide_home_favorite_icon_desc)) },
                             trailingContent = {
@@ -713,7 +700,7 @@ fun AppearanceAdvancedSettings(
                             onClick = { onHideHomeFavoriteIconChange(!hideHomeFavoriteIcon) }
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_columns),
                             title = { Text(stringResource(R.string.grid_columns)) },
                             description = {
                                 Column {
@@ -733,7 +720,7 @@ fun AppearanceAdvancedSettings(
                             },
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_card_height),
                             title = { Text(stringResource(R.string.grid_card_height)) },
                             description = {
                                 Column {
@@ -753,7 +740,7 @@ fun AppearanceAdvancedSettings(
                             },
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_spacing),
                             title = { Text(stringResource(R.string.grid_spacing)) },
                             description = {
                                 Column {
@@ -770,7 +757,7 @@ fun AppearanceAdvancedSettings(
                             },
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_grid_dial),
                             title = { Text(stringResource(R.string.speed_dial_columns)) },
                             description = {
                                 val speedDialChoices = remember { listOf(0, 3, 4, 5, 6) }
@@ -791,7 +778,7 @@ fun AppearanceAdvancedSettings(
                             },
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_columns_home),
                             title = { Text(stringResource(R.string.home_grid_columns)) },
                             description = {
                                 val homeGridChoices = remember { listOf(0, 2, 3, 4) }
@@ -812,7 +799,7 @@ fun AppearanceAdvancedSettings(
                             },
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_hero),
                             title = { Text(stringResource(R.string.home_hero_card_height)) },
                             description = {
                                 Column {
@@ -832,7 +819,7 @@ fun AppearanceAdvancedSettings(
                             },
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_card_height),
                             title = { Text(stringResource(R.string.speed_dial_card_height)) },
                             description = {
                                 Column {
@@ -852,7 +839,7 @@ fun AppearanceAdvancedSettings(
                             },
                         ),
                         IosSettingsItem(
-                            icon = painterResource(R.drawable.grid_view),
+                            icon = settingsGlyph(R.drawable.glyph_corner),
                             title = { Text(stringResource(R.string.home_card_corner_radius)) },
                             description = {
                                 Column {
@@ -890,4 +877,14 @@ private fun AdvancedColorSwatch(color: Color, modifier: Modifier = Modifier) {
             .background(color)
             .border(1.dp, AppTheme.colorScheme.outline.copy(alpha = 0.4f), CircleShape)
     )
+}
+
+/** The tab's icon in the settings set; the dock keeps its own drawing. */
+private fun Screens.glyph(): Int = when (this) {
+    Screens.Home -> R.drawable.glyph_home
+    Screens.Radio -> R.drawable.glyph_radio
+    Screens.Library -> R.drawable.glyph_library
+    Screens.Explore -> R.drawable.glyph_explore
+    Screens.Songs -> R.drawable.glyph_note
+    else -> R.drawable.glyph_nav_bar
 }

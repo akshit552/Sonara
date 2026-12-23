@@ -133,7 +133,7 @@ class AxionEqViewModel(
     }
 
     private fun tuningProfile() = SavedEQProfile(
-        id = "vivi_tuning", name = "Custom tuning", deviceModel = "Sonara Equalizer",
+        id = "vivi_tuning", name = "Custom tuning", deviceModel = "Exhale Equalizer",
         bands = _bands.value, preamp = _preamp.value,
     )
 

@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * The ring of keys round the record and the way a drag round its rim seeks follow AETHER's player
  * (github.com/GHOSTxASR/AETHER, GPL-3.0: ClockDial and RingControls). The record, the turntable it
@@ -212,7 +211,7 @@ internal fun EspressoPlayerScreen(
     val liveness by animateFloatAsState(if (isPlaying) 1f else 0f, tween(900), label = "espressoLive")
 
     val openMenu: () -> Unit = {
-        menuState.show {
+        menuState.show(large = true) {
             PlayerMenu(
                 mediaMetadata = mediaMetadata,
                 navController = navController,
@@ -471,7 +470,7 @@ internal fun EspressoPlayerScreen(
                         }
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 )
-                // What is decoding now, read as the Apple Music player's badge reads it: the live
+                // What is decoding now, read as the Studio player's badge reads it: the live
                 // format, with the stored row only where it agrees with it. The row alone went
                 // stale -- a download or another source rewrites it -- and this said AAC 320 kbps
                 // while the other player, rightly, said Lossless.

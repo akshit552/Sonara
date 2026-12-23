@@ -1,12 +1,16 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.shell
 
 import com.ozyern.exhale.desktop.ui.pressScale
+import com.ozyern.exhale.desktop.ui.pressToOpen
+import com.ozyern.exhale.desktop.ui.BenchAction
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -71,12 +75,13 @@ import com.ozyern.exhale.desktop.player.RepeatMode
 import com.ozyern.exhale.desktop.ui.LoadingRing
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.SongActionsMenu
-import com.ozyern.exhale.desktop.ui.SongContextMenuBox
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.glass.LocalAppBackdrop
 import com.ozyern.exhale.desktop.ui.glass.liquidGlass
-import com.ozyern.exhale.desktop.ui.player.AudioFormatBadges
+import com.ozyern.exhale.desktop.ui.player.AtmosBadge
 import com.ozyern.exhale.desktop.ui.player.GlassTrack
+import com.ozyern.exhale.desktop.ui.player.MeltingCover
+import com.ozyern.exhale.desktop.ui.player.MixGlow
 import com.ozyern.exhale.desktop.ui.player.PlayerPanel
 import com.ozyern.exhale.desktop.ui.rememberPosition
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
@@ -171,10 +176,8 @@ private fun NowPlayingSlot(
     val duration = state.durationSeconds
     val position = player.rememberPosition(active = song != null)
     val remoteDevice by player.remoteDevice.collectAsState()
-    SongContextMenuBox(song = song, player = player, modifier = modifier) {
     Box(
-        Modifier
-            .fillMaxSize()
+        modifier
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = wash))
@@ -193,7 +196,7 @@ private fun NowPlayingSlot(
                 contentAlignment = Alignment.Center,
             ) {
                 if (song != null) {
-                    AsyncImage(song.thumbnail.resizedThumbnail(240), contentDescription = "Open player", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    MeltingCover(song.thumbnail.resizedThumbnail(240), song.id, Modifier.fillMaxSize(), "Open player")
                     if (state.isLoading || state.isBuffering) {
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)), contentAlignment = Alignment.Center) {
                             LoadingRing(Modifier.size(16.dp), color = Color.White, stroke = 2.dp)
@@ -217,9 +220,9 @@ private fun NowPlayingSlot(
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(current.title, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            if (state.isLossless || state.immersive != null) {
+                            if (state.immersive != null) {
                                 Spacer(Modifier.width(6.dp))
-                                AudioFormatBadges(state, compact = true, contentColor = MaterialTheme.colorScheme.onSurface)
+                                AtmosBadge(MaterialTheme.colorScheme.onSurface)
                             }
                         }
                         // "artists · On <phone>" while the phone's playback is the one showing: the
@@ -243,7 +246,8 @@ private fun NowPlayingSlot(
             }
             Box {
                 var menu by remember { mutableStateOf(false) }
-                BarButton(NavIcons.More, "More", enabled = song != null) { menu = true }
+                BenchAction("more") { menu = !menu }
+                BarButton(NavIcons.More, "More", enabled = song != null, opens = true) { menu = true }
                 if (song != null) SongActionsMenu(song, player, expanded = menu, onDismiss = { menu = false })
             }
         }
@@ -253,6 +257,8 @@ private fun NowPlayingSlot(
                 duration = duration,
                 onSeek = { if (duration > 0) player.seekTo(it * duration) },
                 fillColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                ink = dockInk(song.thumbnail),
+                over = { MixGlow(player, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f), Modifier.fillMaxSize()) },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
@@ -261,17 +267,18 @@ private fun NowPlayingSlot(
             )
         }
     }
-    }
 }
 
 /** Where the sound goes: every output Windows offers, the one in use ticked. */
 @Composable
 private fun OutputButton(player: DesktopPlayer) {
     var open by remember { mutableStateOf(false) }
-    var outputs by remember { mutableStateOf(emptyList<DesktopPlayer.AudioOutput>()) }
+    var outputs by remember { mutableStateOf(player.knownOutputs) }
+    BenchAction("output") { open = !open }
+    LaunchedEffect(open) { if (open) outputs = withContext(Dispatchers.IO) { player.audioOutputs() } }
     Box {
-        BarButton(TransportIcons.AirPlay, "Audio output") {
-            outputs = player.audioOutputs()
+        BarButton(TransportIcons.AirPlay, "Audio output", opens = true) {
+            outputs = player.knownOutputs
             open = true
         }
         com.ozyern.exhale.desktop.ui.AudioOutputMenu(player, outputs, expanded = open, onDismiss = { open = false })
@@ -302,7 +309,7 @@ private fun VolumeButton(state: PlayerState, player: DesktopPlayer) {
 }
 
 @Composable
-private fun BarButton(icon: ImageVector, description: String, enabled: Boolean = true, iconSize: Int = 22, onClick: () -> Unit) {
+private fun BarButton(icon: ImageVector, description: String, enabled: Boolean = true, iconSize: Int = 22, opens: Boolean = false, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
@@ -318,7 +325,7 @@ private fun BarButton(icon: ImageVector, description: String, enabled: Boolean =
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = wash))
             .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
+            .then(if (opens) Modifier.pressToOpen(interaction, enabled, onClick) else Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.35f), modifier = Modifier.size(iconSize.dp))
@@ -328,7 +335,7 @@ private fun BarButton(icon: ImageVector, description: String, enabled: Boolean =
 /** Shuffle and repeat: the accent, on a soft disc of it, while they're on. */
 @Composable
 private fun BarToggle(icon: ImageVector, description: String, active: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val accent = com.ozyern.exhale.desktop.ui.AppleColors.Accent
+    val accent = MaterialTheme.colorScheme.primary
     val lit by animateFloatAsState(if (active) 1f else 0f, tween(180), label = "bar_toggle")
     Box(
         Modifier

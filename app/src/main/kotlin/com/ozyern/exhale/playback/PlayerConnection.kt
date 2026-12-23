@@ -27,6 +27,7 @@ import com.ozyern.exhale.playback.MusicService.MusicBinder
 import com.ozyern.exhale.playback.PlaybackRepeatMode
 import com.ozyern.exhale.constants.AskBeforeReplacingQueueKey
 import com.ozyern.exhale.playback.queues.ListQueue
+import com.ozyern.exhale.playback.queues.PlaybackSource
 import com.ozyern.exhale.playback.queues.Queue
 import com.ozyern.exhale.utils.dataStore
 import com.ozyern.exhale.utils.get
@@ -42,6 +43,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
@@ -168,8 +171,12 @@ class PlayerConnection(
     }
 
     /** Video lookup starts only after the user asks to watch the current track. */
-    val videoStreamLookup = combine(mediaMetadata, requestedVideo) { metadata, request ->
-        metadata?.takeIf { it.id == request?.first }?.let { it to requireNotNull(request) }
+    private val videoQuality = service.dataStore.data
+        .map { it[com.ozyern.exhale.constants.VideoQualityKey] ?: 0 }
+        .distinctUntilChanged()
+
+    val videoStreamLookup = combine(mediaMetadata, requestedVideo, videoQuality) { metadata, request, quality ->
+        metadata?.takeIf { it.id == request?.first }?.let { Triple(it, requireNotNull(request), quality) }
     }.flatMapLatest { request ->
         flow {
             if (request == null) {
@@ -178,7 +185,7 @@ class PlayerConnection(
                 emit(VideoStreamLookup.Loading)
                 val metadata = request.first
                 val video = officialVideos.resolve(metadata.id, metadata.title, metadata.artists.map { it.name }, metadata.duration, metadata.musicVideoType).getOrNull()
-                val stream = video?.let { com.ozyern.exhale.utils.YTPlayerUtils.videoStream(it.videoId)?.copy(mediaId = metadata.id) }
+                val stream = video?.let { com.ozyern.exhale.utils.YTPlayerUtils.videoStream(it.videoId, request.third)?.copy(mediaId = metadata.id) }
                 emit(stream?.let(VideoStreamLookup::Ready) ?: VideoStreamLookup.Unavailable)
             }
         }
@@ -211,6 +218,7 @@ class PlayerConnection(
     val crossfadeDurationMs = service.crossfadeDurationMs
 
     val queueTitle = MutableStateFlow<String?>(null)
+    val queueSource = MutableStateFlow<PlaybackSource?>(null)
     val queueWindows = MutableStateFlow<List<Timeline.Window>>(emptyList())
     val currentMediaItemIndex = MutableStateFlow(-1)
     val currentWindowIndex = MutableStateFlow(-1)
@@ -288,6 +296,7 @@ class PlayerConnection(
         playWhenReady.value = newPlayer.playWhenReady
         mediaMetadata.value = newPlayer.currentMetadata
         queueTitle.value = service.queueTitle
+        queueSource.value = service.queueSource
         queueWindows.value = newPlayer.getQueueWindows()
         currentWindowIndex.value = newPlayer.getCurrentQueueIndex()
         currentMediaItemIndex.value = newPlayer.currentMediaItemIndex
@@ -789,6 +798,7 @@ class PlayerConnection(
     ) {
         queueWindows.value = player.getQueueWindows()
         queueTitle.value = service.queueTitle
+        queueSource.value = service.queueSource
         currentMediaItemIndex.value = player.currentMediaItemIndex
         currentWindowIndex.value = player.getCurrentQueueIndex()
         publishQueueSnapshot(player)

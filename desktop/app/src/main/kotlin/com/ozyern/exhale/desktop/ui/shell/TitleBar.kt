@@ -1,12 +1,13 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.shell
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -33,7 +34,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,13 +48,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -82,6 +78,12 @@ object ChromeNav {
 
     /** Where the sidebar's pane ends, so the back button sits beside it rather than on it. */
     var sidebarEnd by mutableStateOf(0.dp)
+
+    /** A light page under the caption (first-run setup in light mode): dark glyphs, no shade. */
+    var lightCaption by mutableStateOf(false)
+
+    /** Nothing but the immersive stage on screen: the caption fades until the pointer comes up to it. */
+    var quiet by mutableStateOf(false)
 }
 
 /**
@@ -91,6 +93,31 @@ object ChromeNav {
  */
 object WindowChrome {
     val nativeSupported: Boolean by lazy { runCatching { JBR.isWindowDecorationsSupported() }.getOrDefault(false) }
+
+    /**
+     * Minimise, maximise or restore [frame] the way Windows' own caption buttons do: by posting the
+     * window its system command. Setting the state directly (AWT's setExtendedState, which Compose's
+     * WindowState uses) changes the window with no animation; the system command plays Windows' own
+     * minimise and maximise animations. False if it couldn't be sent, so the caller falls back.
+     */
+    fun sysCommand(frame: Frame, command: Int): Boolean = runCatching {
+        val hwnd = com.sun.jna.Native.getComponentID(frame)
+        if (hwnd == 0L) return false
+        User32.lib?.PostMessageW(com.sun.jna.Pointer(hwnd), WmSysCommand, com.sun.jna.Pointer(command.toLong()), com.sun.jna.Pointer.NULL) == true
+    }.getOrDefault(false)
+
+    const val ScMinimize = 0xF020
+    const val ScMaximize = 0xF030
+    const val ScRestore = 0xF120
+    private const val WmSysCommand = 0x0112
+
+    private interface User32 : com.sun.jna.Library {
+        fun PostMessageW(hWnd: com.sun.jna.Pointer, msg: Int, wParam: com.sun.jna.Pointer, lParam: com.sun.jna.Pointer?): Boolean
+
+        companion object {
+            val lib: User32? by lazy { runCatching { com.sun.jna.Native.load("user32", User32::class.java) }.getOrNull() }
+        }
+    }
 
     fun install(frame: Frame, heightPx: Float): WindowDecorations.CustomTitleBar? {
         if (!nativeSupported) return null
@@ -105,32 +132,43 @@ object WindowChrome {
 }
 
 /**
- * Spotify-style caption row drawn by Exhale: a back button when there's somewhere to go back to,
+ * Caption row drawn by Exhale: a back button when there's somewhere to go back to,
  * an empty stretch that drags the window, and minimise / maximise / close. Transparent, so the
  * page's colour runs to the top of the window.
  */
 @Composable
 fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?, windowState: WindowState, onClose: () -> Unit) {
     val focused = LocalWindowInfo.current.isWindowFocused
-    val glyph = Color.White.copy(alpha = if (focused) 0.9f else 0.42f)
+    val ink = if (ChromeNav.lightCaption) Color.Black else Color.White
+    val glyph = ink.copy(alpha = if (focused) 0.9f else 0.42f)
     val back = ChromeNav.back
     val maximized = windowState.placement == WindowPlacement.Maximized
-    val maximizeHovered by Win32WindowController.maximizeHovered.collectAsState()
 
+    // Through Windows' own system commands, so minimise and maximise animate as any window's do;
+    // straight to the state only where the command can't be sent.
     fun toggleMaximize() {
-        if (nativeBar != null) {
-            windowState.placement = if (maximized) WindowPlacement.Floating else WindowPlacement.Maximized
-        } else {
-            Win32WindowController.toggleMaximize(window, windowState)
-        }
+        if (WindowChrome.sysCommand(window, if (maximized) WindowChrome.ScRestore else WindowChrome.ScMaximize)) return
+        windowState.placement = if (maximized) WindowPlacement.Floating else WindowPlacement.Maximized
     }
+
+    fun minimize() {
+        if (WindowChrome.sysCommand(window, WindowChrome.ScMinimize)) return
+        windowState.isMinimized = true
+    }
+
+    val near = remember { MutableInteractionSource() }
+    val beside by near.collectIsHoveredAsState()
+    val presence by animateFloatAsState(if (ChromeNav.quiet && !beside) 0f else 1f, tween(280), label = "caption_presence")
 
     Box(
         Modifier
             .fillMaxWidth()
             .height(TitleBarHeight)
+            .hoverable(near)
+            .graphicsLayer { alpha = presence }
             // The shade that keeps the caption glyphs legible stops at the sidebar, whose glass needs none.
             .drawBehind {
+                if (ChromeNav.lightCaption) return@drawBehind
                 val from = ChromeNav.sidebarEnd.toPx()
                 drawRect(
                     Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.22f), Color.Transparent)),
@@ -154,44 +192,6 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
                             }
                         },
                     )
-                } else if (Win32WindowController.isSupported) {
-                    var lastPressTime by remember { mutableStateOf(0L) }
-                    var pressLocation by remember { mutableStateOf<Offset?>(null) }
-                    Box(
-                        modifier.pointerInput(windowState.placement) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull()
-                                    if (event.type == PointerEventType.Press && event.buttons.isPrimaryPressed) {
-                                        val now = System.currentTimeMillis()
-                                        if (now - lastPressTime < 350L) {
-                                            lastPressTime = 0L
-                                            pressLocation = null
-                                            change?.consume()
-                                            toggleMaximize()
-                                        } else {
-                                            lastPressTime = now
-                                            pressLocation = change?.position
-                                        }
-                                    } else if (event.type == PointerEventType.Move && event.buttons.isPrimaryPressed) {
-                                        val origin = pressLocation
-                                        if (origin != null && change != null) {
-                                            val dx = change.position.x - origin.x
-                                            val dy = change.position.y - origin.y
-                                            if (dx * dx + dy * dy >= 9f) {
-                                                pressLocation = null
-                                                change.consume()
-                                                Win32WindowController.startDrag(window)
-                                            }
-                                        }
-                                    } else if (event.type == PointerEventType.Release) {
-                                        pressLocation = null
-                                    }
-                                }
-                            }
-                        },
-                    )
                 } else {
                     WindowDraggableArea(modifier) {
                         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onDoubleTap = { toggleMaximize() }) })
@@ -207,42 +207,15 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
                 val lead = if (end > 0.dp) (end - 46.dp).coerceAtLeast(10.dp) else 10.dp
                 DragRegion(Modifier.width(lead).fillMaxHeight())
                 CaptionButton(nativeBar, onClick = toggle, width = 38.dp, glyphColor = glyph, glyphSize = 18.dp, rounded = true) { color -> drawSidebar(color) }
-                DragRegion(Modifier.width((end - lead - 38.dp).coerceAtLeast(0.dp) + 6.dp).fillMaxHeight())
+                Box(Modifier.width((end - lead - 38.dp).coerceAtLeast(0.dp) + 6.dp))
             }
             if (back != null) {
                 // The Music app's back: a round plate of glass, not a caption block.
                 CaptionButton(nativeBar, onClick = back, width = 40.dp, glyphColor = glyph, glyphSize = 12.dp, plate = true) { color -> drawBack(color) }
             }
             DragRegion(Modifier.weight(1f).fillMaxHeight())
-            CaptionButton(
-                nativeBar,
-                onClick = {
-                    if (nativeBar != null) windowState.isMinimized = true
-                    else Win32WindowController.minimize(window, windowState)
-                },
-                glyphColor = glyph,
-            ) { color -> drawMinimize(color) }
-            val nativeMax = nativeBar == null && Win32WindowController.isSupported
-            CaptionButton(
-                nativeBar,
-                onClick = { if (!nativeMax) toggleMaximize() },
-                forcedHovered = nativeMax && maximizeHovered,
-                modifier = if (nativeMax) {
-                    Modifier.onGloballyPositioned { coords ->
-                        val r = coords.boundsInWindow()
-                        Win32WindowController.setMaximizeButtonBounds(
-                            window,
-                            r.left.toInt(),
-                            r.top.toInt(),
-                            r.right.toInt(),
-                            r.bottom.toInt(),
-                        )
-                    }
-                } else {
-                    Modifier
-                },
-                glyphColor = glyph,
-            ) { color -> if (maximized) drawRestore(color) else drawMaximize(color) }
+            CaptionButton(nativeBar, onClick = ::minimize, glyphColor = glyph) { color -> drawMinimize(color) }
+            CaptionButton(nativeBar, onClick = ::toggleMaximize, glyphColor = glyph) { color -> if (maximized) drawRestore(color) else drawMaximize(color) }
             CaptionButton(nativeBar, onClick = onClose, danger = true, glyphColor = glyph) { color -> drawClose(color) }
         }
     }
@@ -254,8 +227,6 @@ private fun CaptionButton(
     onClick: () -> Unit,
     width: Dp = 46.dp,
     danger: Boolean = false,
-    forcedHovered: Boolean = false,
-    modifier: Modifier = Modifier,
     glyphColor: Color,
     glyphSize: Dp = 10.dp,
     rounded: Boolean = false,
@@ -263,15 +234,14 @@ private fun CaptionButton(
     glyph: DrawScope.(Color) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pointerHovered by interaction.collectIsHoveredAsState()
-    val hovered = pointerHovered || forcedHovered
+    val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val background by animateColorAsState(
         when {
             danger && pressed -> Color(0xFF9B2217)
             danger && hovered -> Color(0xFFC42B1C)
-            pressed -> Color.White.copy(alpha = 0.06f)
-            hovered -> Color.White.copy(alpha = 0.10f)
+            pressed -> (if (ChromeNav.lightCaption) Color.Black else Color.White).copy(alpha = 0.06f)
+            hovered -> (if (ChromeNav.lightCaption) Color.Black else Color.White).copy(alpha = 0.10f)
             else -> Color.Transparent
         },
         tween(90),
@@ -279,7 +249,7 @@ private fun CaptionButton(
     )
     val tint = if (danger && hovered) Color.White else glyphColor
     Box(
-        modifier
+        Modifier
             .width(width)
             .fillMaxHeight()
             .then(

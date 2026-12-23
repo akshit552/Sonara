@@ -5,27 +5,22 @@
 
 package com.ozyern.exhale.ui.screens.settings.integrations
 
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import com.ozyern.exhale.ui.component.GlassSwitchCompat as Switch
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.ios.compat.Switch
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import com.ozyern.exhale.ui.ios.compat.AlertDialog
 import com.ozyern.exhale.ui.ios.compat.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.OutlinedButton
 import com.ozyern.exhale.ui.ios.compat.OutlinedTextField
@@ -34,7 +29,6 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,14 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.music.lastfm.LastFM
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.EnableLastFMScrobblingKey
 import com.ozyern.exhale.constants.LastFMSessionKey
@@ -64,10 +56,8 @@ import com.ozyern.exhale.constants.ScrobbleDelayPercentKey
 import com.ozyern.exhale.constants.ScrobbleDelaySecondsKey
 import com.ozyern.exhale.constants.ScrobbleMinSongDurationKey
 import com.ozyern.exhale.ui.component.DefaultDialog
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.makeTimeString
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.utils.reportException
@@ -284,7 +274,7 @@ fun LastFMSettings(
             title = stringResource(R.string.account),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.music_note),
+                    icon = settingsGlyph(R.drawable.glyph_person),
                     title = {
                         Text(
                             text = if (isLoggedIn) lastfmUsername else stringResource(R.string.not_logged_in),
@@ -317,7 +307,7 @@ fun LastFMSettings(
             title = stringResource(R.string.options),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.check),
+                    icon = settingsGlyph(R.drawable.glyph_wave),
                     title = { Text(stringResource(R.string.enable_scrobbling)) },
                     enabled = isLoggedIn,
                     trailingContent = {
@@ -330,7 +320,7 @@ fun LastFMSettings(
                     onClick = { onlastfmScrobblingChange(!lastfmScrobbling) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.play),
+                    icon = settingsGlyph(R.drawable.glyph_play),
                     title = { Text(stringResource(R.string.lastfm_now_playing)) },
                     enabled = isLoggedIn && lastfmScrobbling,
                     trailingContent = {
@@ -343,7 +333,7 @@ fun LastFMSettings(
                     onClick = { onUseNowPlayingChange(!useNowPlaying) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.thumb_up_like),
+                    icon = settingsGlyph(R.drawable.glyph_thumb),
                     title = { Text(stringResource(R.string.last_fm_send_likes)) },
                     description = { Text(stringResource(R.string.last_fm_send_likes_description)) },
                     enabled = isLoggedIn,
@@ -380,7 +370,6 @@ fun LastFMSettings(
                         Text(stringResource(R.string.reset))
                     }
 
-                    Spacer(modifier = Modifier.weight(1f))
 
                     TextButton(
                         onClick = {
@@ -445,7 +434,6 @@ fun LastFMSettings(
                         Text(stringResource(R.string.reset))
                     }
 
-                    Spacer(modifier = Modifier.weight(1f))
 
                     TextButton(
                         onClick = {
@@ -510,7 +498,6 @@ fun LastFMSettings(
                         Text(stringResource(R.string.reset))
                     }
 
-                    Spacer(modifier = Modifier.weight(1f))
 
                     TextButton(
                         onClick = {
@@ -560,19 +547,19 @@ fun LastFMSettings(
             title = stringResource(R.string.scrobbling_configuration),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.timer),
+                    icon = settingsGlyph(R.drawable.glyph_duration),
                     title = { Text(stringResource(R.string.scrobble_min_track_duration)) },
                     description = { Text(makeTimeString((minTrackDuration * 1000).toLong())) },
                     onClick = { showMinTrackDurationDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.timer),
+                    icon = settingsGlyph(R.drawable.glyph_percent),
                     title = { Text(stringResource(R.string.scrobble_delay_percent)) },
                     description = { Text(stringResource(R.string.sensitivity_percentage, (scrobbleDelayPercent * 100).roundToInt())) },
                     onClick = { showScrobbleDelayPercentDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.timer),
+                    icon = settingsGlyph(R.drawable.glyph_timer),
                     title = { Text(stringResource(R.string.scrobble_delay_minutes)) },
                     description = { Text(makeTimeString((scrobbleDelaySeconds * 1000).toLong())) },
                     onClick = { showScrobbleDelaySecondsDialog = true }

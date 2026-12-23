@@ -5,12 +5,12 @@
 <h1 align="center">Sonara</h1>
 
 <p align="center">
-  <em>Sound, refined — a fast, open-source music player for Android, Windows PC, and Android TV.</em>
+  <em>Sound, refined — a fast, open-source music player for Android and Windows PC.</em>
 </p>
 
 <p align="center">
   <a href="https://github.com/akshit552/Sonara/releases/latest"><img src="https://img.shields.io/github/v/release/akshit552/Sonara?label=release&style=for-the-badge&labelColor=0d1117&color=F5B700" alt="Latest release"></a>
-  <a href="https://github.com/akshit552/Sonara/releases"><img src="https://img.shields.io/badge/platform-Android%20%C2%B7%20Windows%2010%2F11%20%C2%B7%20Android%20TV-F5B700?style=for-the-badge&labelColor=0d1117" alt="Android, Windows 10/11, and Android TV"></a>
+  <a href="https://github.com/akshit552/Sonara/releases"><img src="https://img.shields.io/badge/platform-Android%20%C2%B7%20Windows%2010%2F11-F5B700?style=for-the-badge&labelColor=0d1117" alt="Android and Windows 10/11"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-F5B700?style=for-the-badge&labelColor=0d1117" alt="License: GPL-3.0"></a>
 </p>
 
@@ -18,133 +18,45 @@
 
 ## Overview
 
-Welcome to **Sonara** (`v1.0.602`). Sonara brings one unified, high-craft music experience across every screen you listen on:
+Welcome to **Sonara** (`v1.0.703`), rebranded and maintained by **akshit552** on [GitHub](https://github.com/akshit552/Sonara).
 
-- **Sonara for Android** — Kotlin & Jetpack Compose with Brina Glass UI, synced karaoke lyrics, offline downloads, 10-band equalizer, spatial audio, Android Auto, Wear OS companion, and Connect handoff.
-- **Sonara for Windows PC** — Compose Multiplatform desktop app powered by `libmpv`, Nova dual-deck **ONNX Automix** (Beat This + Open-Unmix + Signalsmith Stretch LoopMix), WASAPI exclusive mode, Dolby passthrough, music videos up to 2160p, system tray & media keys, Discord Rich Presence, and Last.fm / ListenBrainz scrobbling.
-- **Sonara for Android TV (Low-End TV Ready)** — Full-featured Leanback & D-pad remote edition tailored for both Google TV and budget 1–2 GB RAM / 32-bit `armeabi-v7a` TV boxes, automatically disabling heavy glass blur and live shaders while keeping every playback, lyrics, library, search, network storage, equalizer, and Listen Together feature working smoothly.
+Sonara unifies mobile and desktop around a dark emerald and candlelit-gold visual language, a rebuilt Windows PC player and cinema video window, Immersive Lyrics, bit-perfect audio output, and fixed Discord Rich Presence on both platforms.
 
-## Screenshots
+## What's New in v1.0.703 (from v1.0.601 / v1.0.602)
 
 ### Android
+- **Bit-perfect output:** Direct USB driver support, exclusive mode, and mixer bypass for DACs (`playback/audio/bitperfect`), plus a reworked Sound Output sheet.
+- **Player & Immersive Lyrics:** Reversible 420 ms Now Playing ↔ lyrics gesture, cover docking from lyrics & queue, artwork-colored seek bar, credits trimmed from top, and quick re-sync button.
+- **Lyric sharing:** Export lyrics as a card, story image, or word-synced video.
+- **Video:** Quality picker and pinch to fill or fit.
+- **Interface & dock:** Dark emerald & candlelit-gold theme, spring-driven dock physics, shared glass material with refraction and top-lit rims, redesigned Settings/About/Software Update.
+- **Sync & stability:** Upload local playlists from phone to desktop, Sound Chem cloud sync/export/import without double counting, back-gesture jump fixes, and crash fixes for More Options, Theme settings, and Equalizer.
+- **Discord Rich Presence:** Rebranded buttons (`Listen on Sonara` / `Visit Sonara`) pointing to `https://github.com/akshit552/Sonara`.
 
-<p align="center">
-  <img src="assets/screenshots/android-player.jpg" width="24%" alt="Sonara for Android: Now playing" />
-  <img src="assets/screenshots/android-lyrics.jpg" width="24%" alt="Sonara for Android: Synced lyrics" />
-  <img src="assets/screenshots/android-about.jpg" width="24%" alt="Sonara for Android: About" />
-  <img src="assets/screenshots/android-credits.jpg" width="24%" alt="Sonara for Android: Info & Developer" />
-</p>
+### Windows PC (Desktop)
+- **Rebuilt player:** Full-bleed cover stage, cover flight from dock, split-view lyrics, artwork-tinted progress bars, and artist info cards.
+- **Immersive Lyrics:** Words fly forward in step with edge beams, clock overlay, and word icons, powered by the shared parallel lyrics engine (~2 s to first lyrics).
+- **Floating cinema video player:** Glass controls, color-matched glow, captions, and compact detached small-window mode.
+- **Glass system:** Expanded desktop glass surfaces driven by a single intensity slider.
+- **Mini player & shortcuts:** Always-on-top mini player, tray panel, `Ctrl+K` quick search, editable keyboard shortcuts, Home moods, Listen Again, and reorderable sections.
+- **Audio & performance:** Beat-matched mixing between songs, reworked Sound Output popup, persistent shader cache (~15 ms popups vs ~150–200 ms), zero rendering while minimized, first frame improved from ~2.3 s → ~0.5 s.
+- **Installer (EXE):** Rebranded to **Sonara Setup** / **Uninstall Sonara** while keeping the **exact same visual design, layout, animations, and artwork** as Exhale.
+- **Discord Rich Presence (Fixed):** Fixed `DiscordIpc` falsely reporting success when Discord returned an `ERROR` frame, added valid clickable buttons (`Listen on Sonara` / `Visit Sonara`), and updated icon/website URLs to `akshit552/Sonara`.
 
-### Windows PC
+### Shared (Android & PC)
+- **Sound Chem:** Listening minutes counted across phone and PC with cloud sync, export, import, and no double counting.
+- **Parallel search:** Queries every source in parallel, ranks results directly, forgives typos and alternate scripts, and plays searched tracks' own mix.
+- **Unified setup & splash:** Two-page first-launch setup with live theme picker and matching 1.5 s animated splash.
+- **Resumable downloads** on dropped connections.
 
-<p align="center">
-  <img src="assets/screenshots/desktop-home.jpg" width="49%" alt="Sonara for Windows: Home" />
-  <img src="assets/screenshots/desktop-player.jpg" width="49%" alt="Sonara for Windows: Now playing" />
-</p>
-<p align="center">
-  <img src="assets/screenshots/desktop-lyrics.jpg" width="49%" alt="Sonara for Windows: Synced lyrics" />
-  <img src="assets/screenshots/desktop-about.png" width="49%" alt="Sonara for Windows: Settings, About" />
-</p>
+## Credits & Links
 
-### Android TV
-
-<p align="center">
-  <img src="assets/tv-banner.png" width="320" alt="Sonara for Android TV Banner" />
-</p>
-
-## Features
-
-**Look & feel**
-
-- **Brina Glass UI** — live, dynamic backdrop blurs (powered by [Haze](https://github.com/chrisbanes/haze) and Kyant Backdrop), with automatic fallback to lightweight frosted plates on low-RAM devices and low-end TVs.
-- **Dynamic theming** — colors adapt to whatever album art is on screen, plus custom themes and presets.
-- **Always-on display & Ambient Mode** — clean now-playing display when idle.
-
-**Listening & Audio Engine**
-
-- **Stream & offline** — play directly or download tracks for offline listening, plus lossless FLAC/ALAC/WAV via OpenFLAC and local/network SMB & WebDAV storage.
-- **Synced lyrics** — real-time, word-by-word karaoke and line-by-line lyrics from multiple providers with romanization and AI translation support.
-- **Built-in 10-band equalizer & DSP** — shape your sound with presets, 8D audio, silence skipping, normalization, and speed/pitch presets.
-- **Nova Automix (Windows PC)** — beat- and phrase-matched DJ transitions powered by ONNX beat tracking, vocal masking, and Signalsmith Stretch loop mixing.
-- **Serious Desktop Audio** — Dolby passthrough to your receiver or soundbar, WASAPI exclusive mode, and high-quality resampling.
-
-**Multi-Screen & Social**
-
-- **Sonara Connect** — pair your Android phone and Windows PC over Wi-Fi to mirror playback and hand off queues mid-song.
-- **Sonara for Android TV** — full D-pad remote focus rings, hardware media key shortcuts (`Play/Pause`, `Next`, `Prev`, `FF`, `Rewind`, `Search`, `Menu`, `Info`), persistent TV sidebar, and **Low-End TV Optimization** (`Auto / On / Off` in *Settings → Appearance*).
-- **Sonara for Wear OS & Android Auto** — control playback and read lyrics on your watch or in your car.
-- **Scrobbling & Rich Presence** — Last.fm, ListenBrainz, and Discord Rich Presence.
-- **Listen Together** — listen in sync with friends via room codes.
-- **Backup & restore** — export and import your library, playlists, and preferences.
-
-## Downloads & Installation
-
-Check the [Releases](https://github.com/akshit552/Sonara/releases) page for pre-built installers and APKs:
-
-| Platform | File | Notes |
-| --- | --- | --- |
-| **Android (Phone / Tablet)** | `Sonara-1.0.602.apk` | Android 8.0+ (API 26+); `universal` (64-bit) & `arm32` variants |
-| **Android TV / Low-End TV** | `Sonara-TV-1.0.602-arm32.apk` | Leanback + D-pad UI, `arm32` (`armeabi-v7a`) for budget TV boxes; `Sonara-TV-1.0.602-universal.apk` for 64-bit / universal |
-| **Windows 10 / 11 (64-bit)** | `Sonara-Setup-1.0.602.exe` | Per-user installer (no admin required) or portable `Sonara-Portable` |
-
-## Building from Source
-
-You'll need **JDK 21** and **Android SDK Platform 37** (with NDK `27.0.12077973`).
-
-### Android (Phone / Tablet)
-
-```bash
-./gradlew :app:assembleUniversalFossDebug
-./gradlew :app:testUniversalFossDebugUnitTest
-```
-
-### Android TV (Low-End & Standard TVs)
-
-```bash
-# Low-end 32-bit ARM TV boxes & smart TVs (armeabi-v7a, works on most 64-bit TVs too)
-./gradlew :app:assembleArm32TvRelease
-
-# 64-bit / emulator Android TV build
-./gradlew :app:assembleUniversalTvRelease
-
-# TV unit tests
-./gradlew :app:testArm32TvDebugUnitTest
-```
-
-### Windows PC
-
-Requires **JDK 21** (with `jpackage`, e.g. Temurin JDK 21 or JetBrains Runtime 21) and `libmpv-2.dll`:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File desktop\scripts\fetch-libmpv.ps1   # fetches libmpv-2.dll once
-.\gradlew.bat -p desktop :app:run                                         # run desktop app
-.\gradlew.bat -p desktop :app:test                                        # run desktop unit tests
-powershell -ExecutionPolicy Bypass -File desktop\scripts\build-installer.ps1 -Unsigned
-```
-
-More details in the [Contributing Guidelines](.github/CONTRIBUTING.md) and [Windows Desktop Guide](desktop/README.md).
-
-## Credits
-
-- **Lead Developer:** [Akshit Uikey (@akshit552)](https://github.com/akshit552)
-- **Lead Code Dev:** [Akshat Sharma (@SkyPop18)](https://github.com/SkyPop18) · [Instagram (@sharmaajikiaulad)](https://www.instagram.com/sharmaajikiaulad)
-- **Support:** [Buy Us a Tea](https://supportme-akshat.netlify.app/supportme)
-- Built upon open-source foundations including [OpenTune by Arturo254](https://github.com/Arturo254/OpenTune), [Convx](https://github.com/cosmictaserdev-creator/Convx), `libmpv`, Compose Multiplatform, Media3, NewPipe Extractor, Haze, and Kyant Backdrop.
-
-## Contributing
-
-Pull requests are always welcome — bug fixes, UI refinements, TV remote enhancements, or translations. See the [Contributing Guidelines](.github/CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md).
-
-## Privacy
-
-Sonara has no account of its own, no ads, and no analytics. It connects only to the services that play and describe your music, and optional integrations (Last.fm, ListenBrainz, Discord) remain disabled until you enable them.
+- **Maintainer:** [akshit552](https://github.com/akshit552)
+- **Repository:** [https://github.com/akshit552/Sonara](https://github.com/akshit552/Sonara)
+- **Releases:** [https://github.com/akshit552/Sonara/releases](https://github.com/akshit552/Sonara/releases)
+- **Issues:** [https://github.com/akshit552/Sonara/issues](https://github.com/akshit552/Sonara/issues)
+- **Upstream base & open-source credits:** Built on GPL-3.0 open-source work including Exhale (`ozyern`), Convx, BitChord, Kizzy, BetterLyrics, LRCLIB, KuGou, NewPipe Extractor, Kyant Backdrop, and libmpv.
 
 ## License
 
-Sonara is released under the [GNU GPL v3](LICENSE).
-
----
-
-<p align="center">
-  Sound, refined — built for Android, Windows PC, and Android TV.
-</p>
+Sonara is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for details.

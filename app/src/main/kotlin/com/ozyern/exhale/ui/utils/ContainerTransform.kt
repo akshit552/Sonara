@@ -1,9 +1,8 @@
 @file:OptIn(ExperimentalSharedTransitionApi::class)
 
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.utils
@@ -118,18 +117,6 @@ object ContainerReturn {
     }
 
     fun targetFor(entryId: String?): Target? = entryId?.let { targets[it] }
-
-    /**
-     * True only when the saved tile has non-zero bounds inside its window, so returning to it
-     * won't shrink toward an offscreen or empty rect (otherwise [PageMotion] uses its slide pop).
-     */
-    fun hasValidTarget(entryId: String?): Boolean {
-        val t = targetFor(entryId) ?: return false
-        if (t.tile.width <= 1f || t.tile.height <= 1f) return false
-        if (t.window.width <= 0 || t.window.height <= 0) return false
-        return t.tile.right > 0f && t.tile.left < t.window.width &&
-            t.tile.bottom > 0f && t.tile.top < t.window.height
-    }
 }
 
 /**
@@ -154,7 +141,7 @@ fun Modifier.containerReturnPage(entryId: String): Modifier {
     else if (!transition.isRunning || !popping) held[0] = false
     if (!held[0]) return this
     val progress = transition.animateFloat(
-        transitionSpec = { tween(ContainerMillis, easing = androidx.compose.animation.core.FastOutSlowInEasing) },
+        transitionSpec = { ExhaleMotion.crisp(0.001f) },
         label = "containerReturn",
     ) { if (it == androidx.compose.animation.EnterExitState.PostExit) 1f else 0f }
     val screenCorner = com.ozyern.exhale.ui.player.rememberScreenCornerRadius().coerceAtLeast(24.dp)

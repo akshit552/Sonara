@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.integrations
@@ -19,7 +18,7 @@ class DiscordIpcTest {
         image: String? = "https://example.com/art.jpg",
         startMs: Long? = 1_000L,
         endMs: Long? = 2_000L,
-    ) = DiscordActivity("Exhale", title, "Sabrina Carpenter", image, "Short n' Sweet", "https://example.com/i.png", "Exhale", startMs, endMs)
+    ) = DiscordActivity("Sonara", title, "Sabrina Carpenter", image, "Short n' Sweet", "https://example.com/i.png", "Sonara", startMs, endMs)
 
     @Test
     fun framesAreLittleEndianOpThenLengthThenBody() {
@@ -33,7 +32,7 @@ class DiscordIpcTest {
     @Test
     fun anActivityReadsAsListeningWithTheAppsOwnName() {
         val json = DiscordIpc.activityJson(activity())
-        assertEquals("Exhale", json.getString("name"))
+        assertEquals("Sonara", json.getString("name"))
         assertEquals(2, json.getInt("type"))
         assertEquals("Espresso", json.getString("details"))
         assertEquals("Sabrina Carpenter", json.getString("state"))
@@ -45,7 +44,7 @@ class DiscordIpcTest {
     fun fieldsDiscordWouldRefuseAreFixedOrLeftOut() {
         assertEquals(2, DiscordIpc.activityJson(activity(title = "7")).getString("details").length)
         assertEquals(128, DiscordIpc.activityJson(activity(title = "x".repeat(300))).getString("details").length)
-        assertEquals("Exhale", DiscordIpc.activityJson(activity(title = "  ")).getString("details"))
+        assertEquals("Sonara", DiscordIpc.activityJson(activity(title = "  ")).getString("details"))
         val assets = DiscordIpc.activityJson(activity(image = "https://example.com/" + "a".repeat(300))).getJSONObject("assets")
         assertFalse(assets.has("large_image"))
         assertFalse(assets.has("large_text"))

@@ -6,8 +6,6 @@
 package com.ozyern.exhale.ui.component
 
 import com.ozyern.exhale.ui.utils.MenuItemChrome
-import com.ozyern.exhale.ui.utils.MenuIconChrome
-import com.ozyern.exhale.ui.utils.additiveChrome
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -65,31 +63,35 @@ fun NewActionGrid(
     actions: List<NewAction>,
     modifier: Modifier = Modifier,
     columns: Int = 3,
+    /**
+     * One short row, like the quick actions atop the Now Playing popup: smaller glyphs and
+     * single-word labels, so every action fits across even a narrow panel.
+     */
+    compact: Boolean = false,
 ) {
     if (actions.isEmpty()) return
+    if (LocalInMenuPanel.current) {
+        // On the floating menu an action is a row like any other; the grid's own padding goes too.
+        actions.forEach { ActionRow(it) }
+        return
+    }
     val colors = IosTheme.colors
-    // Inside the menu panel the quick actions sit bare on the panel (iOS 27 clip).
-    val inPanel = LocalInMenuPanel.current
-    // The panel drops the hairline, so the gap itself has to separate the icons.
-    val gap = if (inPanel) 12.dp else 0.dp
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val columnCount = menuActionColumnCount(maxWidth, MenuActionMinCellWidth, gap, columns)
-        Column(verticalArrangement = Arrangement.spacedBy(if (inPanel) 12.dp else 8.dp)) {
+        val minCell = if (compact) MenuActionCompactCellWidth else MenuActionMinCellWidth
+        val columnCount = menuActionColumnCount(maxWidth, minCell, 0.dp, columns)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             actions.chunked(columnCount).forEach { row ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().then(
-                        if (inPanel) Modifier else Modifier.clip(ContinuousCapsule())
-                            .background(colors.secondarySystemGroupedBackground),
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    modifier = Modifier.fillMaxWidth().clip(ContinuousCapsule())
+                        .background(colors.secondarySystemGroupedBackground),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     row.forEachIndexed { index, action ->
-                        if (index > 0 && !inPanel) {
+                        if (index > 0) {
                             Box(Modifier.width(IosMetrics.SeparatorThickness).height(36.dp).background(colors.separator))
                         }
-                        ActionSegment(action, Modifier.weight(1f))
+                        ActionSegment(action, Modifier.weight(1f), compact)
                     }
                     repeat(columnCount - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -100,6 +102,9 @@ fun NewActionGrid(
 
 /** Narrowest action cell that still fits a two-line caption such as "Add to playlist". */
 internal val MenuActionMinCellWidth = 120.dp
+
+/** A compact cell: a glyph over a one-word caption such as "Radio". */
+internal val MenuActionCompactCellWidth = 64.dp
 
 /**
  * How many actions fit across [width] without going under [minCell], and never above
@@ -115,11 +120,27 @@ internal fun menuActionColumnCount(width: Dp, minCell: Dp, gap: Dp, requestedCol
 }
 
 @Composable
-private fun ActionSegment(action: NewAction, modifier: Modifier) {
+private fun ActionRow(action: NewAction) {
+    // NewAction.onClick is composable (it may open a dialog), so a tap runs it from composition.
+    var performAction by remember { mutableStateOf(false) }
+    if (performAction) {
+        action.onClick()
+        LaunchedEffect(Unit) { performAction = false }
+    }
+    MoreMenuRow(
+        onClick = { performAction = true },
+        enabled = action.enabled,
+        icon = action.icon,
+        place = action.place,
+        label = { androidx.compose.material3.Text(action.text, maxLines = 3, overflow = TextOverflow.Ellipsis) },
+    )
+}
+
+@Composable
+private fun ActionSegment(action: NewAction, modifier: Modifier, compact: Boolean = false) {
     val colors = IosTheme.colors
     val contentColor = when {
         action.contentColor.isSpecified -> action.contentColor
-        LocalInMenuPanel.current -> com.ozyern.exhale.ui.ios.foundation.IosMenuMaterial.colors.label
         else -> IosTheme.tint
     }
 
@@ -135,17 +156,17 @@ private fun ActionSegment(action: NewAction, modifier: Modifier) {
         modifier = modifier
             .clickable(enabled = action.enabled, interactionSource = null, indication = null) { performAction = true }
             .alpha(if (action.enabled) 1f else 0.4f)
-            .padding(vertical = 12.dp, horizontal = 8.dp)
+            .padding(vertical = if (compact) 6.dp else 12.dp, horizontal = if (compact) 4.dp else 8.dp)
             .semantics { role = Role.Button },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 5.dp),
     ) {
         CompositionLocalProvider(
             LocalIosContentColor provides contentColor,
             com.ozyern.exhale.ui.ios.compat.LocalContentColor provides contentColor,
         ) {
-            CompositionLocalProvider(LocalSymbolChrome provides MenuItemChrome, LocalSymbolIconSize provides 24.dp) {
-                Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { action.icon() }
+            CompositionLocalProvider(LocalSymbolChrome provides MenuItemChrome, LocalSymbolIconSize provides if (compact) 22.dp else 24.dp) {
+                Box(Modifier.size(if (compact) 24.dp else 28.dp), contentAlignment = Alignment.Center) { action.icon() }
             }
         }
         IosText(
@@ -153,7 +174,7 @@ private fun ActionSegment(action: NewAction, modifier: Modifier) {
             style = IosTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
             color = contentColor,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = if (compact) 1 else 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -167,6 +188,7 @@ data class NewAction(
     val enabled: Boolean = true,
     val backgroundColor: Color = Color.Unspecified,
     val contentColor: Color = Color.Unspecified,
+    val place: MenuPlace? = null,
 )
 
 /** A standalone tinted action tile: rounded rect, icon over label. */

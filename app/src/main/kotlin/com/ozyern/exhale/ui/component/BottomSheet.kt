@@ -9,10 +9,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -43,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import com.ozyern.exhale.ui.player.PlayerMorph
-import com.ozyern.exhale.ui.player.SCREEN_CORNER_EXPANSION_MILLIS
 import com.ozyern.exhale.ui.player.recordPlayerLayer
 import com.ozyern.exhale.ui.player.sharedContainerCornerRadius
 import com.ozyern.exhale.playback.presentation.PLAYER_MORPH_CONTENT_APPEAR_END
@@ -55,7 +52,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -89,7 +85,7 @@ private const val PlayerSheetStiffness = MotionTokens.PlayerSheetStiffness
 
 /**
  * The reference design's dock (PlayerMorph.rise) slides on its own spring: critically damped with about 0.45 s
- * of response, the way Apple Music's player sheet moves. It leaves briskly and spends most of its
+ * of response, the way the reference design's player sheet moves. It leaves briskly and spends most of its
  * time settling, which is where the eye is following the artwork home.
  */
 private fun playerSheetStiffness(): Float =
@@ -97,18 +93,34 @@ private fun playerSheetStiffness(): Float =
 
 private const val DOCK_RISE_STIFFNESS = 195f
 
-/**
- * Where the sheet's spring may call itself home. The dock's critically damped spring crawls its
- * last pixel for most of a second, and the whole time the morph holds the mini player's cover
- * and the page beneath; a dp from rest nobody can see, and it ends about a fifth of a second sooner.
- */
+/** Where the sheet's spring may call itself home. */
 private val SheetRestThreshold = 1.dp
+
+/** The dock runs its spring out to half a pixel, so the cover is never seen to jump the last of the way. */
+private const val DOCK_REST_PX = 0.5f
+
+/** How fast a release has to be to open or close the docked player by itself, whichever way it was. */
+private val DockFlickVelocity = 400.dp
 
 /**
  * How close to its open bound the sheet must rest to count as open; see BottomSheetState.isExpanded.
  * Wider than [SheetRestThreshold], since the spring is let stop anywhere within that of its bound.
  */
 private val ExpandedTolerance = 1.5.dp
+
+/** The sheet its content is in, for content that keeps its state while the sheet is down. */
+val LocalBottomSheet = androidx.compose.runtime.staticCompositionLocalOf<BottomSheetState?> { null }
+
+/**
+ * Back for something open inside the sheet. A docked sheet stays composed, and so does this, so it
+ * answers only while the sheet is up; registered again as the sheet lands, it comes before the sheet's own.
+ */
+@Composable
+fun SheetBackHandler(enabled: Boolean, sheet: BottomSheetState? = LocalBottomSheet.current, onBack: () -> Unit) {
+    androidx.compose.runtime.key(sheet?.isExpanded) {
+        androidx.activity.compose.BackHandler(enabled && sheet?.takesBack != false, onBack)
+    }
+}
 
 /** Outlines nothing: a layer clipped to it draws nothing and takes no touches. */
 private val PassThroughShape = androidx.compose.foundation.shape.GenericShape { _, _ -> }
@@ -250,13 +262,17 @@ fun BottomSheet(
             }
             .pointerInput(state, isExpandable) {
                 if (!isExpandable) return@pointerInput
+                // Follows how far the sheet has been pulled, not where the finger is in it: the sheet
+                // moves with the finger, so measured inside it every flick looked like a standstill.
                 val velocityTracker = VelocityTracker()
+                var pulled = 0f
 
                 detectVerticalDragGestures(
                     onDragStart = { state.onDragStart(fromMiniPlayer = false) },
                     onVerticalDrag = { change, dragAmount ->
                         state.dragClockNs[0] = System.nanoTime()
-                        velocityTracker.addPointerInputChange(change)
+                        pulled += dragAmount
+                        velocityTracker.addPull(change, pulled)
                         state.dispatchRawDelta(dragAmount)
                     },
                     onDragCancel = {
@@ -277,9 +293,11 @@ fun BottomSheet(
     ) {
         if (handleBack && !state.isCollapsed && !state.isDismissed) {
             // Predictive back previews collapse; release commits and cancellation restores the sheet.
-            androidx.activity.compose.PredictiveBackHandler { events ->
+            // Off once it is on its way down, so a second swipe goes to what is beneath it.
+            androidx.activity.compose.PredictiveBackHandler(enabled = state.takesBack) { events ->
+                val from = state.value
                 try {
-                    events.collect { event -> state.previewBack(event.progress) }
+                    events.collect { event -> state.previewBack(event.progress, from) }
                     state.collapseSoft()
                 } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                     state.expandSoft()
@@ -333,8 +351,9 @@ fun BottomSheet(
                                 Modifier.fillMaxWidth()
                             }
                         ),
-                    content = content,
-                )
+                ) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalBottomSheet provides state) { content() }
+                }
             }
         }
 
@@ -361,6 +380,17 @@ fun BottomSheet(
     if (overlayContent != null) {
         Box(modifier = Modifier.fillMaxSize(), content = overlayContent)
     }
+}
+
+/**
+ * Adds a drag by how far it has [pulled] in all. Every touch sample inside the frame goes in: a slow
+ * frame leaves one sample either side of it, and the tracker takes a gap that long for a finger at rest.
+ */
+internal fun VelocityTracker.addPull(change: androidx.compose.ui.input.pointer.PointerInputChange, pulled: Float) {
+    change.historical.forEach { sample ->
+        addPosition(sample.uptimeMillis, Offset(0f, pulled + sample.position.y - change.position.y))
+    }
+    addPosition(change.uptimeMillis, Offset(0f, pulled))
 }
 
 @Stable
@@ -429,6 +459,9 @@ class BottomSheetState(
         value >= expandedBound - ExpandedTolerance
     }
 
+    /** Open, or opening: back closes it. On its way down, back belongs to the page beneath. */
+    val takesBack by derivedStateOf { !isCollapsed && (targetOpen || isExpanded) }
+
     val progress by derivedStateOf {
         val totalRange = (expandedBound - collapsedBound).value
         if (totalRange <= 0f) 0f else ((animatable.value - collapsedBound).value / totalRange).coerceIn(0f, 1f)
@@ -469,12 +502,15 @@ class BottomSheetState(
         }
     }
 
+    private fun restThreshold(): Dp =
+        if (com.ozyern.exhale.ui.player.PlayerMorph.rise) with(density) { DOCK_REST_PX.toDp() } else SheetRestThreshold
+
     /** Critically damped normally; a touch underdamped when a landing handler wants the
      *  arrival speed (only reachable because the collapsed bound stops the overshoot). */
     private fun collapseSpring() = spring<Dp>(
         dampingRatio = if (onCollapseLanded != null && !com.ozyern.exhale.ui.player.PlayerMorph.rise) COLLAPSE_LANDING_DAMPING else Spring.DampingRatioNoBouncy,
         stiffness = playerSheetStiffness(),
-        visibilityThreshold = SheetRestThreshold,
+        visibilityThreshold = restThreshold(),
     )
 
     fun expand(animationSpec: AnimationSpec<Dp>, initialVelocity: Dp = 0.dp) {
@@ -495,7 +531,7 @@ class BottomSheetState(
             spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = playerSheetStiffness(),
-                visibilityThreshold = SheetRestThreshold,
+                visibilityThreshold = restThreshold(),
             ),
             initialVelocity = with(density) { velocityPxPerSec.toDp() },
         )
@@ -514,7 +550,7 @@ class BottomSheetState(
             spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = playerSheetStiffness(),
-                visibilityThreshold = SheetRestThreshold,
+                visibilityThreshold = restThreshold(),
             ),
         )
     }
@@ -536,10 +572,13 @@ class BottomSheetState(
     }
 
     /** Predictive-back preview: [fraction] 0..1 of the gesture moves the sheet up to
-     *  [PREDICTIVE_BACK_TRAVEL] of the way down. Eased so the first pixels are gentle. */
-    fun previewBack(fraction: Float) {
+     *  [PREDICTIVE_BACK_TRAVEL] of the way down, starting [from] wherever it was caught. Eased so
+     *  the first pixels are gentle. */
+    fun previewBack(fraction: Float, from: Dp = expandedBound) {
+        if (!targetOpen) publishTarget(true)
         val eased = 1f - (1f - fraction.coerceIn(0f, 1f)).pow(2)
-        val target = expandedBound - (expandedBound - collapsedBound) * (PREDICTIVE_BACK_TRAVEL * eased)
+        val lowest = expandedBound - (expandedBound - collapsedBound) * PREDICTIVE_BACK_TRAVEL
+        val target = from + (minOf(from, lowest) - from) * eased
         coroutineScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             animatable.snapTo(target)
         }
@@ -555,6 +594,12 @@ class BottomSheetState(
 
     fun performFling(velocity: Float, onDismiss: (() -> Unit)?) {
         endDragState()
+        if (com.ozyern.exhale.ui.player.PlayerMorph.rise && value >= collapsedBound) {
+            // A flick decides by itself, either way; otherwise it is where the finger left it.
+            val flick = kotlin.math.abs(velocity) >= with(density) { DockFlickVelocity.toPx() }
+            if (if (flick) velocity > 0f else progress > 0.5f) expand(velocity) else collapse(velocity)
+            return
+        }
         if (velocity > 250) {
             expand(velocity)
         } else if (velocity < -250) {

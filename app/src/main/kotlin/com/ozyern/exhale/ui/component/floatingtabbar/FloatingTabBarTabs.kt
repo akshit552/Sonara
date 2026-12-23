@@ -83,7 +83,7 @@ import com.ozyern.exhale.ui.component.backdrop.effects.lens
 import com.ozyern.exhale.ui.component.backdrop.effects.vibrancy
 import com.ozyern.exhale.ui.component.backdrop.highlight.Highlight
 import com.ozyern.exhale.ui.component.backdrop.shadow.InnerShadow
-import com.ozyern.exhale.ui.component.shapes.shadowShape
+import com.ozyern.exhale.ui.component.shapes.circularEnds
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.theme.isHueless
 import kotlin.math.abs
@@ -107,6 +107,7 @@ internal fun SharedTransitionScope.ExpandedTabs(
     backdrop: Backdrop?,
     accentColor: Color
 ) {
+    val glassLight = com.ozyern.exhale.ui.component.glass.LocalGlassLight.current
     // The standalone tab (e.g. search) never appears here — it's always its
     // own floating circle, rendered as a sibling by ExpandedBar (see
     // ExpandedStandaloneTab). Only the regular tabs form this pill/puck group.
@@ -308,7 +309,7 @@ internal fun SharedTransitionScope.ExpandedTabs(
                 // glass re-rendered. The fill, shadow and glass mask all follow the exact
                 // outline without it; only the press sheen needs the shape, while pressed.
                 .shadow(
-                    shape = shapes.tabBarShape.shadowShape,
+                    shape = shapes.tabBarShape.circularEnds,
                     elevation = elevations.expandedElevation,
                     clip = false,
                 )
@@ -475,7 +476,11 @@ internal fun SharedTransitionScope.ExpandedTabs(
                                 )
                             },
                             highlight = {
-                                Highlight(width = 1.dp, alpha = dampedDragAnimation.pressProgress)
+                                Highlight(
+                                    width = 1.dp,
+                                    alpha = dampedDragAnimation.pressProgress,
+                                    style = com.ozyern.exhale.ui.component.backdrop.highlight.HighlightStyle.Default(angle = glassLight()),
+                                )
                             },
                             shadow = null,
                             innerShadow = {

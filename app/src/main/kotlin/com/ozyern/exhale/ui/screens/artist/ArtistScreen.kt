@@ -217,7 +217,7 @@ import com.ozyern.exhale.ui.component.floatingtabbar.gooey
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
-/** Apple Music artist page type: white, with the secondary tiers as plain alpha steps. */
+/** Studio artist page type: white, with the secondary tiers as plain alpha steps. */
 private val ArtistTextTiers = listOf(
     Color.White,
     Color.White.copy(alpha = 0.6f),
@@ -401,7 +401,7 @@ fun ArtistScreen(
     ) {
     val contentWidth = maxWidth
     val wideArtistHeader = maxWidth > maxHeight && maxWidth >= 600.dp
-    // Tab view: a full-bleed photo that takes most of the first screen, like Apple Music on iPad.
+    // Tab view: a full-bleed photo that takes most of the first screen, like the reference design on iPad.
     val fullBleedHeroHeight = (maxHeight * 0.72f).coerceIn(380.dp, 820.dp)
     // Only Apple supplies wide art; a YouTube-only artist gets the square hero instead of a cropped wide one.
     val wideHero = inTabView && (appleLoading || appleArtist?.hero != null)
@@ -709,6 +709,7 @@ fun ArtistScreen(
                             loading = appleLoading && fallbackArtworkUrl.isNullOrBlank(),
                             scrollBlur = { 0f },
                             videoFrame = { heroVideoFrame.intValue },
+                            cleanTail = true,
                             modifier = Modifier.width(heroSide).offset { IntOffset(x = 0, y = headerOffset) },
                             overlay = {
                                 if (motionPlayer != null) {
@@ -1139,7 +1140,10 @@ fun ArtistScreen(
                                     ),
                                 ) {
                                 LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 20.dp).plusStart(sideInset),
+                                    // The tiles carry half their gap on each side, so the cover lands on the page margin.
+                                    contentPadding = PaddingValues(
+                                        horizontal = (20.dp - com.ozyern.exhale.ui.utils.rememberGridSpacing() / 2).coerceAtLeast(0.dp),
+                                    ).plusStart(sideInset),
                                     modifier = Modifier.bleedStart(sideInset),
                                 ) {
                                     items(
@@ -1427,6 +1431,8 @@ internal fun ArtistWordmark(
             model = signatureUrl,
             contentDescription = "$name signature",
             contentScale = ContentScale.Fit,
+            // Signatures are bare black ink; Apple Music sets them in white over the photo.
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White),
             alignment = Alignment.BottomCenter,
             onError = { signatureFailed = true },
             modifier = Modifier
@@ -1582,7 +1588,7 @@ private const val MaxEssentialAlbums = 3
 
 /**
  * One of Apple's Essential Albums: a large cover, the title, Apple's short note on it in two lines,
- * and a chevron — a row, not a card, as Apple Music draws it.
+ * and a chevron — a row, not a card, as the reference design draws it.
  */
 @Composable
 private fun EssentialAlbumRow(

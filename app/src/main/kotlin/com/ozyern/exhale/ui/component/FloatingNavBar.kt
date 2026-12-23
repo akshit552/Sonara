@@ -8,11 +8,8 @@
 package com.ozyern.exhale.ui.component
 
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import com.ozyern.exhale.ui.utils.MenuIconChrome
 import com.composables.sfsymbols.SfRenderingMode
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.activity.compose.BackHandler
-import com.ozyern.exhale.LocalAmbientBackgroundColor
 import com.ozyern.exhale.constants.AppBackgroundColorKey
 import com.ozyern.exhale.constants.AppTextColorKey
 import com.ozyern.exhale.ui.theme.isHueless
@@ -23,6 +20,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import com.ozyern.exhale.ui.utils.Motion
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -47,7 +48,6 @@ import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateColorAsState
-import com.ozyern.exhale.ui.utils.Motion
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,11 +68,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import com.composables.sfsymbols.SfSymbols
-import com.composables.sfsymbols.dualtone.SFSquareGrid2x2Fill
-import com.composables.sfsymbols.monochrome.SFHouseFill
-import com.composables.sfsymbols.monochrome.SFMusicNoteSquareStackFill
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -99,7 +94,6 @@ import com.ozyern.exhale.ui.component.floatingtabbar.clipWhilePressed
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.utils.bounceClick
 import com.ozyern.exhale.ui.utils.additiveChrome
-import com.ozyern.exhale.ui.utils.vibrantChrome
 import kotlinx.coroutines.delay
 import com.ozyern.exhale.constants.DockStyle
 import com.ozyern.exhale.constants.DockStyleKey
@@ -219,7 +213,7 @@ private fun AppFloatingNavBarChrome(
 
     val glassConfig = LocalGlassEffectConfig.current
     val useGlass = glassConfig.isEnabledFor(GlassComponent.NAV_BAR) && isGlassAllowed()
-    val appleMusicUi = LocalAppleMusicUi.current
+    val appleMusicUi = LocalStudioUi.current
 
     val (appBackgroundColorInt) = rememberPreference(AppBackgroundColorKey, 0)
     val (appTextColorInt) = rememberPreference(AppTextColorKey, 0)
@@ -415,9 +409,13 @@ private fun AppFloatingNavBarChrome(
                 containerColor = Color.Transparent,
                 height = NavBarRowHeight,
                 indicatorVisible = tabs.any { it.key == selectedTabKey },
+                covered = searchModeActive,
             ) {
-                tabs.forEach { tab ->
-                    FoldingTabCell(onClick = tab.onClick, onLongClick = tab.onLongClick) {
+                val pickTab = com.ozyern.exhale.ui.component.floatingtabbar.LocalTabPicker.current
+                tabs.forEachIndexed { index, tab ->
+                    // Search opens over the bar rather than taking the drop.
+                    val pick = pickTab.takeIf { tab.key != Screens.Search.route }
+                    FoldingTabCell(onClick = { pick?.invoke(index) ?: tab.onClick() }, onLongClick = tab.onLongClick) {
                         tab.icon()
                         tab.title()
                     }
@@ -446,7 +444,7 @@ private fun AppFloatingNavBarChrome(
                     )
                 },
                 icon = {
-                    val name = screen.navSymbol()
+                    val name = screen.navSymbol().takeIf { screen != Screens.Home }
                     val tint = if (isSelected) {
                         androidx.compose.ui.graphics.lerp(
                             unselectedIconColor, selectedIconColor,
@@ -455,7 +453,7 @@ private fun AppFloatingNavBarChrome(
                     } else unselectedIconColor
                     if (name != null) {
                         // Headroom: the bounce scales the glyph up, so it is drawn at 80% inside the slot.
-                        Box(Modifier.size(screen.glyphSize()), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(TabGlyphSlot), contentAlignment = Alignment.Center) {
                             SymbolIcon(
                                 symbol = sf(name),
                                 contentDescription = stringResource(screen.titleId),
@@ -470,12 +468,16 @@ private fun AppFloatingNavBarChrome(
                             )
                         }
                     } else {
-                        Icon(
-                            painter = painterResource(screen.icon(appleMusicUi)),
-                            contentDescription = stringResource(screen.titleId),
-                            tint = tint,
-                            modifier = Modifier.size(screen.glyphSize()),
-                        )
+                        Box(Modifier.size(TabGlyphSlot), contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(screen.icon(appleMusicUi)),
+                                contentDescription = stringResource(screen.titleId),
+                                tint = tint,
+                                modifier = Modifier
+                                    .size(screen.glyphSize())
+                                    .tabGlyphBounce(selected = isSelected, replayOn = scrollConnection.isInline),
+                            )
+                        }
                     }
                 },
                 onClick = {
@@ -494,9 +496,32 @@ private fun AppFloatingNavBarChrome(
 private val NavInactiveGreyDark = Color(0xFF8E8E93)
 private val NavInactiveGreyLight = Color(0xFF6C6C70)
 
+/** Every tab's icon takes the same box, so the labels under them share a line. */
+private val TabGlyphSlot = 32.dp
+
+/** The symbols' own selection bounce, for a tab drawn from a vector: a dip and a spring back. */
+@Composable
+private fun Modifier.tabGlyphBounce(selected: Boolean, replayOn: Any): Modifier {
+    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
+    var seen by remember { androidx.compose.runtime.mutableStateOf(selected to replayOn) }
+    androidx.compose.runtime.LaunchedEffect(selected, replayOn) {
+        val picked = selected && !seen.first
+        val folded = replayOn != seen.second
+        seen = selected to replayOn
+        if (!picked && !folded) return@LaunchedEffect
+        scale.animateTo(0.84f, androidx.compose.animation.core.tween(90))
+        scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 420f))
+    }
+    return graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+    }
+}
+
 /** Glyphs that fill their whole viewbox are drawn smaller so every tab reads the same size. */
 private fun Screens.glyphSize() = when (this) {
     Screens.Explore, Screens.Search -> 28.dp
+    Screens.Home -> 29.dp
     else -> 32.dp
 }
 
@@ -720,14 +745,18 @@ fun NavBarSearchInputBar(
                     }
             )
         }
-        if (state.query.text.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = state.query.text.isNotEmpty(),
+            enter = fadeIn(Motion.appear()) + scaleIn(Motion.appear(), initialScale = 0.6f),
+            exit = fadeOut(Motion.appearExit()) + scaleOut(Motion.appearExit(), targetScale = 0.6f),
+        ) {
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .bounceClick { state.onQueryChange(TextFieldValue("")) }
                     .padding(12.dp)
             ) {
-                SymbolIcon(bounceOnEnter = true, symbol = sf("xmark"), contentDescription = null, modifier = Modifier.fillMaxSize().additiveChrome(useGlass && isDark), tint = searchIconTint)
+                SymbolIcon(symbol = sf("xmark"), contentDescription = null, modifier = Modifier.fillMaxSize().additiveChrome(useGlass && isDark), tint = searchIconTint)
             }
         }
         if (state.canToggleSource) {

@@ -17,13 +17,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,42 +31,29 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.ModalBottomSheet
 import com.ozyern.exhale.ui.ios.compat.Slider
 import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.compat.Switch
-import androidx.compose.material3.SwitchDefaults
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
-import com.ozyern.exhale.ui.ios.compat.TopAppBar
-import androidx.compose.material3.TopAppBarScrollBehavior
 import com.ozyern.exhale.ui.ios.compat.rememberIosModalSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -84,7 +68,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -96,17 +79,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.LocalPlayerConnection
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.PlayerArtworkStyle
 import com.ozyern.exhale.constants.PlayerArtworkStyleKey
 import com.ozyern.exhale.constants.PlayerBackgroundStyle
 import com.ozyern.exhale.constants.PlayerBackgroundStyleKey
-import com.ozyern.exhale.constants.UseAppleMusicPlayerKey
+import com.ozyern.exhale.constants.UseStudioPlayerKey
 import com.ozyern.exhale.constants.PlayerLook
 import com.ozyern.exhale.constants.PlayerLookKey
 import com.ozyern.exhale.constants.ShowPlayerThumbnailShadowKey
@@ -114,8 +95,6 @@ import com.ozyern.exhale.constants.ShowUpNextKey
 import com.ozyern.exhale.constants.PlayerThumbnailShadowElevationKey
 import com.ozyern.exhale.constants.PlayerGradientAngleKey
 import com.ozyern.exhale.constants.PlayerGradientStopsKey
-import com.ozyern.exhale.constants.PlayerLayoutHiddenSlotsKey
-import com.ozyern.exhale.constants.PlayerLayoutOrderKey
 import com.ozyern.exhale.constants.PlayerStaticColorKey
 import com.ozyern.exhale.constants.SliderStyle
 import com.ozyern.exhale.constants.SliderStyleKey
@@ -123,29 +102,24 @@ import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.ui.component.ColorPickerDialog
 import com.ozyern.exhale.ui.component.SwitchPreference
 import com.ozyern.exhale.ui.component.SliderPreference
-import com.ozyern.exhale.ui.component.IconButton as AppIconButton
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
-import com.ozyern.exhale.ui.player.PlayerLayoutRegistry
 import com.ozyern.exhale.ui.player.PlayerSlot
 import com.ozyern.exhale.ui.theme.DefaultGradientStops
 import com.ozyern.exhale.ui.theme.decodeGradientStops
 import com.ozyern.exhale.ui.theme.encodeGradientStops
 import com.ozyern.exhale.ui.theme.tiltedGradient
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
-import kotlin.math.abs
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 private val PresetCardWidth = 148.dp
 
-private enum class PlayerDesignPreset { CARD, VINYL, APPLE_MUSIC, APPLE_MUSIC_V2 }
+private enum class PlayerDesignPreset { CARD, VINYL, STUDIO, STUDIO_V2 }
 
 
 /**
@@ -157,7 +131,6 @@ private enum class PlayerDesignPreset { CARD, VINYL, APPLE_MUSIC, APPLE_MUSIC_V2
 @Composable
 fun PlayerThemeScreen(
     navController: NavController,
-    scrollBehavior: TopAppBarScrollBehavior,
 ) {
     val (artworkStyle, onArtworkStyleChange) = rememberEnumPreference(
         PlayerArtworkStyleKey, defaultValue = PlayerArtworkStyle.CARD
@@ -177,8 +150,8 @@ fun PlayerThemeScreen(
     val (gradientAngle, onGradientAngleChange) = rememberPreference(
         PlayerGradientAngleKey, defaultValue = 90f
     )
-    val (useAppleMusicPlayer, onUseAppleMusicPlayerChange) = rememberPreference(
-        UseAppleMusicPlayerKey, defaultValue = true
+    val (useStudioPlayer, onUseStudioPlayerChange) = rememberPreference(
+        UseStudioPlayerKey, defaultValue = true
     )
     val (playerLook, onPlayerLookChange) = rememberEnumPreference(
         PlayerLookKey, defaultValue = com.ozyern.exhale.constants.DefaultPlayerLook
@@ -197,14 +170,14 @@ fun PlayerThemeScreen(
     // Opening Player design goes straight to the visual chooser. The page underneath
     // remains available for advanced color and gradient tuning when it is dismissed.
 
-    // Apple Music draws its own square artwork treatment, so the shape presets
+    // Studio draws its own square artwork treatment, so the shape presets
     // have nothing to act on while it is selected.
-    val artworkLocked = background == PlayerBackgroundStyle.APPLE_MUSIC
+    val artworkLocked = background == PlayerBackgroundStyle.STUDIO
     // V17 uses its own thumbnail layout — VINYL and CLOVER don't apply.
-    val v17Active = useAppleMusicPlayer
+    val v17Active = useStudioPlayer
     val selectedDesign = when {
-        v17Active -> PlayerDesignPreset.APPLE_MUSIC_V2
-        background == PlayerBackgroundStyle.APPLE_MUSIC -> PlayerDesignPreset.APPLE_MUSIC
+        v17Active -> PlayerDesignPreset.STUDIO_V2
+        background == PlayerBackgroundStyle.STUDIO -> PlayerDesignPreset.STUDIO
         artworkStyle == PlayerArtworkStyle.VINYL -> PlayerDesignPreset.VINYL
         else -> PlayerDesignPreset.CARD
     }
@@ -230,22 +203,14 @@ fun PlayerThemeScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-    Column(
-        // Scroll first, then pad: the padding belongs to the content, so rows travel under the
-        // top bar and the side bar instead of being cut off at their edges.
-        Modifier
-            .widthIn(max = 720.dp)
-            .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current),
-    ) {
+    SettingsPage(navController = navController, title = stringResource(R.string.player_theme)) {
         SectionTitle("Player design")
         SettingRow(
             title = when (selectedDesign) {
                 PlayerDesignPreset.CARD -> stringResource(R.string.player_theme_card)
                 PlayerDesignPreset.VINYL -> stringResource(R.string.player_theme_vinyl)
-                PlayerDesignPreset.APPLE_MUSIC -> "Apple Music"
-                PlayerDesignPreset.APPLE_MUSIC_V2 -> stringResource(R.string.apple_music_player_v17)
+                PlayerDesignPreset.STUDIO -> "Studio"
+                PlayerDesignPreset.STUDIO_V2 -> stringResource(R.string.studio_player_v17)
             },
             onClick = { SettingsSheets.open = SettingsAction.PlayerDesign },
         ) {
@@ -256,7 +221,7 @@ fun PlayerThemeScreen(
             }
         }
         if (v17Active) {
-            LockedNote(stringResource(R.string.apple_music_player_v17_description))
+            LockedNote(stringResource(R.string.studio_player_v17_description))
         }
 
         PlayerSettingReveal(visible = !v17Active && !artworkLocked) {
@@ -295,7 +260,7 @@ fun PlayerThemeScreen(
                     PlayerBackgroundStyle.entries.filter {
                         (it != PlayerBackgroundStyle.BLUR && it != PlayerBackgroundStyle.GLASS) || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     }.forEach { style ->
-                        val disabledByV17 = v17Active && style == PlayerBackgroundStyle.APPLE_MUSIC
+                        val disabledByV17 = v17Active && style == PlayerBackgroundStyle.STUDIO
                         PresetCard(
                             label = backgroundLabel(style),
                             selected = background == style,
@@ -317,7 +282,7 @@ fun PlayerThemeScreen(
             }
         }
 
-        PlayerSettingReveal(visible = useAppleMusicPlayer) {
+        PlayerSettingReveal(visible = useStudioPlayer) {
             Column {
                 SectionTitle(stringResource(R.string.player_look))
                 PresetRow {
@@ -434,8 +399,6 @@ fun PlayerThemeScreen(
             }
         }
 
-        Spacer(Modifier.height(32.dp))
-    }
     }
 
     if (showStaticPicker) {
@@ -457,28 +420,14 @@ fun PlayerThemeScreen(
             onAngleChange = onGradientAngleChange,
         )
     }
-
-    TopAppBar(
-            windowInsets = appTopBarWindowInsets(),
-        title = { Text(stringResource(R.string.player_theme)) },
-        navigationIcon = {
-            AppIconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                SymbolIcon(symbol = sf("arrow.left"), contentDescription = null)
-            }
-        },
-        scrollBehavior = scrollBehavior,
-    )
 }
 
 @Composable
 private fun PlayerDesignPreset.displayName(): String = when (this) {
     PlayerDesignPreset.CARD -> stringResource(R.string.player_theme_card)
     PlayerDesignPreset.VINYL -> stringResource(R.string.player_theme_vinyl)
-    PlayerDesignPreset.APPLE_MUSIC -> "Apple Music"
-    PlayerDesignPreset.APPLE_MUSIC_V2 -> stringResource(R.string.apple_music_player_v17)
+    PlayerDesignPreset.STUDIO -> "Studio"
+    PlayerDesignPreset.STUDIO_V2 -> stringResource(R.string.studio_player_v17)
 }
 
 /**
@@ -627,7 +576,7 @@ private fun backgroundLabel(style: PlayerBackgroundStyle) = when (style) {
     PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
     PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
     PlayerBackgroundStyle.GLOW_ANIMATED -> stringResource(R.string.glow_animated)
-    PlayerBackgroundStyle.APPLE_MUSIC -> stringResource(R.string.apple_music)
+    PlayerBackgroundStyle.STUDIO -> stringResource(R.string.player_background_studio)
     PlayerBackgroundStyle.LIVE_MESH -> stringResource(R.string.live_mesh)
     PlayerBackgroundStyle.FLUID_MESH -> stringResource(R.string.player_theme_colour_mesh)
     PlayerBackgroundStyle.STATIC -> stringResource(R.string.player_theme_static)
@@ -930,7 +879,7 @@ private fun PlayerPreview(
         Spacer(Modifier.height(8.dp))
         // Real player: APPLE_MUSIC draws full-bleed unclipped artwork in portrait, ignoring the
         // artwork-style shape entirely — a VINYL/CLOVER style must not preview as a circle here.
-        val previewShape = if (background == PlayerBackgroundStyle.APPLE_MUSIC) {
+        val previewShape = if (background == PlayerBackgroundStyle.STUDIO) {
             RoundedCornerShape(0.dp)
         } else when (artworkStyle) {
             PlayerArtworkStyle.CARD -> ContinuousRoundedRectangle(10.dp)

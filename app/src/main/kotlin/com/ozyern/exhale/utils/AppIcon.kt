@@ -30,6 +30,11 @@ enum class AppIcon(
     @DrawableRes val aboutCardRes: Int = R.drawable.exhale_about_card,
     @DrawableRes val updateArtRes: Int = R.drawable.exhale_update_bg,
 ) {
+    DOOMSDAY(
+        "doomsday", ".LauncherDoomsday", R.drawable.ic_launcher_doomsday_preview, R.string.app_icon_doomsday,
+        aboutCardRes = R.drawable.exhale_about_card_doomsday,
+        updateArtRes = R.drawable.exhale_update_bg_doomsday,
+    ),
     GTAVI(
         "gtavi", ".LauncherGtavi", R.drawable.ic_launcher_gtavi_preview, R.string.app_icon_gtavi,
         aboutCardRes = R.drawable.exhale_about_card_gtavi,
@@ -42,7 +47,7 @@ enum class AppIcon(
     ;
 
     companion object {
-        val DEFAULT = GTAVI
+        val DEFAULT = DOOMSDAY
 
         /** Unknown ids, including the retired colour variants, fall back to [DEFAULT]. */
         fun fromId(id: String?): AppIcon = entries.firstOrNull { it.id == id } ?: DEFAULT

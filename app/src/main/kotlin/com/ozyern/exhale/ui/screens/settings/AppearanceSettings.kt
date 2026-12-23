@@ -5,10 +5,10 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -22,20 +22,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.ozyern.exhale.ui.ios.compat.ModalBottomSheet
-import com.ozyern.exhale.ui.ios.compat.rememberIosModalSheetState
+import com.ozyern.exhale.ui.component.groupedCard
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
 import android.app.Activity
 import android.os.Build
 import android.content.Intent
 import android.provider.Settings
 import androidx.core.net.toUri
-import android.content.Context
-import androidx.core.content.edit
-import com.ozyern.exhale.ui.utils.bounceClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,12 +36,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import com.ozyern.exhale.ui.ios.compat.Icon
-import com.ozyern.exhale.ui.ios.compat.AppTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.ui.graphics.compositeOver
@@ -63,14 +52,10 @@ import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.foundation.IosMetrics
 import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
 import com.ozyern.exhale.ui.ios.compat.Switch
-import androidx.compose.material3.SwitchDefaults
 import com.ozyern.exhale.ui.ios.compat.Text
-import com.ozyern.exhale.ui.ios.compat.TextButton
-import com.ozyern.exhale.ui.ios.compat.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,17 +63,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import com.composables.sfsymbols.SfSymbols
-import com.composables.sfsymbols.monochrome.SFGaugeWithNeedle
-import com.composables.sfsymbols.monochrome.SFIcloudAndArrowDownFill
-import com.composables.sfsymbols.monochrome.SFSliderHorizontal3
-import com.composables.sfsymbols.monochrome.SFStar
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.CanvasSource
 import com.ozyern.exhale.constants.CanvasSourceKey
@@ -96,10 +73,6 @@ import com.ozyern.exhale.constants.CanvasThumbnailAnimationKey
 import com.ozyern.exhale.constants.CropAlbumArtKey
 import com.ozyern.exhale.constants.DefaultOpenTabKey
 import com.ozyern.exhale.constants.DynamicThemeKey
-import com.ozyern.exhale.constants.LowEndTvModeKey
-import com.ozyern.exhale.constants.LowEndTvPreference
-import com.ozyern.exhale.constants.TvModeKey
-import com.ozyern.exhale.constants.TvModePreference
 import com.ozyern.exhale.constants.EnableHighRefreshRateKey
 import com.ozyern.exhale.constants.OneTapFullscreenLyricsKey
 import com.ozyern.exhale.constants.HomeHeroCardEnabledKey
@@ -109,7 +82,6 @@ import com.ozyern.exhale.constants.AlbumCanvasEnabledKey
 import com.ozyern.exhale.constants.AppLanguageKey
 import com.ozyern.exhale.constants.LanguageCodeToName
 import com.ozyern.exhale.constants.SYSTEM_DEFAULT
-import com.ozyern.exhale.ui.ios.compat.Slider
 import com.ozyern.exhale.constants.ListenTogetherInTopBarKey
 import com.ozyern.exhale.constants.LyricsAnimationStyle
 import com.ozyern.exhale.constants.LyricsAnimationStyleKey
@@ -120,7 +92,6 @@ import com.ozyern.exhale.constants.ShowDownloadedPlaylistKey
 import com.ozyern.exhale.constants.ShowLikedPlaylistKey
 import com.ozyern.exhale.constants.ShowTopPlaylistKey
 import com.ozyern.exhale.constants.ShowUploadedPlaylistKey
-import com.ozyern.exhale.constants.SlimNavBarKey
 import com.ozyern.exhale.constants.SwipeSensitivityKey
 import com.ozyern.exhale.constants.SwipeThumbnailKey
 import com.ozyern.exhale.constants.SwipeLyricsKey
@@ -129,13 +100,10 @@ import com.ozyern.exhale.constants.SwipeToSongKey
 import com.ozyern.exhale.constants.UseNewMiniPlayerDesignKey
 import com.ozyern.exhale.constants.UseNewPlayerDesignKey
 import com.ozyern.exhale.ui.component.EnumDialog
-import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.rememberEnumPreference
 import com.ozyern.exhale.utils.rememberPreference
-import kotlin.math.roundToInt
 import com.ozyern.exhale.constants.LyricsClickKey
 import com.ozyern.exhale.constants.LyricsLineSpacingKey
 import com.ozyern.exhale.constants.LyricsScrollKey
@@ -144,8 +112,6 @@ import com.ozyern.exhale.constants.AppFont
 import com.ozyern.exhale.constants.SelectedFontKey
 import com.ozyern.exhale.constants.DockStyle
 import com.ozyern.exhale.constants.DockStyleKey
-import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.component.sf
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -169,6 +135,10 @@ fun AppearanceSettings(
 
     val (enableHighRefreshRate, onEnableHighRefreshRateChange) = rememberPreference(
         EnableHighRefreshRateKey,
+        defaultValue = true
+    )
+    val (hapticsEnabled, onHapticsEnabledChange) = rememberPreference(
+        com.ozyern.exhale.constants.HapticsEnabledKey,
         defaultValue = true
     )
     val (cropAlbumArt, onCropAlbumArtChange) = rememberPreference(
@@ -235,7 +205,7 @@ fun AppearanceSettings(
 
     val (swipeToSong, onSwipeToSongChange) = rememberPreference(
         SwipeToSongKey,
-        defaultValue = false
+        defaultValue = true
     )
 
     val (swipeToRemoveSong, onSwipeToRemoveSongChange) = rememberPreference(
@@ -319,53 +289,6 @@ fun AppearanceSettings(
         }
     }
     var showIntroStyleDialog by rememberSaveable { mutableStateOf(false) }
-    val (tvModePref, onTvModePrefChange) = rememberEnumPreference(TvModeKey, defaultValue = TvModePreference.AUTO)
-    val (lowEndTvPref, onLowEndTvPrefChange) = rememberEnumPreference(LowEndTvModeKey, defaultValue = LowEndTvPreference.AUTO)
-    var showTvModeDialog by rememberSaveable { mutableStateOf(false) }
-    var showLowEndTvDialog by rememberSaveable { mutableStateOf(false) }
-
-    val tvModeText: (TvModePreference) -> String = {
-        when (it) {
-            TvModePreference.AUTO -> "Auto (detect Android TV)"
-            TvModePreference.ON -> "Always on"
-            TvModePreference.OFF -> "Off"
-        }
-    }
-    val lowEndTvText: (LowEndTvPreference) -> String = {
-        when (it) {
-            LowEndTvPreference.AUTO -> "Auto (1-3 GB RAM / TV boxes)"
-            LowEndTvPreference.ON -> "Always on"
-            LowEndTvPreference.OFF -> "Off"
-        }
-    }
-
-    if (showTvModeDialog) {
-        EnumDialog(
-            onDismiss = { showTvModeDialog = false },
-            onSelect = {
-                onTvModePrefChange(it)
-                showTvModeDialog = false
-            },
-            title = "TV mode",
-            current = tvModePref,
-            values = TvModePreference.entries,
-            valueText = { tvModeText(it) },
-        )
-    }
-
-    if (showLowEndTvDialog) {
-        EnumDialog(
-            onDismiss = { showLowEndTvDialog = false },
-            onSelect = {
-                onLowEndTvPrefChange(it)
-                showLowEndTvDialog = false
-            },
-            title = "Low-end TV optimization",
-            current = lowEndTvPref,
-            values = LowEndTvPreference.entries,
-            valueText = { lowEndTvText(it) },
-        )
-    }
     if (showIntroStyleDialog) {
         EnumDialog(
             onDismiss = { showIntroStyleDialog = false },
@@ -429,18 +352,18 @@ fun AppearanceSettings(
             title = "Theme & colors",
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.palette),
+                    icon = settingsGlyph(R.drawable.glyph_palette),
                     title = { Text(stringResource(R.string.theme_colors)) },
                     onClick = { navController.navigate("settings/appearance/theme") }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.palette),
+                    icon = settingsGlyph(R.drawable.glyph_presets),
                     title = { Text(stringResource(R.string.presets)) },
                     description = { Text(stringResource(R.string.presets_desc)) },
                     onClick = { navController.navigate("settings/appearance/presets") }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.edit),
+                    icon = settingsGlyph(R.drawable.glyph_pencil),
                     title = { Text(stringResource(R.string.diy)) },
                     description = { Text(stringResource(R.string.diy_desc)) },
                     onClick = { navController.navigate("settings/appearance/diy") }
@@ -454,7 +377,7 @@ fun AppearanceSettings(
             title = "App identity",
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.alphabet_cyrillic),
+                    icon = settingsGlyph(R.drawable.glyph_font),
                     title = { Text(stringResource(R.string.app_font)) },
                     description = {
                         val fontLabel = when (AppFont.fromValue(selectedFontValue)) {
@@ -467,6 +390,12 @@ fun AppearanceSettings(
                         Text(fontLabel)
                     },
                     onClick = { navController.navigate("settings/appearance/font") }
+                ),
+                IosSettingsItem(
+                    icon = settingsGlyph(R.drawable.glyph_app_icon),
+                    title = { Text(stringResource(R.string.app_icon)) },
+                    description = { Text(stringResource(R.string.app_icon_desc)) },
+                    onClick = { navController.navigate("settings/appearance/appicon") }
                 )
             )
         )
@@ -477,7 +406,7 @@ fun AppearanceSettings(
             title = stringResource(R.string.liquid_glass),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_glass),
                     title = { Text(stringResource(R.string.liquid_glass)) },
                     description = { Text(stringResource(R.string.liquid_glass_simple_desc)) },
                     trailingContent = {
@@ -489,7 +418,7 @@ fun AppearanceSettings(
                     onClick = { onLiquidGlassEnabledChange(!liquidGlassEnabled) }
                 ),
                 IosSettingsItem(
-                    icon = rememberVectorPainter(SfSymbols.Monochrome.SFSliderHorizontal3),
+                    icon = settingsGlyph(R.drawable.glyph_sliders),
                     title = { Text(stringResource(R.string.advanced)) },
                     description = { Text(stringResource(R.string.advanced_settings_desc)) },
                     onClick = { navController.navigate("settings/appearance/liquidglass") }
@@ -501,21 +430,12 @@ fun AppearanceSettings(
 
         run {
             val (dockStyle, onDockStyleChange) = rememberEnumPreference(DockStyleKey, DockStyle.FOLDING)
-            val dockIcon = rememberVectorPainter(SfSymbols.Monochrome.SFSliderHorizontal3)
+            val dockIcon = settingsGlyph(R.drawable.glyph_nav_bar)
             fun dockOption(style: DockStyle, title: String, description: String) = IosSettingsItem(
                 icon = dockIcon,
                 title = { Text(title) },
                 description = { Text(description) },
-                trailingContent = {
-                    if (dockStyle == style) {
-                        SymbolIcon(
-                            symbol = sf("checkmark"),
-                            contentDescription = null,
-                            size = 17.dp,
-                            tint = IosTheme.tint,
-                        )
-                    }
-                },
+                selected = dockStyle == style,
                 onClick = { onDockStyleChange(style) },
             )
             IosSettingsGroup(
@@ -542,7 +462,7 @@ fun AppearanceSettings(
             items = buildList {
                 add(
                     IosSettingsItem(
-                        icon = rememberVectorPainter(SfSymbols.Monochrome.SFGaugeWithNeedle),
+                        icon = settingsGlyph(R.drawable.glyph_gem),
                         title = { Text(stringResource(R.string.enable_high_refresh_rate)) },
                         description = { Text(stringResource(R.string.enable_high_refresh_rate_desc)) },
                         trailingContent = {
@@ -556,18 +476,16 @@ fun AppearanceSettings(
                 )
                 add(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.cast),
-                        title = { Text("TV mode") },
-                        description = { Text("${tvModeText(tvModePref)} · Sidebar & D-pad remote focus") },
-                        onClick = { showTvModeDialog = true },
-                    )
-                )
-                add(
-                    IosSettingsItem(
-                        icon = painterResource(R.drawable.speed),
-                        title = { Text("Low-end TV optimization") },
-                        description = { Text("${lowEndTvText(lowEndTvPref)} · Disables glass blur & live shaders for smooth TV playback") },
-                        onClick = { showLowEndTvDialog = true },
+                        icon = settingsGlyph(R.drawable.glyph_haptics),
+                        title = { Text(stringResource(R.string.haptic_feedback)) },
+                        description = { Text(stringResource(R.string.haptic_feedback_desc)) },
+                        trailingContent = {
+                            Switch(
+                                checked = hapticsEnabled,
+                                onCheckedChange = onHapticsEnabledChange
+                            )
+                        },
+                        onClick = { onHapticsEnabledChange(!hapticsEnabled) }
                     )
                 )
             }
@@ -579,19 +497,19 @@ fun AppearanceSettings(
             title = "Player & canvas",
             items = listOfNotNull(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_controls),
                     title = { Text(stringResource(R.string.player_icons)) },
                     description = { Text(stringResource(R.string.player_icons_desc)) },
                     onClick = { navController.navigate("settings/appearance/playericons") }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.gradient),
+                    icon = settingsGlyph(R.drawable.glyph_gradient),
                     title = { Text(stringResource(R.string.player_theme)) },
                     description = { Text(stringResource(R.string.player_theme_desc)) },
                     onClick = { navController.navigate("settings/appearance/playertheme") }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.crop),
+                    icon = settingsGlyph(R.drawable.glyph_crop),
                     title = { Text(stringResource(R.string.crop_album_art)) },
                     description = { Text(stringResource(R.string.crop_album_art_desc)) },
                     trailingContent = {
@@ -603,7 +521,7 @@ fun AppearanceSettings(
                     onClick = { onCropAlbumArtChange(!cropAlbumArt) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_wave),
                     title = { Text(stringResource(R.string.mini_player_waveform)) },
                     trailingContent = {
                         Switch(
@@ -614,7 +532,7 @@ fun AppearanceSettings(
                     onClick = { onMiniPlayerWaveformChange(!miniPlayerWaveform) }
                 ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.canvas_art),
+                        icon = settingsGlyph(R.drawable.glyph_canvas),
                         title = { Text(stringResource(R.string.exhale_canvas)) },
                     description = {
                         val summary = if (!canvasThumbnailAnimation) {
@@ -633,7 +551,7 @@ fun AppearanceSettings(
                     onClick = { navController.navigate("settings/appearance/canvas") }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.slow_motion_video),
+                    icon = settingsGlyph(R.drawable.glyph_motion),
                     title = { Text(stringResource(R.string.show_album_canvas)) },
                     description = { Text(stringResource(R.string.show_album_canvas_desc)) },
                     trailingContent = {
@@ -653,7 +571,7 @@ fun AppearanceSettings(
             title = "Lyrics layout",
             items = listOfNotNull(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
+                    icon = settingsGlyph(R.drawable.glyph_lyrics_center),
                     title = { Text(stringResource(R.string.lyrics_text_position)) },
                     description = {
                         Text(
@@ -667,7 +585,7 @@ fun AppearanceSettings(
                     onClick = { showLyricsPositionDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
+                    icon = settingsGlyph(R.drawable.glyph_lyrics_effects),
                     title = { Text(stringResource(R.string.lyrics_animation_style)) },
                     description = {
                         Text(
@@ -677,7 +595,7 @@ fun AppearanceSettings(
                     onClick = { showLyricsAnimationStyleDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
+                    icon = settingsGlyph(R.drawable.glyph_lyrics_scroll),
                     title = { Text(stringResource(R.string.lyrics_auto_scroll)) },
                     trailingContent = {
                         Switch(
@@ -688,7 +606,7 @@ fun AppearanceSettings(
                     onClick = { onLyricsScrollChange(!lyricsScroll) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.swipe),
+                    icon = settingsGlyph(R.drawable.glyph_swipe),
                     title = { Text(stringResource(R.string.lyrics_swipe_to_change_song)) },
                     description = { Text(stringResource(R.string.lyrics_swipe_to_change_song_desc)) },
                     trailingContent = {
@@ -700,7 +618,7 @@ fun AppearanceSettings(
                     onClick = { onSwipeLyricsChange(!swipeLyrics) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.fullscreen),
+                    icon = settingsGlyph(R.drawable.glyph_fullscreen),
                     title = { Text(stringResource(R.string.one_tap_fullscreen_lyrics)) },
                     description = { Text(stringResource(R.string.one_tap_fullscreen_lyrics_desc)) },
                     trailingContent = {
@@ -720,13 +638,13 @@ fun AppearanceSettings(
             title = "More",
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.image),
+                    icon = settingsGlyph(R.drawable.glyph_image),
                     title = { Text("Intro") },
                     description = { Text(introStyleText(introStyle)) },
                     onClick = { showIntroStyleDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.nav_bar),
+                    icon = settingsGlyph(R.drawable.glyph_nav_bar),
                     title = { Text(stringResource(R.string.default_open_tab)) },
                     description = {
                         Text(
@@ -740,7 +658,7 @@ fun AppearanceSettings(
                     onClick = { showDefaultOpenTabDialog = true }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.swipe),
+                    icon = settingsGlyph(R.drawable.glyph_add_to),
                     title = { Text(stringResource(R.string.swipe_song_to_add)) },
                     trailingContent = {
                         Switch(
@@ -751,7 +669,7 @@ fun AppearanceSettings(
                     onClick = { onSwipeToSongChange(!swipeToSong) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.swipe),
+                    icon = settingsGlyph(R.drawable.glyph_take_out),
                     title = { Text(stringResource(R.string.swipe_song_to_remove)) },
                     trailingContent = {
                         Switch(
@@ -763,7 +681,7 @@ fun AppearanceSettings(
                 ),
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.language),
+                        icon = settingsGlyph(R.drawable.glyph_language),
                         title = { Text(stringResource(R.string.app_language)) },
                         onClick = {
                             activity.startActivity(
@@ -776,7 +694,7 @@ fun AppearanceSettings(
                     )
                 } else {
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.language),
+                        icon = settingsGlyph(R.drawable.glyph_language),
                         title = { Text(stringResource(R.string.app_language)) },
                         description = {
                             Text(
@@ -795,7 +713,7 @@ fun AppearanceSettings(
             title = stringResource(R.string.grid_and_cards),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.grid_view),
+                    icon = settingsGlyph(R.drawable.glyph_hero_black),
                     title = { Text(stringResource(R.string.pure_black_hero_background)) },
                     description = { Text(stringResource(R.string.pure_black_hero_background_desc)) },
                     trailingContent = {
@@ -807,7 +725,7 @@ fun AppearanceSettings(
                     onClick = { onPureBlackHeroBackgroundChange(!pureBlackHeroBackground) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.grid_view),
+                    icon = settingsGlyph(R.drawable.glyph_hero),
                     title = { Text(stringResource(R.string.home_hero_card)) },
                     description = { Text(stringResource(R.string.home_hero_card_desc)) },
                     trailingContent = {
@@ -827,7 +745,7 @@ fun AppearanceSettings(
             title = stringResource(R.string.auto_playlists),
             items = listOf(
                 IosSettingsItem(
-                    icon = rememberVectorPainter(SfSymbols.Monochrome.SFStar),
+                    icon = settingsGlyph(R.drawable.glyph_star),
                     title = { Text(stringResource(R.string.show_liked_playlist)) },
                     trailingContent = {
                         Switch(
@@ -838,7 +756,7 @@ fun AppearanceSettings(
                     onClick = { onShowLikedPlaylistChange(!showLikedPlaylist) }
                 ),
                 IosSettingsItem(
-                    icon = rememberVectorPainter(SfSymbols.Monochrome.SFIcloudAndArrowDownFill),
+                    icon = settingsGlyph(R.drawable.glyph_cloud_down),
                     title = { Text(stringResource(R.string.show_downloaded_playlist)) },
                     trailingContent = {
                         Switch(
@@ -849,7 +767,7 @@ fun AppearanceSettings(
                     onClick = { onShowDownloadedPlaylistChange(!showDownloadedPlaylist) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.trending_up),
+                    icon = settingsGlyph(R.drawable.glyph_trend),
                     title = { Text(stringResource(R.string.show_top_playlist)) },
                     trailingContent = {
                         Switch(
@@ -860,7 +778,7 @@ fun AppearanceSettings(
                     onClick = { onShowTopPlaylistChange(!showTopPlaylist) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.cached),
+                    icon = settingsGlyph(R.drawable.glyph_cache),
                     title = { Text(stringResource(R.string.show_cached_playlist)) },
                     trailingContent = {
                         Switch(
@@ -871,7 +789,7 @@ fun AppearanceSettings(
                     onClick = { onShowCachedPlaylistChange(!showCachedPlaylist) }
                 ),
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.backup),
+                    icon = settingsGlyph(R.drawable.glyph_export),
                     title = { Text(stringResource(R.string.show_uploaded_playlist)) },
                     trailingContent = {
                         Switch(
@@ -890,7 +808,7 @@ fun AppearanceSettings(
             title = stringResource(R.string.advanced),
             items = listOf(
                 IosSettingsItem(
-                    icon = painterResource(R.drawable.tune),
+                    icon = settingsGlyph(R.drawable.glyph_advanced),
                     title = { Text(stringResource(R.string.advanced)) },
                     description = { Text(stringResource(R.string.advanced_settings_desc)) },
                     onClick = { navController.navigate("settings/appearance/advanced") }
@@ -955,7 +873,7 @@ fun ColumnScope.LyricsAnimationSheetContent() {
         LyricsPosition.RIGHT -> androidx.compose.ui.text.style.TextAlign.End
     }
     val fill = selected == LyricsAnimationStyle.FLAMINGO || selected == LyricsAnimationStyle.KARAOKE || selected == LyricsAnimationStyle.ARCHIVE_TUNE ||
-        selected == LyricsAnimationStyle.APPLE || selected == LyricsAnimationStyle.APPLE_V2 ||
+        selected == LyricsAnimationStyle.STUDIO || selected == LyricsAnimationStyle.STUDIO_V2 ||
         selected == LyricsAnimationStyle.STANDARD
 
     run {
@@ -1124,7 +1042,7 @@ fun ColumnScope.LyricsAnimationSheetContent() {
                     val active = style == selected
                     Text(
                         text = com.ozyern.exhale.ui.component.lyricsStyleLabel(style),
-                        color = if (active) Color.White else IosTheme.colors.label,
+                        color = if (active) IosTheme.colors.onAccent else IosTheme.colors.label,
                         style = IosTheme.typography.subheadline,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
@@ -1142,8 +1060,7 @@ fun ColumnScope.LyricsAnimationSheetContent() {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(ContinuousRoundedRectangle(IosMetrics.GroupedCornerRadius))
-                    .background(IosTheme.colors.secondarySystemGroupedBackground),
+                    .groupedCard(),
             ) {
                 Row(
                     Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1169,7 +1086,7 @@ fun ColumnScope.LyricsAnimationSheetContent() {
                                     LyricsPosition.CENTER -> stringResource(R.string.center)
                                     LyricsPosition.RIGHT -> stringResource(R.string.right)
                                 },
-                                color = if (active) Color.White else IosTheme.colors.label,
+                                color = if (active) IosTheme.colors.onAccent else IosTheme.colors.label,
                                 style = IosTheme.typography.footnote,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1,

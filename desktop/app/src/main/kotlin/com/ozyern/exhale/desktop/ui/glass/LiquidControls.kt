@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * The toggle, slider and button follow the components in Kyant's AndroidLiquidGlass catalog
  * (github.com/Kyant0/AndroidLiquidGlass, Apache-2.0) — the same glass the Android app's controls are
@@ -127,7 +126,6 @@ class DampedDragAnimation(
     private val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit,
     private val onDragStopped: DampedDragAnimation.() -> Unit,
     private val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
-    private val onDragCancelled: DampedDragAnimation.() -> Unit = {},
 ) {
     private val valueSpec = spring(1f, 1000f, visibilityThreshold)
     private val velocitySpec = spring(0.5f, 300f, visibilityThreshold * 10f)
@@ -165,7 +163,7 @@ class DampedDragAnimation(
                 release()
             },
             onDragCancel = {
-                onDragCancelled()
+                onDragStopped()
                 release()
             },
         ) { _, dragAmount -> onDrag(size, dragAmount) }
@@ -322,11 +320,6 @@ fun LiquidToggle(
                 didDrag = false
                 if ((fraction == 1f) != selected) onChange(fraction == 1f)
             },
-            onDragCancelled = {
-                didDrag = false
-                fraction = if (selected) 1f else 0f
-                animateToValue(fraction)
-            },
             onDrag = { _, amount ->
                 if (!didDrag) didDrag = amount.x != 0f
                 fraction = (fraction + amount.x / dragWidth).fastCoerceIn(0f, 1f)
@@ -459,7 +452,6 @@ fun LiquidSlider(
         val scope = rememberCoroutineScope()
         // Where the drag has got to, unsnapped: snapping each move would stick the thumb to the steps.
         var raw by remember { mutableFloatStateOf(value) }
-        var dragStartValue by remember { mutableFloatStateOf(value) }
         var didDrag by remember { mutableStateOf(false) }
         val drag = remember(scope, trackWidth) {
             DampedDragAnimation(
@@ -469,19 +461,9 @@ fun LiquidSlider(
                 visibilityThreshold = span / 1000f,
                 initialScale = 1f,
                 pressedScale = 1.5f,
-                onDragStarted = {
-                    raw = current
-                    dragStartValue = current
-                },
+                onDragStarted = { raw = current },
                 onDragStopped = {
                     if (didDrag) finished()
-                    didDrag = false
-                },
-                onDragCancelled = {
-                    if (didDrag) {
-                        change(dragStartValue)
-                        updateValue(dragStartValue)
-                    }
                     didDrag = false
                 },
                 onDrag = { _, amount ->
@@ -503,6 +485,19 @@ fun LiquidSlider(
                 .fillMaxWidth()
                 .height(28.dp)
                 .hoverable(interaction)
+                // A notch of the wheel is a step, or a twentieth of the range when there are none.
+                .onPointerEvent(PointerEventType.Scroll) { event ->
+                    val delta = event.changes.firstOrNull()?.scrollDelta ?: return@onPointerEvent
+                    val amount = -(delta.y.takeIf { it != 0f } ?: -delta.x)
+                    if (amount == 0f) return@onPointerEvent
+                    val step = if (steps > 0) span / (steps + 1) else span / 20f
+                    val next = snap(current + step * kotlin.math.sign(amount))
+                    if (next != current) {
+                        change(next)
+                        finished()
+                    }
+                    event.changes.forEach { it.consume() }
+                }
                 .pointerInput(scope, trackWidth) {
                     detectTapGestures { position ->
                         val target = snap(valueRange.start + span * (position.x / trackWidth))
@@ -628,9 +623,6 @@ fun LiquidSegmented(
                 val index = targetValue.fastRoundToInt().coerceIn(0, count - 1)
                 animateToValue(index.toFloat())
                 if (index != current) choose(index)
-            },
-            onDragCancelled = {
-                animateToValue(current.toFloat())
             },
             onDrag = { _, amount ->
                 if (segmentWidth > 0f) updateValue((targetValue + amount.x / segmentWidth).fastCoerceIn(0f, (count - 1).toFloat()))

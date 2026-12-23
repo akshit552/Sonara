@@ -5,32 +5,27 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ozyern.exhale.R
 import com.ozyern.exhale.ui.component.IosSettingsGroup
 import com.ozyern.exhale.ui.component.IosSettingsItem
+import com.ozyern.exhale.ui.component.groupedCard
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
 import com.ozyern.exhale.utils.CrashHandler
@@ -55,7 +50,7 @@ fun CrashLogsSettingsScreen(navController: NavController) {
         horizontalPadding = 16.dp,
     ) {
         Text(
-            text = "If Sonara closes unexpectedly, its latest crash report appears here. You can copy or share it when asking for help.",
+            text = "If Exhale closes unexpectedly, its latest crash report appears here. You can copy or share it when asking for help.",
             style = IosTheme.typography.body,
             color = IosTheme.colors.secondaryLabel,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -73,7 +68,7 @@ fun CrashLogsSettingsScreen(navController: NavController) {
             IosSettingsGroup(
                 items = listOf(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.info),
+                        icon = settingsGlyph(R.drawable.glyph_info),
                         title = { Text("No crash report yet") },
                         description = { Text("A report will be saved here if the app closes unexpectedly.") },
                     ),
@@ -84,12 +79,12 @@ fun CrashLogsSettingsScreen(navController: NavController) {
                 title = "Latest report",
                 items = listOf(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.content_copy),
+                        icon = settingsGlyph(R.drawable.glyph_copy),
                         title = { Text("Copy report") },
                         onClick = { copyReport(context, report) },
                     ),
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.share),
+                        icon = settingsGlyph(R.drawable.glyph_share),
                         title = { Text("Share report") },
                         onClick = { shareReport(context, report) },
                     ),
@@ -105,8 +100,7 @@ fun CrashLogsSettingsScreen(navController: NavController) {
                     color = IosTheme.colors.label,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(ContinuousRoundedRectangle(16.dp))
-                        .background(IosTheme.colors.secondarySystemGroupedBackground)
+                        .groupedCard(ContinuousRoundedRectangle(16.dp))
                         .padding(16.dp),
                 )
             }
@@ -116,13 +110,13 @@ fun CrashLogsSettingsScreen(navController: NavController) {
 
 private fun copyReport(context: Context, report: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("Sonara crash report", report))
+    clipboard.setPrimaryClip(ClipData.newPlainText("Exhale crash report", report))
 }
 
 private fun shareReport(context: Context, report: String) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Sonara crash report")
+        putExtra(Intent.EXTRA_SUBJECT, "Exhale crash report")
         putExtra(Intent.EXTRA_TEXT, report)
     }
     context.startActivity(Intent.createChooser(send, "Share crash report"))

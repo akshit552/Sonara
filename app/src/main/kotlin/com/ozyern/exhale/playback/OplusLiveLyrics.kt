@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.playback
@@ -186,7 +185,7 @@ object OplusLiveLyrics {
     fun toLrc(lyrics: String?): String? {
         if (lyrics.isNullOrBlank()) return null
         if (LineTimeRegex.containsMatchIn(lyrics)) lineLane(lyrics)?.let { return it }
-        // Other timed formats Convx's parser reads (rich-sync and the like): one timed line per entry.
+        // Other timed formats the lyrics parser reads (rich-sync and the like): one timed line per entry.
         return entriesToLrc(lyrics) { entry -> entry.text.takeIf { it.isNotBlank() } }
     }
 
@@ -435,7 +434,7 @@ object OplusLiveLyrics {
         "exhale://live-lyrics/$songId/$revision".toUri()
 
     /**
-     * Renders Convx's parsed lyrics as LRC. [line] renders one cue's body and may return null to drop it, which
+     * Renders the parsed lyrics as LRC. [line] renders one cue's body and may return null to drop it, which
      * is how the enhanced form opts out of cues that carry no word timings.
      */
     private fun entriesToLrc(lyrics: String, line: (LyricsEntry) -> String?): String? {

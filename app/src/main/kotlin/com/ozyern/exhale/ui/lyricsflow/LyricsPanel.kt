@@ -1,11 +1,18 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history and NOTICE for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.lyricsflow
 
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import com.ozyern.exhale.ui.component.OppoSans
+import com.ozyern.exhale.ui.component.SymbolIcon
+import com.ozyern.exhale.ui.component.pageChromeGlass
+import com.ozyern.exhale.ui.component.sf
+import com.ozyern.exhale.ui.utils.ExhaleMotion
+import com.ozyern.exhale.ui.utils.bounceClick
 import com.ozyern.exhale.ui.player.controls.CHROME_FULL_ALPHA
 import com.ozyern.exhale.ui.player.controls.LocalPlayerChrome
 import com.ozyern.exhale.ui.player.controls.PlayerIcons
@@ -263,7 +270,7 @@ private fun Modifier.alphaLayerWithOutset(alpha: () -> Float, outset: Dp): Modif
 
 /**
  * How the answering vocal is drawn: smaller than the lead and a shade behind
- * it, the way Apple Music hangs a backing line under the one it answers.
+ * it, the way the reference design hangs a backing line under the one it answers.
  *
  * Small enough to be read as a second voice at a glance and no smaller —
  * these are the words of the song, not a caption.
@@ -300,7 +307,7 @@ private const val BACKING_FADE_LEAD = 1.6f
 
 /**
  * The romanization or translation hung under each line — caption-sized, the
- * way Apple Music prints pronunciation under the lyric, and tucked up into the
+ * way the reference design prints pronunciation under the lyric, and tucked up into the
  * lead's glow inset so the two read as one line rather than two rows.
  */
 private val SUB_LYRIC_FONT_SIZE = 20.sp
@@ -609,7 +616,10 @@ internal fun CurrentLyricStrip(
         val index by remember(lines) {
             derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
         }
-        val current = lines.getOrNull(index)
+        val inBreak by remember(lines, clock) {
+            derivedStateOf { inLyricBreak(lines, index, clock.longValue) }
+        }
+        val current = lines.getOrNull(index)?.takeUnless { inBreak }
         val instrumental = current == null || current.isGap
         val firstSung = remember(lines) { lines.indexOfFirst { !it.isGap } }
         val intro = instrumental && firstSung >= 0 && index < firstSung
@@ -1677,8 +1687,27 @@ private fun Modifier.lyricParticles(
  * lyrics for this track", so every track was declared to have none for as long
  * as it took to find out that it did.
  */
+/**
+ * The lyrics area with no lines: a shimmering skeleton while the lookup is out, and "no lyrics"
+ * once it has come back with nothing (within about three seconds), never a blank area.
+ */
 @Composable
-private fun LyricsSkeleton(modifier: Modifier = Modifier) {
+internal fun LyricsLoadingOrNone(looking: Boolean, modifier: Modifier = Modifier) {
+    if (looking) {
+        LyricsSkeleton(modifier)
+    } else {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(Res.string.no_lyrics_for_track),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White.copy(alpha = 0.6f),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LyricsSkeleton(modifier: Modifier = Modifier) {
     val sweep = rememberInfiniteTransition(label = "lyricsSkeleton").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -1735,9 +1764,10 @@ private fun LyricsSkeleton(modifier: Modifier = Modifier) {
 }
 
 /**
- * Shared phone-panel gesture: moving forward through content hides the half
- * player, while reversing brings it back. Only direct finger input counts, so
- * the lyrics auto-follow and the queue's current-track jump cannot move chrome.
+ * Phone lyrics gesture: reading on through the lines puts the half player away,
+ * scrolling back up brings it out again (and it also comes back on its own once
+ * the scrolling stops, see [LyricsPanel]). Only direct finger input counts, so
+ * the lyrics auto-follow cannot move chrome.
  */
 @Composable
 internal fun rememberPlayerControlsOnScroll(
@@ -1756,7 +1786,8 @@ internal fun rememberPlayerControlsOnScroll(
                 if (enabled && source == NestedScrollSource.UserInput && available.y != 0f) {
                     if (travel != 0f && (travel > 0f) != (available.y > 0f)) travel = 0f
                     travel += available.y
-                    // Finger travelling up is the list going forward.
+                    // Finger travelling up is the list going forward: reading on puts the controls away,
+                    // scrolling back up brings them out again.
                     if (travel <= -controlsSlopPx) {
                         travel = 0f
                         hideControls()
@@ -1772,7 +1803,7 @@ internal fun rememberPlayerControlsOnScroll(
 }
 
 /**
- * Apple Music's lyrics view: big tight type, the playing line crisp and
+ * The reference design's lyrics view: big tight type, the playing line crisp and
  * everything else falling out of focus the further it is from it. Blur needs
  * API 31+, so alpha carries the same hierarchy on older devices.
  *
@@ -1920,6 +1951,14 @@ internal fun LyricsPanel(
         onHide = onHideControls,
     )
 
+    // The controls come back by themselves a moment after the reader lets go, as Apple Music does.
+    LaunchedEffect(browsingByDrag, listState.isScrollInProgress) {
+        if (browsingByDrag && !listState.isScrollInProgress && !picking) {
+            delay(CONTROLS_RETURN_MS)
+            onRevealControls()
+        }
+    }
+
     val currentLine by rememberUpdatedState(focusLine)
     val activeOnScreen by remember(listState) {
         derivedStateOf {
@@ -2049,22 +2088,13 @@ internal fun LyricsPanel(
         val empty = modifier.revealLyricsControlsOnTap(!controlsOpen, onBottomHalfTap)
         // "None" is a finding, and it is only worth reporting once the lookup
         // has actually come back with it.
-        if (looking) {
-            LyricsSkeleton(empty)
-        } else {
-            Box(empty, contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(Res.string.no_lyrics_for_track),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.6f),
-                )
-            }
-        }
+        LyricsLoadingOrNone(looking, empty)
         return
     }
 
     // The list, and over it one way back to the song: scrolled away from the line being sung,
     // a single "sync" button (as in the classic lyrics view) brings the reading back to it.
+    val lineReveal = LocalLyricsReveal.current
     Box(modifier) {
         LazyColumn(
             state = listState,
@@ -2097,6 +2127,8 @@ internal fun LyricsPanel(
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             itemsIndexed(lines) { index, line ->
+            // The Now Playing page change brings the visible lines in one after another.
+            Box(Modifier.lyricsLineReveal(lineReveal) { index - listState.firstVisibleItemIndex }) { run row@{
                 if (!isSynced && isGeniusSectionHeader(line.text)) {
                     val sectionTitle = line.text.removePrefix("[").removeSuffix("]").trim()
                     Column(
@@ -2122,12 +2154,12 @@ internal fun LyricsPanel(
                             )
                         }
                     }
-                    return@itemsIndexed
+                    return@row
                 }
 
                 if (!isSynced && line.isGap) {
                     Spacer(Modifier.height(14.dp))
-                    return@itemsIndexed
+                    return@row
                 }
 
                 // Off the line being sung, not off the line the panel is heading
@@ -2405,7 +2437,7 @@ internal fun LyricsPanel(
                         fontWeight = FontWeight.Bold,
                     )
                     // The answering voice is only on screen while it is being sung,
-                    // the way Apple Music keeps it: it opens on its own clock, just
+                    // The way the reference design keeps it: it opens on its own clock, just
                     // ahead of its first word, and folds away once its last one is
                     // done — not with the lead, which it routinely enters halfway
                     // through and outlasts. Left open on every row, a verse of
@@ -2562,24 +2594,48 @@ internal fun LyricsPanel(
                     }
                     }
                 }
-            }
+            } } }
         }
         androidx.compose.animation.AnimatedVisibility(
             visible = browsingByDrag && !picking && isSynced,
-            enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
-            exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+            enter = fadeIn(ExhaleMotion.crisp()) + scaleIn(ExhaleMotion.fluid(), initialScale = 0.7f) + slideInVertically(ExhaleMotion.settle()) { it / 2 },
+            exit = fadeOut(ExhaleMotion.crisp()) + scaleOut(ExhaleMotion.settle(), targetScale = 0.8f) + slideOutVertically(ExhaleMotion.settle()) { it / 2 },
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
         ) {
-            androidx.compose.material3.FilledTonalButton(onClick = { browsingByDrag = false }) {
-                com.ozyern.exhale.ui.component.SymbolIcon(
-                    symbol = com.ozyern.exhale.ui.component.sf("arrow.triangle.2.circlepath"),
-                    contentDescription = androidx.compose.ui.res.stringResource(com.ozyern.exhale.R.string.auto_scroll),
-                    size = 20.dp,
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(androidx.compose.ui.res.stringResource(com.ozyern.exhale.R.string.auto_scroll))
-            }
+            val sungAbove by remember(listState, scrollLine) { derivedStateOf { scrollLine < listState.firstVisibleItemIndex } }
+            BackToSungLine(above = sungAbove, onClick = { browsingByDrag = false })
         }
+    }
+}
+
+/** A glass capsule that takes the reading back to the line being sung, its arrow pointing the way there. */
+@Composable
+private fun BackToSungLine(above: Boolean, onClick: () -> Unit) {
+    val turn by animateFloatAsState(if (above) 180f else 0f, ExhaleMotion.settle(), label = "backToSungLine")
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .height(44.dp)
+            .bounceClick(onClick = onClick)
+            .pageChromeGlass(CircleShape)
+            .clip(CircleShape)
+            .padding(start = 15.dp, end = 19.dp),
+    ) {
+        SymbolIcon(
+            symbol = sf("arrow.down"),
+            contentDescription = null,
+            size = 15.dp,
+            tint = Color.White,
+            modifier = Modifier.graphicsLayer { rotationZ = turn },
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            androidx.compose.ui.res.stringResource(com.ozyern.exhale.R.string.auto_scroll),
+            fontFamily = OppoSans,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color.White,
+        )
     }
 }
 
@@ -2800,7 +2856,7 @@ private fun String.differsFrom(original: String): Boolean =
 
 /**
  * The answering vocal without the parentheses every text-only source wraps it
- * in — see [withBackgroundVocals]. Apple Music draws its own equivalent line
+ * in — see [withBackgroundVocals]. the reference design draws its own equivalent line
  * bare, and the brackets were only ever there to mark the split before there
  * was a row of its own to draw it on.
  *
@@ -2893,7 +2949,11 @@ private fun CurrentLyricLine(
     val index by remember(lines) {
         derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
     }
-    val current = lines.getOrNull(index)
+    // Flips once as a break starts and once as it ends, so the strip is not recomposed per frame.
+    val inBreak by remember(lines, clock) {
+        derivedStateOf { inLyricBreak(lines, index, clock.longValue) }
+    }
+    val current = lines.getOrNull(index)?.takeUnless { inBreak }
     // Before the first line, and through instrumental breaks, show the note.
     val instrumental = current == null || current.isGap
     // Everything ahead of the first sung line is the intro — LRC files open on a
@@ -3097,3 +3157,5 @@ private fun LyricsLoadingLine(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** How long after a hand scroll stops the player's controls slide back in. */
+private const val CONTROLS_RETURN_MS = 1_200L

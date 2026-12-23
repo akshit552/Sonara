@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.onboarding
@@ -177,7 +176,7 @@ fun OnboardingScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(appIcon, contentDescription = null, modifier = Modifier.size(36.dp))
                 Spacer(Modifier.width(12.dp))
-                Text("Sonara", style = MaterialTheme.typography.titleLarge)
+                Text("Exhale", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.weight(1f))
                 if (onCancel != null) TextButton(onClick = onCancel) { Text("Cancel") }
             }

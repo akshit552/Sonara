@@ -41,7 +41,7 @@ fun PlayerWindowEffects(
             val insetsController = WindowCompat.getInsetsController(window, window.decorView)
         
             when (playerBackground) {
-                PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.GLOW_ANIMATED, PlayerBackgroundStyle.APPLE_MUSIC, PlayerBackgroundStyle.LIVE_MESH, PlayerBackgroundStyle.FLUID_MESH, PlayerBackgroundStyle.STATIC, PlayerBackgroundStyle.CUSTOM_GRADIENT, PlayerBackgroundStyle.GLASS -> {
+                PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.GLOW_ANIMATED, PlayerBackgroundStyle.STUDIO, PlayerBackgroundStyle.LIVE_MESH, PlayerBackgroundStyle.FLUID_MESH, PlayerBackgroundStyle.STATIC, PlayerBackgroundStyle.CUSTOM_GRADIENT, PlayerBackgroundStyle.GLASS -> {
                     insetsController.isAppearanceLightStatusBars = false
                 }
                 PlayerBackgroundStyle.DEFAULT -> {
@@ -89,8 +89,7 @@ fun PlayerMorphHostEffects(state: BottomSheetState, isPreviewOnly: Boolean) {
         // sheet reaches its bound; disarmed if the close never lands.
         state.onCollapseArmed = { armed ->
             // The rise closes onto the thumbnail, not with a card landing on the pill.
-            // The page card closes onto the mini cover, not onto the pill.
-            if (armed && PlayerMorph.sharedLayersReady && !PlayerMorph.rise && !PlayerMorph.pageCard) {
+            if (armed && PlayerMorph.sharedLayersReady && !PlayerMorph.rise) {
                 landingGeneration++
                 PlayerMorph.landingActive = true
             } else if (!armed) {

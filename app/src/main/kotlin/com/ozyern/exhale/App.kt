@@ -76,8 +76,29 @@ class App : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // Decode the first screen's SF Symbols while the rest of start-up runs (MainActivity waits).
+        com.ozyern.exhale.ui.component.SymbolWarmup.start(this)
+        // Every activity (Welcome, lock-screen lyrics, crash, widget config) waits for it before composing.
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) =
+                com.ozyern.exhale.ui.component.SymbolWarmup.await()
+            override fun onActivityStarted(activity: android.app.Activity) = Unit
+            override fun onActivityResumed(activity: android.app.Activity) = Unit
+            override fun onActivityPaused(activity: android.app.Activity) = Unit
+            override fun onActivityStopped(activity: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+        })
         com.ozyern.exhale.openflac.OpenFlac.jamendoClientId = BuildConfig.JAMENDO_CLIENT_ID
         com.ozyern.exhale.openflac.OpenFlac.itemMemory = com.ozyern.exhale.utils.FlacItemMemory(this)
+        // The shared lyrics engine asks YouTube Music through this app's innertube client.
+        com.ozyern.exhale.lyrics.YouTubeLyricsBackend.install(object : com.ozyern.exhale.lyrics.YouTubeLyricsBackend {
+            override suspend fun lyrics(videoId: String): String? =
+                YouTube.next(com.music.innertube.models.WatchEndpoint(videoId = videoId)).getOrNull()
+                    ?.lyricsEndpoint?.let { YouTube.lyrics(it).getOrNull() }
+
+            override suspend fun captions(videoId: String): String? = YouTube.transcript(videoId).getOrNull()
+        })
         startKoin {
             androidContext(this@App)
             modules(appModules)
@@ -96,6 +117,7 @@ class App : Application(), SingletonImageLoader.Factory {
         }
         if (processName == "$packageName:crash") return
         com.ozyern.exhale.canvas.AppleMusicCatalog.cacheDir = filesDir.resolve("apple_catalog")
+        com.ozyern.exhale.core.UpdateNotificationHelper.cancelUpdateNotification(this)
         // Eclipse addons identify clients by UA; they require "Exhale/<app-version>".
         com.music.spine.ModuleManager.userAgent = "Exhale/${BuildConfig.VERSION_NAME}"
 
@@ -140,8 +162,11 @@ class App : Application(), SingletonImageLoader.Factory {
         // Warm the preference mirror off Main so the first composition avoids its blocking read.
         applicationScope.launch(Dispatchers.IO) { dataStore.warmPreferenceMirror() }
         // Exhale Connect: keeps the link to a paired PC on the same Wi-Fi, reconnecting by itself.
+        com.ozyern.exhale.soundchem.SoundChemCloud.watch(this)
+        applicationScope.launch(Dispatchers.IO) { com.ozyern.exhale.soundchem.SoundChemCloud.init(this@App) { GlobalContext.get().get() } }
         com.ozyern.exhale.phoneconnect.PhoneConnect.init(this)
         applicationScope.launch(Dispatchers.IO) {
+            com.ozyern.exhale.utils.ThemeMigration.run(this@App)
             com.ozyern.exhale.utils.AppIcon.reconcile(
                 this@App,
                 dataStore.data.first()[com.ozyern.exhale.constants.AppIconKey],
@@ -263,7 +288,8 @@ class App : Application(), SingletonImageLoader.Factory {
         }
 
         YouTube.useLoginForBrowse = settings[UseLoginForBrowse] ?: true
-        YouTube.ipVersion = settings[IpVersionKey]?.toEnum(defaultValue = IpVersion.IPV4) ?: IpVersion.IPV4
+        com.ozyern.exhale.utils.IpFamilyMemory.watch(this)
+        com.ozyern.exhale.utils.IpFamilyMemory.choose(settings[IpVersionKey]?.toEnum(defaultValue = IpVersion.AUTO) ?: IpVersion.AUTO)
 
         val channel = NotificationChannel(
             "updates",
@@ -363,7 +389,7 @@ class App : Application(), SingletonImageLoader.Factory {
                 .map { it[IpVersionKey] }
                 .distinctUntilChanged()
                 .collect { ipVersion ->
-                    YouTube.ipVersion = ipVersion?.toEnum(defaultValue = IpVersion.AUTO) ?: IpVersion.AUTO
+                    com.ozyern.exhale.utils.IpFamilyMemory.choose(ipVersion?.toEnum(defaultValue = IpVersion.AUTO) ?: IpVersion.AUTO)
                 }
         }
 
@@ -405,11 +431,9 @@ class App : Application(), SingletonImageLoader.Factory {
             }
             // Reuse decoded images while scrolling.
             memoryCache {
-                // Limit memory use more on low-RAM devices and low-end TVs.
+                // Limit memory use more on low-RAM devices.
                 val activityManager = getSystemService(android.app.ActivityManager::class.java)
-                val isLowMem = activityManager?.isLowRamDevice == true ||
-                    com.ozyern.exhale.tv.isLowEndTvHardware(this@App)
-                val percent = if (isLowMem) 0.12 else 0.25
+                val percent = if (activityManager?.isLowRamDevice == true) 0.15 else 0.25
                 MemoryCache.Builder()
                     .maxSizePercent(context, percent)
                     .build()
@@ -433,7 +457,7 @@ class App : Application(), SingletonImageLoader.Factory {
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             runCatching { coil3.SingletonImageLoader.get(this).memoryCache?.clear() }
         }
     }

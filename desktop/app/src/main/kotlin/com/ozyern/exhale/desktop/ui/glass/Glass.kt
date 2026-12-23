@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.glass
@@ -25,19 +24,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorControls
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.Shadow
+import com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens
+import com.ozyern.exhale.designsystem.glass.GlassIntensity
 import com.ozyern.exhale.desktop.data.AppSettings
 
 /**
@@ -63,8 +58,9 @@ fun Modifier.recordBackdrop(backdrop: LayerBackdrop): Modifier = if (glassOff())
 val LocalPageBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
 /**
- * The Android app's liquid glass (`rememberChromeGlassModifier`), same recipe and numbers:
- * saturate, soften, then bend the rim with a lens. Dark only — the desktop app has no light theme yet.
+ * The window's glass: what is behind saturated and frosted, held back just enough for white labels, then
+ * bent at the rim, with light caught in two corners. [tintAlpha] and [blurRadius] are the surface's own
+ * weight; the Clear ↔ Tinted slider ([GlassDial]) scales them, read while drawing.
  */
 fun Modifier.liquidGlass(
     shape: Shape,
@@ -75,82 +71,47 @@ fun Modifier.liquidGlass(
 ): Modifier {
     // Appearance → Liquid glass off: a frosted plate with enough body to read over anything.
     if (glassOff()) return glassPlate(shape, base = Color(0xE6141014))
-    val tint = Color.Black.copy(alpha = tintAlpha)
-    val shadowColor = Color.Black.copy(alpha = 0.45f)
-    return drawBackdrop(
+    // The shadow sits inside the layer block's own layer, so it moves and scales along with the pane.
+    return (if (layerBlock != null) graphicsLayer(layerBlock) else this).paneShadow(shape, radius = 14.dp, alpha = 0.34f).glassPane(
         backdrop = backdrop,
-        shape = { shape },
-        effects = {
-            vibrancy()
-            blur(blurRadius.toPx() * 0.25f)
-            lens(14f.dp.toPx(), 28f.dp.toPx(), true)
-        },
-        highlight = { Highlight.Default },
-        shadow = { Shadow(radius = 14f.dp, color = shadowColor) },
+        shape = shape,
         layerBlock = layerBlock,
-        onDrawSurface = { drawRect(tint) },
-    )
+        look = { liquidLook(tintAlpha, blurRadius) },
+    ).specularRim(shape)
 }
 
 /**
- * The Android app's menu material (`iosMenuSurface`, liquid branch), with its numbers: the page behind
- * saturated ×1.8, blurred 8 dp and bent at the rim by a 12 dp lens, a faint white rim lit at 45°, the
- * charcoal fill at 82 % over it, and a soft shadow under the panel. Popups compose in the window, so
- * the page recording ([LocalAppBackdrop]) reaches them as it does the chrome.
- *
- * Without a recording, or with glass off (setting, Lite graphics), the opaque charcoal panel instead.
+ * [liquidGlass] at an [intensity] of its own, for choosing between them in setup: live even where the app's
+ * own glass is still off.
  */
-fun Modifier.menuGlass(shape: Shape, backdrop: Backdrop?): Modifier {
-    if (backdrop == null || glassOff()) {
-        return shadow(28.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(shape)
-            .background(MenuPanelFill.copy(alpha = 0.96f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.1f), shape)
-    }
-    return drawBackdrop(
-        backdrop = backdrop,
-        shape = { shape },
-        effects = {
-            colorControls(saturation = 1.8f)
-            blur(8.dp.toPx())
-            lens(12.dp.toPx(), 12.dp.toPx())
-        },
-        highlight = {
-            Highlight(
-                width = 0.8.dp,
-                style = com.kyant.backdrop.highlight.HighlightStyle.Default(color = Color.White.copy(alpha = 0.20f), angle = 45f),
-            )
-        },
-        // Android's is 12 % black over a light-leaning page; the desktop app is always dark, so deeper.
-        shadow = { Shadow(radius = 40.dp, offset = androidx.compose.ui.unit.DpOffset(0.dp, 8.dp), color = Color.Black.copy(alpha = 0.45f)) },
-        onDrawBehind = { drawOutline(shape.createOutline(size, layoutDirection, this), MenuFrostBase) },
-        onDrawSurface = { drawRect(MenuPanelFill.copy(alpha = 0.82f)) },
+internal fun Modifier.sampleGlass(shape: Shape, backdrop: Backdrop, intensity: () -> Float, tintAlpha: Float = 0.32f, blurRadius: Dp = 48.dp): Modifier =
+    paneShadow(shape, radius = 14.dp, alpha = 0.34f)
+        .glassPane(backdrop = backdrop, shape = shape, look = { liquidLook(tintAlpha, blurRadius, ExhaleGlassTokens.intensity(intensity())) })
+        .specularRim(shape, curve = { ExhaleGlassTokens.intensity(intensity()) })
+
+private fun androidx.compose.ui.unit.Density.liquidLook(tintAlpha: Float, blurRadius: Dp, curve: GlassIntensity = GlassDial.curve): PaneLook {
+    val frost = blurRadius.toPx() * 0.25f
+    return PaneLook(
+        blur = (frost * curve.blurScale).coerceAtMost(maxOf(ExhaleGlassTokens.MaxBlurDp.dp.toPx(), frost)).let { if (it > 0.5f) it else 0f },
+        vibrant = true,
+        shade = tintAlpha * ShadeShare * curve.tintScale,
+        bend = 14.dp.toPx(),
+        reach = 28.dp.toPx() * curve.refractionScale,
+        deep = true,
     )
 }
 
-/** The Android menu's charcoal (IosMenuMaterial.DarkPanelFill) and the frost laid under the glass. */
-private val MenuPanelFill = Color(0xFF1C1C1E)
-private val MenuFrostBase = Color(0xFF2C2C2E)
+/** What's drawn by [liquidGlass] for a whole row of panes of the same [shape] at once, behind them. */
+internal fun Modifier.liquidGlassParts(parts: GlassParts, shape: Shape, backdrop: Backdrop, tintAlpha: Float, blurRadius: Dp): Modifier =
+    if (glassOff()) this else glassPane(backdrop, shape, parts = parts, look = { liquidLook(tintAlpha, blurRadius) })
 
-/**
- * A flat frosted pane, as macOS draws a sidebar: what's behind is saturated and blurred, then tinted
- * — no lens at the rim, no highlight, no shadow, because the pane is part of the window, not on it.
- */
-fun Modifier.frostedPane(backdrop: Backdrop, tintAlpha: Float = 0.5f, blurRadius: Dp = 64.dp): Modifier {
-    if (glassOff()) return background(Color(0xF0141014))
-    val tint = Color.Black.copy(alpha = tintAlpha)
-    return drawBackdrop(
-        backdrop = backdrop,
-        shape = { FlatShape },
-        effects = {
-            vibrancy()
-            blur(blurRadius.toPx() * 0.25f)
-        },
-        highlight = null,
-        shadow = null,
-        onDrawSurface = { drawRect(tint) },
-    )
-}
+/** One pane of such a row: its shadow and its rim, over glass the row has drawn. */
+internal fun Modifier.liquidGlassPart(part: GlassParts.Part, shape: Shape): Modifier =
+    if (glassOff()) glassPlate(shape, base = Color(0xE6141014))
+    else paneShadow(shape, radius = 14.dp, alpha = 0.34f).onGloballyPositioned { part.at = it }.specularRim(shape)
+
+/** Half the old black tint: the glass already pulls glare in, so the pane stays clear over dark pages. */
+private const val ShadeShare = 0.5f
 
 private val FlatShape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
 
@@ -163,20 +124,21 @@ val SidebarShape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
  * saturated and heavily blurred under a neutral graphite, so the frost reads clean rather than tinted.
  */
 fun Modifier.sidebarGlass(backdrop: Backdrop): Modifier {
-    val rim = border(1.dp, Color.White.copy(alpha = 0.10f), SidebarShape)
-    if (glassOff()) return background(Color(0xF5222224), SidebarShape).then(rim)
-    val tint = Color(0xFF2A2A2D).copy(alpha = 0.46f)
-    return drawBackdrop(
+    if (glassOff()) return background(Color(0xF5222224), SidebarShape).specularRim(SidebarShape, 0.3f)
+    return paneShadow(SidebarShape, radius = 18.dp, alpha = 0.30f).glassPane(
         backdrop = backdrop,
-        shape = { SidebarShape },
-        effects = {
-            vibrancy()
-            blur(40f.dp.toPx())
+        shape = SidebarShape,
+        look = {
+            val curve = GlassDial.curve
+            PaneLook(
+                blur = (40.dp.toPx() * curve.blurScale).coerceIn(10.dp.toPx(), 60.dp.toPx()),
+                vibrant = true,
+                shade = 0.20f * curve.tintScale,
+                bend = 10.dp.toPx(),
+                reach = 18.dp.toPx() * curve.refractionScale,
+            )
         },
-        highlight = null,
-        shadow = { Shadow(radius = 18.dp, color = Color.Black.copy(alpha = 0.32f)) },
-        onDrawSurface = { drawRect(tint) },
-    ).then(rim)
+    ).specularRim(SidebarShape, 0.42f)
 }
 
 /**
@@ -194,12 +156,26 @@ fun Modifier.progressiveBlur(backdrop: Backdrop, featherHeight: Dp, blurRadius: 
                 blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
             )
         }
-        .drawBackdrop(
+        .glassPane(
             backdrop = backdrop,
-            shape = { FlatShape },
-            effects = { blur(blurRadius.toPx()) },
-            highlight = null,
-            shadow = null,
+            shape = FlatShape,
+            look = { PaneLook(blur = blurRadius.toPx()) },
+        )
+
+/** The same blur hung from the top edge, where a page's rows leave the window: strongest there, gone by its foot. */
+fun Modifier.topEdgeBlur(backdrop: Backdrop, blurRadius: Dp = 9.dp): Modifier = if (glassOff()) this else
+    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(
+                Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black.copy(alpha = 0.85f), 1f to Color.Transparent),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+            )
+        }
+        .glassPane(
+            backdrop = backdrop,
+            shape = FlatShape,
+            look = { PaneLook(blur = blurRadius.toPx()) },
         )
 
 /**

@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui
@@ -263,9 +262,14 @@ fun FluidArtwork(url: String?, modifier: Modifier = Modifier, brightness: Float 
 
     // Field time, in seconds. Advanced once per displayed frame while running; read while drawing.
     val clock = remember { mutableFloatStateOf(0f) }
+    val window = LocalWindowAway.current
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
+            if (window.now) {
+                window.awaitBack()
+                last = 0L
+            }
             if (!running || (holdWhileBusy && UiMotion.busy)) {
                 last = 0L
                 delay(50L)

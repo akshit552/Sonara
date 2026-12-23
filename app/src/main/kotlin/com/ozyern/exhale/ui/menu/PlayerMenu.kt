@@ -8,11 +8,9 @@ package com.ozyern.exhale.ui.menu
 import com.ozyern.exhale.ui.component.DownloadRingIcon
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.component.menuBottomInset
 import android.content.Context
 import android.content.res.Configuration
 import android.widget.Toast
-import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.composables.sfsymbols.SfSymbols
 import com.composables.sfsymbols.monochrome.SFGaugeWithNeedle
@@ -23,20 +21,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.ozyern.exhale.ui.component.shapes.ContinuousCapsule
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
@@ -101,7 +94,9 @@ import com.ozyern.exhale.core.AudioDeviceMenu
 import com.ozyern.exhale.ui.component.BottomSheetState
 import com.ozyern.exhale.ui.component.ListDialog
 import com.ozyern.exhale.ui.component.IosMenuGroup
+import com.ozyern.exhale.ui.component.MenuList
 import com.ozyern.exhale.ui.component.IosMenuItemData
+import com.ozyern.exhale.ui.component.MenuPlace
 import com.ozyern.exhale.ui.component.NewAction
 import com.ozyern.exhale.ui.component.NewActionGrid
 import com.ozyern.exhale.constants.EnableSaavnStreamingKey
@@ -228,23 +223,13 @@ fun PlayerMenu(
         )
     }
 
-    Spacer(modifier = Modifier.height(20.dp))
-
-    HorizontalDivider()
-
-    Spacer(modifier = Modifier.height(12.dp))
+    // The grabber already sits above: the quick actions start right under it.
+    Spacer(modifier = Modifier.height(4.dp))
 
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
-    LazyColumn(
-        contentPadding = PaddingValues(
-            start = 0.dp,
-            top = 0.dp,
-            end = 0.dp,
-            bottom = 8.dp + menuBottomInset(),
-        ),
-    ) {
+    MenuList {
         item {
             val startingRadioText = stringResource(R.string.starting_radio)
             NewActionGrid(
@@ -252,7 +237,7 @@ fun PlayerMenu(
                     if (!isListenTogetherGuest && !mediaMetadata.isLocalFile) {
                         NewAction(
                             icon = {
-                                SymbolIcon(symbol = sf("dot.radiowaves.left.and.right"), contentDescription = null, size = 32.dp)
+                                SymbolIcon(symbol = sf("dot.radiowaves.left.and.right"), contentDescription = null, size = 22.dp)
                             },
                             text = stringResource(R.string.start_an_radio),
                             onClick = {
@@ -264,16 +249,18 @@ fun PlayerMenu(
                     } else null,
                     NewAction(
                         icon = {
-                            SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null, size = 32.dp)
+                            SymbolIcon(symbol = sf("text.badge.plus"), contentDescription = null, size = 22.dp)
                         },
-                        text = stringResource(R.string.add_to_an_playlist),
+                        text = stringResource(R.string.add_to_playlist),
+                        place = MenuPlace.Playlist,
                         onClick = { showChoosePlaylistDialog = true }
                     ),
                     if (mediaMetadata.isLocalFile) null else NewAction(
                         icon = {
-                            SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 32.dp)
+                            SymbolIcon(symbol = sf("square.and.arrow.up"), contentDescription = null, size = 22.dp)
                         },
                         text = stringResource(R.string.share),
+                        place = MenuPlace.Share,
                         onClick = {
                             val intent = android.content.Intent().apply {
                                 action = android.content.Intent.ACTION_SEND
@@ -289,7 +276,8 @@ fun PlayerMenu(
                     )
                 ),
                 columns = if (isListenTogetherGuest) 2 else 3,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)
+                compact = true,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
             )
         }
 
@@ -300,14 +288,6 @@ fun PlayerMenu(
                     add(
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.retry_stream)) },
-                            description = {
-                                Text(
-                                    text = if (saavnEnabled)
-                                        stringResource(R.string.retry_stream_desc_saavn)
-                                    else
-                                        stringResource(R.string.retry_stream_desc_yt)
-                                )
-                            },
                             icon = {
                                 SymbolIcon(symbol = sf("arrow.counterclockwise"), contentDescription = null, size = 24.dp)
                             },
@@ -325,6 +305,7 @@ fun PlayerMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.view_artist)) },
+                                place = MenuPlace.Artist,
                                 description = {
                                     Text(
                                         text = mediaMetadata.artists.joinToString { it.name },
@@ -372,6 +353,7 @@ fun PlayerMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.view_album)) },
+                                place = MenuPlace.Album,
                                 description = {
                                     Text(
                                         text = mediaMetadata.album.title,
@@ -418,7 +400,6 @@ fun PlayerMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         if (!mediaMetadata.isLocalFile) item {
             IosMenuGroup(
@@ -492,7 +473,6 @@ fun PlayerMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {
             IosMenuGroup(
@@ -522,7 +502,7 @@ fun PlayerMenu(
                                     }
                                 }
                             },
-                            onClick = { onDismiss(); navController.navigate("listen_together/party") }
+                            onClick = { onDismiss(); navController.navigate("listen_together/party"); playerBottomSheetState.collapseSoft() }
                         )
                     )
                     if (isListenTogetherGuest) {
@@ -543,7 +523,6 @@ fun PlayerMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
 
         item {
             IosMenuGroup(
@@ -551,7 +530,6 @@ fun PlayerMenu(
                     add(
                         IosMenuItemData(
                             title = { Text(text = stringResource(R.string.details)) },
-                            description = { Text(text = stringResource(R.string.details_desc)) },
                             icon = {
                                 SymbolIcon(symbol = sf("info.circle"), contentDescription = null, size = 24.dp)
                             },
@@ -566,12 +544,12 @@ fun PlayerMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.equalizer)) },
-                                description = { Text(text = stringResource(R.string.equalizer_desc)) },
                                 icon = {
                                     SymbolIcon(symbol = sf("slider.vertical.3"), contentDescription = null, size = 24.dp)
                                 },
                                 onClick = {
                                     navController.navigate("settings/equalizer")
+                                    playerBottomSheetState.collapseSoft()
                                     onDismiss()
                                 }
                             )
@@ -579,7 +557,6 @@ fun PlayerMenu(
                         add(
                             IosMenuItemData(
                                 title = { Text(text = stringResource(R.string.advanced)) },
-                                description = { Text(text = stringResource(R.string.advanced_desc)) },
                                 icon = {
                                     SymbolIcon(symbol = sf("slider.horizontal.3"), contentDescription = null, size = 24.dp)
                                 },
@@ -850,7 +827,6 @@ fun ListenTogetherDialog(
                 }
             }
             
-            item { Spacer(modifier = Modifier.height(12.dp)) }
             
             item {
                 Surface(
@@ -890,7 +866,6 @@ fun ListenTogetherDialog(
                 }
             }
             
-            item { Spacer(modifier = Modifier.height(8.dp)) }
             
             item {
                 Surface(
@@ -933,7 +908,6 @@ fun ListenTogetherDialog(
                 }
             }
             
-            item { Spacer(modifier = Modifier.height(8.dp)) }
             
             item {
                 Surface(
@@ -978,7 +952,6 @@ fun ListenTogetherDialog(
                 }
             }
             
-            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
         return
     }
@@ -1151,7 +1124,6 @@ fun ListenTogetherDialog(
             }
         }
         
-        item { Spacer(modifier = Modifier.height(12.dp)) }
         
         if (connectionState == ConnectionState.CONNECTED && !isInRoom) {
             item {
@@ -1241,7 +1213,6 @@ fun ListenTogetherDialog(
                     }
                 }
                 
-                item { Spacer(modifier = Modifier.height(16.dp)) }
                 
                 // Connected users - horizontal layout
                 val connectedUsers = room.users.filter { it.isConnected }

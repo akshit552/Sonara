@@ -1,11 +1,13 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui
 
+import com.ozyern.exhale.innertube.models.SongItem
+import com.ozyern.exhale.desktop.data.ThemeDoomsday
+import com.ozyern.exhale.desktop.data.ThemeDefault
 import com.ozyern.exhale.desktop.ui.library.LibrarySectionScreen
 import com.ozyern.exhale.desktop.ui.library.LibrarySection
 import androidx.compose.animation.AnimatedContent
@@ -38,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -78,6 +81,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -85,6 +89,7 @@ import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -92,6 +97,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -112,9 +118,11 @@ import com.ozyern.exhale.desktop.data.LocalSettings
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.ui.account.DiscordLoginWindow
 import com.ozyern.exhale.desktop.ui.account.SignInWindow
+import com.ozyern.exhale.desktop.ui.floating.MiniPlayer
 import com.ozyern.exhale.desktop.ui.glass.LocalAppBackdrop
 import com.ozyern.exhale.desktop.ui.glass.PageBackdropHost
 import com.ozyern.exhale.desktop.ui.glass.recordBackdrop
+import com.ozyern.exhale.desktop.ui.glass.topEdgeBlur
 import com.ozyern.exhale.desktop.data.Graphics
 import com.ozyern.exhale.desktop.ui.home.ChromeInsets
 import com.ozyern.exhale.desktop.ui.home.HomeFeed
@@ -126,15 +134,20 @@ import com.ozyern.exhale.desktop.ui.onboarding.OnboardingScreen
 import com.ozyern.exhale.desktop.ui.pages.AlbumScreen
 import com.ozyern.exhale.desktop.ui.pages.ArtistItemsScreen
 import com.ozyern.exhale.desktop.ui.pages.ArtistScreen
-import com.ozyern.exhale.desktop.ui.pages.DownloadedPlaylistScreen
 import com.ozyern.exhale.desktop.ui.pages.FlacReleaseScreen
 import com.ozyern.exhale.desktop.ui.pages.FlacScreen
 import com.ozyern.exhale.desktop.ui.pages.PlaylistScreen
 import com.ozyern.exhale.desktop.ui.pages.SoundChemScreen
+import com.ozyern.exhale.desktop.ui.player.CoverFlight
+import com.ozyern.exhale.desktop.ui.player.CoverPlateState
+import com.ozyern.exhale.desktop.ui.player.CoverPlates
 import com.ozyern.exhale.desktop.ui.player.FullPlayer
+import com.ozyern.exhale.desktop.ui.player.fullBleedCover
 import com.ozyern.exhale.desktop.ui.player.LocalPlayerReveal
 import com.ozyern.exhale.desktop.ui.player.PlayerPanel
 import com.ozyern.exhale.desktop.ui.player.VideoSurfaceHost
+import com.ozyern.exhale.desktop.ui.search.QuickAction
+import com.ozyern.exhale.desktop.ui.search.QuickSearch
 import com.ozyern.exhale.desktop.ui.search.SearchModel
 import com.ozyern.exhale.desktop.ui.search.SearchScreen
 import com.ozyern.exhale.desktop.ui.settings.SettingsScreen
@@ -168,11 +181,15 @@ object AppShortcuts {
     /** A page's own shortcuts (Settings' Ctrl+F), tried before the app-wide ones. */
     @Volatile var overlay: ((KeyEvent) -> Boolean)? = null
 
-    /**
-     * Plain keys — Space, N, M — for when nothing on screen has used them. A text field doesn't consume
-     * the keys it types on this platform, so fields say when they hold focus and these stand down.
-     */
-    @Volatile var plain: ((KeyEvent) -> Boolean)? = null
+    /** Carries out a command anywhere in the app; false when there is nothing for it to act on. */
+    @Volatile internal var run: ((Command) -> Boolean)? = null
+
+    /** The open player's own say in a command, before the app's, and whether it is a picture being watched. */
+    @Volatile internal var player: ((Command) -> Boolean)? = null
+    @Volatile internal var watching: Boolean = false
+
+    /** Set while Settings is listening for a new shortcut: every key goes there and nowhere else. */
+    @Volatile internal var capture: ((KeyEvent) -> Unit)? = null
 
     private val fieldsFocused = java.util.concurrent.ConcurrentHashMap.newKeySet<Any>()
 
@@ -208,16 +225,42 @@ object AppShortcuts {
         return true
     }
 
+    /** An open menu or card has the keys first: Escape puts it away. */
+    @Volatile var modal: ((KeyEvent) -> Boolean)? = null
+
+    /** Before anything on screen sees the key. */
     fun dispatch(event: KeyEvent): Boolean {
-        if (event.key == Key.Spacebar && !event.isAltPressed && !event.isCtrlPressed && !event.isMetaPressed &&
-            (event.type == KeyEventType.KeyDown || event.type == KeyEventType.KeyUp)
-        ) {
-            return onSpace(event.type == KeyEventType.KeyDown) { plain?.invoke(event) }
+        capture?.let {
+            it(event)
+            return true
         }
-        return overlay?.invoke(event) == true || handler?.invoke(event) == true
+        if (modal?.invoke(event) == true) return true
+        val chord = Chord.of(event)
+        val down = event.type == KeyEventType.KeyDown
+        if (event.key == Key.Spacebar && (down || event.type == KeyEventType.KeyUp) && KeyMap.usable(event)) {
+            val command = command(chord)
+            if (command != null) return onSpace(down) { perform(command) }
+        }
+        if (overlay?.invoke(event) == true) return true
+        if (!down) return false
+        if (handler?.invoke(event) == true) return true
+        // The open player's keys come before whatever was clicked last in it; a page's lists keep theirs.
+        if (chord.whileTyping || player != null && !typing) return command(chord)?.let(::perform) == true
+        return false
     }
 
-    fun dispatchPlain(event: KeyEvent): Boolean = !typing && plain?.invoke(event) == true
+    /** After it, for a key nothing on screen had a use for. */
+    fun dispatchPlain(event: KeyEvent): Boolean {
+        if (typing || modal != null || event.type != KeyEventType.KeyDown) return false
+        return command(Chord.of(event))?.let(::perform) == true
+    }
+
+    private fun command(chord: Chord): Command? = KeyMap.find(
+        chord,
+        listOfNotNull(KeyScope.Video.takeIf { watching && player != null }, KeyScope.Player.takeIf { player != null }, KeyScope.Anywhere),
+    )
+
+    private fun perform(command: Command): Boolean = player?.invoke(command) == true || run?.invoke(command) == true
 }
 
 /**
@@ -246,7 +289,6 @@ private sealed class Route(val key: String) {
     data class Artist(val browseId: String, val name: String?, val thumbnail: String?) : Route("artist:$browseId")
     data class Album(val browseId: String, val title: String?, val thumbnail: String?, val shared: String?) : Route("album:$browseId")
     data class Playlist(val playlistId: String, val title: String?, val thumbnail: String?, val shared: String?) : Route("playlist:$playlistId")
-    data class DownloadedPlaylist(val playlistId: String, val title: String?, val thumbnail: String?, val shared: String?) : Route("downloaded-playlist:$playlistId")
     data class ArtistItems(val browseId: String, val params: String?, val title: String) : Route("artist-items:$browseId:$params")
     data object SoundChem : Route("sound-chem")
     /** A page behind one of the sidebar's library rows: New, Radio, Songs, Albums, All Playlists… */
@@ -266,6 +308,36 @@ private val WideDockMinWidth = 1040.dp
 /** ColorOS 17's page springs: a hair under critical, so a page lands soft with no visible bounce. */
 private val ColorOsPageSpring = spring<Float>(dampingRatio = 0.92f, stiffness = 340f)
 private val ColorOsSlideSpring = spring<IntOffset>(dampingRatio = 0.92f, stiffness = 340f, visibilityThreshold = IntOffset(1, 1))
+
+private const val LastPageKey = "last_page"
+private const val PartSeparator = '\u001F'
+
+/** The page as one line for the settings file; null for the ones that make no sense to come back to. */
+private fun Route.saved(): String? = when (this) {
+    is Route.Artist -> listOf("artist", browseId, name.orEmpty(), thumbnail.orEmpty())
+    is Route.Album -> listOf("album", browseId, title.orEmpty(), thumbnail.orEmpty())
+    is Route.Playlist -> listOf("playlist", playlistId, title.orEmpty(), thumbnail.orEmpty())
+    is Route.Collection -> listOf("section", section.name)
+    Route.Home, Route.Mood, Route.Library, Route.Search, Route.Flac -> listOf(key)
+    else -> null
+}?.joinToString(PartSeparator.toString())
+
+/** The pages to start on when Exhale opens where it was left, Home underneath so back leads somewhere. */
+private fun lastStack(): List<Route> {
+    val parts = DesktopPrefs.raw(LastPageKey)?.split(PartSeparator).orEmpty()
+    fun part(i: Int) = parts.getOrNull(i)?.takeIf { it.isNotEmpty() }
+    val id = part(1)
+    return when (part(0)) {
+        "artist" -> id?.let { listOf(Route.Home, Route.Artist(it, part(2), part(3))) }
+        "album" -> id?.let { listOf(Route.Home, Route.Album(it, part(2), part(3), null)) }
+        "playlist" -> id?.let { listOf(Route.Home, Route.Playlist(it, part(2), part(3), null)) }
+        "section" -> LibrarySection.entries.firstOrNull { it.name == id }?.let { listOf(Route.Collection(it)) }
+        else -> listOf(Route.Mood, Route.Library, Route.Search, Route.Flac).firstOrNull { it.key == part(0) }?.let(::listOf)
+    } ?: listOf(Route.Home)
+}
+
+private fun initialStack(): List<Route> =
+    if (System.getenv("EXHALE_START") == null && AppSettings.current.defaultTab == "LAST") lastStack() else listOf(initialRoute())
 
 // Development aid: EXHALE_START=search (or any default tab) starts there, whatever Settings says.
 private fun initialRoute(): Route = when (val start = (System.getenv("EXHALE_START") ?: AppSettings.current.defaultTab).uppercase()) {
@@ -298,7 +370,7 @@ fun ExhaleApp(player: DesktopPlayer) {
     val search = remember { SearchModel(scope) }
     val searchFocus = remember { FocusRequester() }
 
-    var stack by remember { mutableStateOf(listOf(initialRoute())) }
+    var stack by remember { mutableStateOf(initialStack()) }
     // The Library section the sidebar last opened: Recently Played, Artists or Stations.
     var libraryTab by remember { mutableIntStateOf(0) }
     var navKind by remember { mutableStateOf(NavKind.Tab) }
@@ -337,9 +409,14 @@ fun ExhaleApp(player: DesktopPlayer) {
     }
 
     LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { com.ozyern.exhale.desktop.StartupTrace.mark("app shell first frame") }
+        com.ozyern.exhale.desktop.EarlyStart.shellDrawn()
+    }
+    LaunchedEffect(Unit) {
         // The saved session is checked before Home asks for anything with it: a dead one would fail
         // the whole page.
-        AccountSession.verifySaved()
+        com.ozyern.exhale.desktop.StartupTrace.timed("verify saved session") { AccountSession.verifySaved() }
+        com.ozyern.exhale.desktop.StartupTrace.mark("home feed requested")
         if (DesktopPrefs.onboardingCompleted) reloadHome(force = false)
     }
 
@@ -354,6 +431,29 @@ fun ExhaleApp(player: DesktopPlayer) {
     }
 
     if (discordLogin) DiscordLoginWindow(onClose = { discordLogin = false })
+
+    val setupOpen by com.ozyern.exhale.desktop.ui.setup.SetupLaunch.open.collectAsState()
+    if (setupOpen) {
+        SideEffect {
+            ChromeNav.back = null
+            ChromeNav.sidebarToggle = null
+            ChromeNav.sidebarEnd = 0.dp
+        }
+        // Under the caption too: the setup's ground runs to the top of the window, as Windows' own does.
+        Box(Modifier.fillMaxSize()) {
+            com.ozyern.exhale.desktop.ui.setup.SetupScreen(
+                player = player,
+                // What every source needs before its first request: YouTube's visitor id and language.
+                warmUp = { withContext(Dispatchers.IO) { ContentLocale.ensureVisitorData() } },
+                onDone = {
+                    ChromeNav.lightCaption = false
+                    com.ozyern.exhale.desktop.ui.setup.SetupLaunch.close()
+                    if (DesktopPrefs.onboardingCompleted) reloadHome(force = true)
+                },
+            )
+        }
+        return
+    }
 
     if (onboarding || editingTaste) {
         SideEffect {
@@ -399,9 +499,9 @@ fun ExhaleApp(player: DesktopPlayer) {
     val saveable = rememberSaveableStateHolder()
     val density = LocalDensity.current
 
-    // The dock / mini player bar hides downward while scrolling down and returns when scrolling back up.
+    // The dock folds while you scroll down through a page and opens again the moment you scroll back.
     var dockCollapsed by remember { mutableStateOf(false) }
-    val collapseThreshold = with(density) { 20.dp.toPx() }
+    val collapseThreshold = with(density) { 28.dp.toPx() }
     val dockScroll = remember(collapseThreshold) {
         object : NestedScrollConnection {
             private var travel = 0f
@@ -421,35 +521,65 @@ fun ExhaleApp(player: DesktopPlayer) {
         }
     }
     val route = stack.last()
-    LaunchedEffect(route) { dockCollapsed = false }
+    LaunchedEffect(Unit) {
+        // Home says for itself when it has something to show; setup and every other page draw at once.
+        if (route != Route.Home || !DesktopPrefs.onboardingCompleted) com.ozyern.exhale.desktop.EarlyStart.ready()
+    }
+    LaunchedEffect(route) {
+        dockCollapsed = false
+        route.saved()?.let { DesktopPrefs.putAll(mapOf(LastPageKey to it)) }
+    }
 
     // The player grows out of the dock (the Android Dynamic Island morph) and shrinks back into it;
     // on wide windows the cover flies between the dock and the player as it does.
     var playerOpen by remember { mutableStateOf(false) }
     var requestedPanel by remember { mutableStateOf(PlayerPanel.None) }
+    var requestedStage by remember { mutableStateOf(false) }
     var pillBounds by remember { mutableStateOf<Rect?>(null) }
     var islandBounds by remember { mutableStateOf<Rect?>(null) }
     var dockArtBounds by remember { mutableStateOf<Rect?>(null) }
     var playerArtBounds by remember { mutableStateOf<Rect?>(null) }
     var rootHeight by remember { mutableFloatStateOf(1f) }
     val morph = remember { Animatable(0f) }
+    // The cover to fly, where the player is that cover and the dock is showing it. Settled as the player
+    // sets off, so one turned back halfway goes back the way it came.
+    val flight = remember { CoverPlateState() }
+    val flightWarmth = remember { CoverPlateState() }
     LaunchedEffect(playerOpen) {
-        val reduced = AppSettings.current.reducedMotion
-        if (playerOpen) morph.animateTo(1f, if (reduced) tween(160) else PlayerOpenSpring)
+        val now = AppSettings.current
+        val reduced = now.reducedMotion
+        val song = player.state.value.current
+        if (morph.value < 0.001f || morph.value > 0.999f) {
+            val flown = song?.takeIf { now.fullBleedCover() && !reduced && !player.videoMode.value }?.let {
+                // A moving cover is often another edition of it, and the one the player is left showing.
+                (if (!playerOpen && now.motionCovers) CoverPlates.cached("motion:${it.id}") else null) ?: CoverPlates.cached(it.thumbnail)
+                    // A song only just put on: it flies as the dock has it, and the full cover takes over on the way.
+                    ?: CoverPlates.standIn(it.thumbnail).also { stand ->
+                        scope.launch { CoverPlates.load(it.thumbnail)?.let { plate -> if (flight.current === stand) flight.show(plate, fade = 200) } }
+                    }
+            }
+            flight.put(flown)
+        }
+        if (playerOpen) morph.animateTo(1f, if (reduced) tween(160) else if (flight.current != null) CoverFlightSpring else PlayerOpenSpring)
         else morph.animateTo(0f, if (reduced) tween(140) else PlayerCloseSpring)
     }
     LaunchedEffect(hasSong) { if (!hasSong) playerOpen = false }
-    LaunchedEffect(playerOpen) { if (!playerOpen) dockCollapsed = false }
     val playerShown by remember { derivedStateOf { playerOpen || morph.value > 0.001f } }
     // The player fills the window: whatever animates behind it can stop.
     val playerCovering by remember { derivedStateOf { morph.value >= 0.999f } }
+    // Asked in the draw of the page and the dock, so each is a yes or no that changes once, not a place in the
+    // animation: that had the whole page laid down again on every frame of it. The flying cover's own ground
+    // hides them well before it lands.
+    val pageHidden by remember { derivedStateOf { morph.value >= if (flight.current != null) CoverFlight.GroundSolid else 0.999f } }
+    val dockHidden by remember { derivedStateOf { morph.value >= if (flight.current != null) CoverFlight.GroundSolid else 0.3f } }
     // The player comes alive — its clocks, lookups and live readouts — as the open lands, not on its first
     // frame: waking it all at once in the middle of the morph was most of the first open's stall.
     // On the way down it stays alive until it's gone, so a closing player doesn't reset under the fold.
-    val playerSettled by remember { derivedStateOf { if (playerOpen) morph.value >= 0.85f else morph.value > 0.001f } }
+    val playerSettled by remember { derivedStateOf { if (playerOpen) morph.value >= 0.985f else morph.value > 0.001f } }
 
-    fun openPlayer(panel: PlayerPanel) {
+    fun openPlayer(panel: PlayerPanel, immersive: Boolean = false) {
         requestedPanel = panel
+        requestedStage = immersive
         playerOpen = true
     }
 
@@ -470,10 +600,6 @@ fun ExhaleApp(player: DesktopPlayer) {
             openPlaylist = { id, title, thumbnail ->
                 playerOpen = false
                 push(Route.Playlist(id, title, thumbnail, SharedArt.take()))
-            },
-            openDownloadedPlaylist = { id, title, thumbnail ->
-                playerOpen = false
-                push(Route.DownloadedPlaylist(id, title, thumbnail, SharedArt.take()))
             },
             openArtistItems = { endpoint, title -> push(Route.ArtistItems(endpoint.browseId, endpoint.params, title)) },
             openSoundChem = {
@@ -509,7 +635,7 @@ fun ExhaleApp(player: DesktopPlayer) {
         if (item != null) navigator.open(item, player)
     }
 
-    // Development aid: EXHALE_PLAYER=open (or lyrics / queue) opens the full player once a song is loaded.
+    // Development aid: EXHALE_PLAYER=open (or lyrics / queue / artist) opens the full player once a song is loaded.
     LaunchedEffect(hasSong) {
         val want = System.getenv("EXHALE_PLAYER")?.lowercase() ?: return@LaunchedEffect
         if (!hasSong) return@LaunchedEffect
@@ -518,15 +644,35 @@ fun ExhaleApp(player: DesktopPlayer) {
             when (want) {
                 "lyrics" -> PlayerPanel.Lyrics
                 "queue" -> PlayerPanel.Queue
+                "artist" -> PlayerPanel.Artist
                 else -> PlayerPanel.None
             },
         )
     }
 
+    // Development aid: EXHALE_AUTOPLAY=1 starts the restored queue on launch, and EXHALE_AUTOSKIP=<seconds>
+    // then moves on a song at that interval. Measures playback and memory across track changes without
+    // pressing media keys, which would reach every other player on the PC too.
+    LaunchedEffect(Unit) {
+        if (System.getenv("EXHALE_AUTOPLAY") != "1") return@LaunchedEffect
+        player.togglePlayPause()
+        val every = System.getenv("EXHALE_AUTOSKIP")?.toLongOrNull()?.takeIf { it > 0 } ?: return@LaunchedEffect
+        while (true) {
+            delay(every * 1_000)
+            player.next()
+        }
+    }
+
+    BenchAction("play") {
+        home.page?.sections.orEmpty().firstNotNullOfOrNull { section -> section.items.filterIsInstance<SongItem>().takeIf { it.isNotEmpty() } }?.let { player.play(it, 0) }
+    }
+    BenchAction("doomsday") { AppSettings.update { it.copy(theme = if (it.doomsday) ThemeDefault else ThemeDoomsday) } }
     BenchRunner(
         openArtist = {
             val artist = DesktopPrefs.artists.value.firstOrNull()
+            val playing = player.state.value.current?.artists?.firstOrNull()
             if (artist != null) navigator.openArtist(artist.id, artist.name, artist.thumbnail)
+            else playing?.id?.let { navigator.openArtist(it, playing.name, null) }
         },
         back = { pop() },
         openPlayer = { openPlayer(PlayerPanel.None) },
@@ -555,8 +701,12 @@ fun ExhaleApp(player: DesktopPlayer) {
         }
     }
 
-    CompositionLocalProvider(LocalNavigator provides navigator, LocalDesktopPlayer provides player) {
-    BoxWithConstraints(Modifier.fillMaxSize().onSizeChanged { rootHeight = it.height.toFloat().coerceAtLeast(1f) }) {
+    CompositionLocalProvider(LocalNavigator provides navigator) {
+    ItemMenuHost(player) {
+    BoxWithConstraints(Modifier.fillMaxSize().onSizeChanged {
+        rootHeight = it.height.toFloat().coerceAtLeast(1f)
+        UiMotion.touched()
+    }) {
         val wide = maxWidth >= WideDockMinWidth
         val latestWide by rememberUpdatedState(wide)
 
@@ -565,53 +715,99 @@ fun ExhaleApp(player: DesktopPlayer) {
             if (latestWide) runCatching { searchFocus.requestFocus() }
         }
 
+        var quickSearch by remember { mutableStateOf(false) }
+        var shortcuts by remember { mutableStateOf(false) }
+        val quickActions = remember {
+            fun page(title: String, icon: ImageVector, route: Route) = QuickAction(title, icon) {
+                playerOpen = false
+                selectRoot(route)
+            }
+            listOf(
+                page("Home", NavIcons.Home, Route.Home),
+                page("New", NavIcons.New, Route.Collection(LibrarySection.New)),
+                page("Downloads", NavIcons.Download, Route.Collection(LibrarySection.Downloads)),
+                page("Favorite Songs", NavIcons.Star, Route.Collection(LibrarySection.Favorites)),
+                page("FLAC Store", NavIcons.HighQuality, Route.Flac),
+                page("Settings", NavIcons.Settings, Route.Settings),
+                QuickAction("Mini player", NavIcons.Split, KeyMap.keys(Command.MiniPlayer).firstOrNull()?.caps.orEmpty(), MiniPlayer::toggle),
+                QuickAction("Keyboard shortcuts", NavIcons.Keyboard, KeyMap.keys(Command.ShowKeys).firstOrNull()?.caps.orEmpty()) { shortcuts = true },
+            )
+        }
+        QuickSearch(
+            open = quickSearch,
+            player = player,
+            actions = quickActions,
+            onOpen = { navigator.open(it, player) },
+            onSearchPage = {
+                playerOpen = false
+                openSearch()
+                search.search(it)
+            },
+            onDismiss = { quickSearch = false },
+        )
+        ShortcutsSheet(shortcuts, onDismiss = { shortcuts = false })
+
         val windowState = LocalWindowState.current
         DisposableEffect(Unit) {
             AppShortcuts.handler = handler@{ event ->
-                if (event.type != KeyEventType.KeyDown) return@handler false
-                when {
-                    event.key == Key.F11 && windowState != null -> {
-                        windowState.placement =
-                            if (windowState.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen
-                        true
-                    }
-                    event.key == Key.MediaPlayPause -> { player.togglePlayPause(); true }
-                    event.key == Key.MediaNext -> { player.next(); true }
-                    event.key == Key.MediaPrevious -> { player.previous(); true }
-                    event.isCtrlPressed && (event.key == Key.F || event.key == Key.K) -> { openSearch(); true }
-                    event.isCtrlPressed && event.key == Key.P -> { player.togglePlayPause(); true }
-                    // The Music app's Ctrl-Cmd-S: show or hide the sidebar.
-                    event.isCtrlPressed && event.isAltPressed && event.key == Key.S && latestWide -> {
-                        DesktopPrefs.updateSidebar { it.copy(hidden = !it.hidden) }
-                        true
-                    }
-                    event.isCtrlPressed && event.key == Key.L && player.state.value.current != null -> { openPlayer(PlayerPanel.Lyrics); true }
-                    else -> false
-                }
-            }
-            // Reached only when no field wanted the key, so these need no modifier.
-            AppShortcuts.plain = plain@{ event ->
-                if (event.type != KeyEventType.KeyDown) return@plain false
-                val hasSong = player.state.value.current != null
                 when (event.key) {
-                    Key.Spacebar, Key.K -> if (hasSong) { player.togglePlayPause(); true } else false
-                    Key.N -> if (hasSong) { player.next(); true } else false
-                    Key.P -> if (hasSong) { player.previous(); true } else false
-                    Key.DirectionRight -> if (hasSong) { player.seekBy(AppSettings.current.seekStepSeconds.toDouble()); true } else false
-                    Key.DirectionLeft -> if (hasSong) { player.seekBy(-AppSettings.current.seekStepSeconds.toDouble()); true } else false
-                    Key.L -> if (hasSong) { openPlayer(PlayerPanel.Lyrics); true } else false
-                    Key.Q -> if (hasSong) { openPlayer(PlayerPanel.Queue); true } else false
-                    Key.M -> { player.toggleMute(); true }
-                    Key.S -> { player.toggleShuffle(); true }
-                    Key.Equals, Key.Plus -> { player.setVolume((player.state.value.volume + 5).coerceAtMost(100)); true }
-                    Key.Minus -> { player.setVolume((player.state.value.volume - 5).coerceAtLeast(0)); true }
-                    Key.Slash -> { openSearch(); true }
-                    else -> false
+                    Key.MediaPlayPause -> player.togglePlayPause()
+                    Key.MediaNext -> player.next()
+                    Key.MediaPrevious -> player.previous()
+                    else -> return@handler false
                 }
+                true
+            }
+            AppShortcuts.run = run@{ command ->
+                val song = player.state.value.current
+                when (command) {
+                    Command.Fullscreen -> windowState?.let {
+                        it.placement = if (it.placement == WindowPlacement.Fullscreen) WindowPlacement.Floating else WindowPlacement.Fullscreen
+                    }
+                    Command.QuickSearch -> quickSearch = true
+                    Command.Search -> openSearch()
+                    Command.ShowKeys -> shortcuts = !shortcuts
+                    Command.MiniPlayer -> MiniPlayer.toggle()
+                    Command.GoHome -> { playerOpen = false; selectRoot(Route.Home) }
+                    Command.GoLibrary -> { playerOpen = false; selectRoot(Route.Library) }
+                    Command.OpenSettings -> { playerOpen = false; if (stack.last() != Route.Settings) push(Route.Settings) }
+                    Command.Sidebar -> if (latestWide) DesktopPrefs.updateSidebar { it.copy(hidden = !it.hidden) } else return@run false
+                    Command.Mute -> player.toggleMute()
+                    Command.Shuffle -> player.toggleShuffle()
+                    Command.Repeat -> player.cycleRepeat()
+                    Command.VolumeUp, Command.VideoLouder -> player.setVolume((player.state.value.volume + 5).coerceAtMost(100))
+                    Command.VolumeDown, Command.VideoQuieter -> player.setVolume((player.state.value.volume - 5).coerceAtLeast(0))
+                    Command.Faster, Command.Slower -> AppSettings.update {
+                        it.copy(playbackSpeed = ((it.playbackSpeed * 4).roundToInt() + if (command == Command.Faster) 1 else -1).coerceIn(2, 8) / 4f)
+                    }
+                    else -> {
+                        if (song == null) return@run false
+                        when (command) {
+                            Command.PlayPause -> player.togglePlayPause()
+                            Command.Next -> player.next()
+                            Command.Previous -> player.previous()
+                            Command.SeekForward -> player.seekBy(AppSettings.current.seekStepSeconds.toDouble())
+                            Command.SeekBack -> player.seekBy(-AppSettings.current.seekStepSeconds.toDouble())
+                            Command.Restart -> player.seekTo(0.0)
+                            Command.Like -> DesktopPrefs.toggleFavorite(song)
+                            Command.OpenPlayer -> if (playerOpen) playerOpen = false else openPlayer(PlayerPanel.None)
+                            Command.OpenLyrics -> openPlayer(PlayerPanel.Lyrics)
+                            Command.OpenStage -> openPlayer(PlayerPanel.None, immersive = true)
+                            Command.OpenQueue -> openPlayer(PlayerPanel.Queue)
+                            Command.WatchVideo -> if (player.videoMode.value) player.setVideoMode(false) else {
+                                if (!player.videoAvailable.value) return@run false
+                                player.setVideoMode(true)
+                                openPlayer(PlayerPanel.None)
+                            }
+                            else -> return@run false
+                        }
+                    }
+                }
+                true
             }
             onDispose {
                 AppShortcuts.handler = null
-                AppShortcuts.plain = null
+                AppShortcuts.run = null
             }
         }
 
@@ -658,7 +854,7 @@ fun ExhaleApp(player: DesktopPlayer) {
         // where nothing of them shows and no click reaches them. A page's first draw — its code compiled,
         // its icons parsed and rasterised, its text shaped for the first time — cost a 100–400 ms freeze
         // on its first open; this pays it while nobody is waiting, one page at a time, and only while
-        // nothing is scrolling or changing page.
+        // nothing is moving and no hand is on the mouse or keyboard: a click that met one waited for it.
         var warming by remember { mutableStateOf<Route?>(null) }
         var warmingPlayer by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
@@ -680,14 +876,18 @@ fun ExhaleApp(player: DesktopPlayer) {
             // blur, lyrics and artwork layers on the spot. Drawn once, fully grown and all but
             // transparent, while nobody is waiting.
             if (player.state.value.current != null) {
-                while (UiMotion.busy) delay(400)
+                UiMotion.awaitIdle()
+                // The cover's flight too: its shaders were otherwise met in the first frames of the first open.
+                player.state.value.current?.takeIf { AppSettings.current.fullBleedCover() && flight.current == null }?.let { song ->
+                    flightWarmth.put(CoverPlates.cached(song.thumbnail) ?: CoverPlates.standIn(song.thumbnail))
+                }
                 warmingPlayer = true
                 delay(900)
                 warmingPlayer = false
                 delay(1_200)
             }
             for (page in pages) {
-                while (UiMotion.busy) delay(400)
+                UiMotion.awaitIdle()
                 warming = page
                 // Long enough for the artist's page to load and draw its photo, not just its skeleton.
                 delay(if (page is Route.Artist) 3_500 else 700)
@@ -718,7 +918,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                 .fillMaxSize()
                 // Once the player covers the window, the page under it isn't drawn at all: no glass, no
                 // moving background, nothing redrawn behind a player that hides it anyway.
-                .drawWithContent { if (morph.value < 0.999f) drawContent() }
+                .drawWithContent { if (!pageHidden) drawContent() }
                 .then(if (Bench.off("backdrop")) Modifier else Modifier.recordBackdrop(appBackdrop)),
         ) {
             PageBackdropHost(
@@ -727,7 +927,9 @@ fun ExhaleApp(player: DesktopPlayer) {
                 background = {
                     val ground = MaterialTheme.colorScheme.background
                     Box(Modifier.fillMaxSize().background(ground))
-                    if (settings.animatedBackground && settings.ambientGlow && fluidBackgroundAvailable && hasSong && !Graphics.lite && !Bench.off("fluid")) {
+                    if (settings.doomsday) {
+                        DoomsdayBackdrop(settings.pureBlack, Modifier.fillMaxSize(), paused = playerCovering)
+                    } else if (settings.animatedBackground && settings.ambientGlow && fluidBackgroundAvailable && hasSong && !Graphics.lite && !Bench.off("fluid")) {
                         // What's playing, moving slowly under every page — and under the glass, which bends it.
                         FluidArtwork(state.current?.thumbnail?.resizedThumbnail(120), Modifier.fillMaxSize(), brightness = 0.5f, paused = playerCovering)
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ground.copy(alpha = 0.3f), ground.copy(alpha = 0.72f)))))
@@ -765,12 +967,13 @@ fun ExhaleApp(player: DesktopPlayer) {
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer { translationX = sidebarSlide() }
-                        .padding(top = LocalTitleBarHeight.current)
                         .nestedScroll(dockScroll),
                     label = "route",
                 ) { current ->
                     CompositionLocalProvider(LocalSharedScopes provides SharedScopes(this@SharedTransitionLayout, this@AnimatedContent)) {
                     saveable.SaveableStateProvider(current.key) {
+                        // An artist's photograph runs to the top of the window, under the caption.
+                        Box(if (current is Route.Artist) Modifier else Modifier.padding(top = LocalTitleBarHeight.current)) {
                         when (current) {
                             Route.Home -> HomeScreen(
                                 feed = home,
@@ -803,18 +1006,23 @@ fun ExhaleApp(player: DesktopPlayer) {
                             is Route.Artist -> ArtistScreen(current.browseId, current.name, current.thumbnail, player, state, insets, onBack = { pop() })
                             is Route.Album -> AlbumScreen(current.browseId, current.title, current.thumbnail, current.shared, player, state, insets, onBack = { pop() })
                             is Route.Playlist -> PlaylistScreen(current.playlistId, current.title, current.thumbnail, current.shared, player, state, insets, onBack = { pop() })
-                            is Route.DownloadedPlaylist -> DownloadedPlaylistScreen(current.playlistId, current.title, current.thumbnail, current.shared, player, state, insets, onBack = { pop() })
                             is Route.ArtistItems -> ArtistItemsScreen(current.browseId, current.params, current.title, player, state, insets, onBack = { pop() })
                             is Route.Collection -> LibrarySectionScreen(current.section, home, player, state, insets)
                             Route.SoundChem -> SoundChemScreen(player, state, insets, onBack = if (stack.size > 1) ({ pop() }) else null)
                             Route.Flac -> FlacScreen(insets, onBack = if (stack.size > 1) ({ pop() }) else null)
                             is Route.FlacRelease -> FlacReleaseScreen(current.releaseKey, player, state, insets, onBack = { pop() })
                         }
+                        }
                     }
                     }
                 }
                 }
             }
+        }
+
+        // A page's rows soften as they leave under the title bar, instead of being cut off there.
+        if (!Graphics.lite && !playerCovering && route !is Route.Artist) {
+            Box(Modifier.fillMaxWidth().height(LocalTitleBarHeight.current + 22.dp).topEdgeBlur(appBackdrop))
         }
 
         CompositionLocalProvider(LocalAppBackdrop provides appBackdrop) {
@@ -859,30 +1067,18 @@ fun ExhaleApp(player: DesktopPlayer) {
                         // Slides out past the window's left edge; placement only, so the glass keeps sampling true.
                         .offset { IntOffset(-((SidebarInset + sidebarWidth + 24.dp).toPx() * (1f - sidebarAnim.value)).toInt(), 0) },
                 )
-                val barHidden = animateFloatAsState(
-                    if (dockCollapsed) 1f else 0f,
-                    if (AppSettings.current.reducedMotion) tween(160) else spring(dampingRatio = 0.86f, stiffness = 360f),
-                    label = "player_bar_hidden",
-                )
                 Box(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .offset { IntOffset(0, ((PlayerBarHeight + 36.dp).toPx() * barHidden.value).roundToInt()) }
                         // Stays as it is while the player grows over it, and is put away once it's covered. It
                         // used to fade, which put its glass inside a translucent layer for the first frames
                         // of every open — the one moment that combination was ever drawn, and the GPU paid
                         // for meeting it there, mid-animation.
-                        .drawWithContent { if (morph.value < 0.3f && barHidden.value < 0.995f) drawContent() }
+                        .drawWithContent { if (!dockHidden) drawContent() }
                         .padding(start = sidebarSpace + 16.dp, end = 24.dp, bottom = 20.dp)
                         // Centred in what the pages have: it moves half as far as they do.
-                        .graphicsLayer {
-                            translationX = sidebarSlide() / 2f
-                            val s = lerp(1f, 0.94f, barHidden.value)
-                            scaleX = s
-                            scaleY = s
-                            transformOrigin = TransformOrigin(0.5f, 1f)
-                        },
+                        .graphicsLayer { translationX = sidebarSlide() / 2f },
                     contentAlignment = Alignment.BottomCenter,
                 ) {
                     PlayerBar(
@@ -902,7 +1098,7 @@ fun ExhaleApp(player: DesktopPlayer) {
                         .align(Alignment.BottomCenter)
                         .widthIn(max = DockMaxWidth)
                         .fillMaxWidth()
-                        .drawWithContent { if (morph.value < 0.3f) drawContent() }
+                        .drawWithContent { if (!dockHidden) drawContent() }
                         .graphicsLayer { alpha = 1f - (morph.value / 0.3f).coerceIn(0f, 1f) }
                         .padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -941,7 +1137,9 @@ fun ExhaleApp(player: DesktopPlayer) {
             }
         }
 
-        if (hasSong) {
+        // Built once the launch is over, or the moment it's asked for: nobody waits for a closed player.
+        val settled by com.ozyern.exhale.desktop.EarlyStart.settled.collectAsState()
+        if (hasSong && (settled || playerShown)) {
             // The page recedes behind the player as it opens.
             if (playerShown) Box(Modifier.fillMaxSize().graphicsLayer { alpha = morph.value.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = 0.5f)))
             // The player stays composed for as long as there's a song: building it at the start of the
@@ -950,9 +1148,22 @@ fun ExhaleApp(player: DesktopPlayer) {
             // Warming: drawn in place, fully grown, at 1% — invisible, but every layer meets the GPU — and
             // deaf to the pointer, so a click in that moment still lands on the page.
             val warmDraw = warmingPlayer && !playerShown
+            // Closed, it keeps the size it had while the window is being resized and takes the new one once
+            // that's over: laying out a whole unseen player was part of every maximise.
+            val room = constraints
+            val hidden = !playerShown && !warmDraw
+            var hiddenRoom by remember { mutableStateOf(room) }
+            LaunchedEffect(room, hidden) {
+                if (hidden) delay(700)
+                hiddenRoom = room
+            }
             Box(
                 Modifier
                     .fillMaxSize()
+                    .layout { measurable, given ->
+                        val placeable = measurable.measure(if (hidden) hiddenRoom else given)
+                        layout(given.maxWidth, given.maxHeight) { placeable.place(0, 0) }
+                    }
                     .offset { if (playerShown || warmDraw) IntOffset.Zero else IntOffset(0, rootHeight.toInt() * 4) }
                     .drawWithContent { if (playerShown || warmDraw) drawContent() }
                     .graphicsLayer { alpha = if (warmDraw) 0.01f else 1f }
@@ -968,7 +1179,13 @@ fun ExhaleApp(player: DesktopPlayer) {
                         },
                     ),
             ) {
-            PlayerMorph(progress = { if (warmDraw) 1f else morph.value }, origin = { if (latestWide) islandBounds else pillBounds }) {
+            PlayerMorph(
+                progress = { if (warmDraw) 1f else morph.value },
+                origin = { if (latestWide) islandBounds else pillBounds },
+                flight = { flight.takeIf { !warmDraw && it.current != null } },
+                dock = { if (latestWide) dockArtBounds else null },
+                warming = { flightWarmth.takeIf { warmDraw && it.current != null } },
+            ) {
                 FullPlayer(
                     state = state,
                     player = player,
@@ -984,20 +1201,25 @@ fun ExhaleApp(player: DesktopPlayer) {
                         }
                     },
                     initialPanel = requestedPanel,
+                    initialImmersive = requestedStage,
                     onArtworkBounds = { playerArtBounds = it },
                     artworkAlpha = { if (latestWide && dockArtBounds != null && morph.value < 0.999f && !warmDraw) 0f else 1f },
                     active = (playerShown && playerSettled) || warmDraw,
+                    summoned = playerOpen,
                 )
             }
             }
-            if (wide && playerShown) {
+            // With the cover as the player's whole background there is no tile for it to land on: it opens out of
+            // the dock with the player itself.
+            val flies = settings.playerBackground != "ARTWORK"
+            if (wide && playerShown && flies) {
                 FlyingArtwork(
                     url = state.current!!.thumbnail,
                     from = { dockArtBounds },
                     to = { playerArtBounds },
                     progress = { morph.value },
                 )
-            } else if (wide && warmingPlayer && dockArtBounds != null) {
+            } else if (wide && flies && warmingPlayer && dockArtBounds != null) {
                 // Warmed with the player: the cover in mid-flight, all but transparent. Its large copy of the
                 // artwork was being decoded and sent to the GPU in the first frames of the first open.
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.01f }) {
@@ -1022,15 +1244,26 @@ fun ExhaleApp(player: DesktopPlayer) {
                 dockArt = { if (wide) dockArtBounds else null },
                 morph = { morph.value },
                 onOpen = { playerOpen = true },
+                onClose = { playerOpen = false },
             )
         }
-        AppToastOverlay()
+
+        // A newer Windows release, found at launch: offered here, as the Android app offers its
+        // updates, rather than only inside Settings where nobody saw it.
+        com.ozyern.exhale.desktop.ui.shell.UpdatePrompt(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = LocalTitleBarHeight.current + 8.dp, end = 16.dp),
+        )
+    }
     }
     }
 }
 
 /** Opening: settles without a bounce, quick off the mark. Closing: stiffer, so it gets out of the way. */
 private val PlayerOpenSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 210f)
+/** The cover has further to go than the window's edge does: unhurried enough to be followed. */
+private val CoverFlightSpring = spring<Float>(dampingRatio = 1f, stiffness = 140f, visibilityThreshold = 0.0005f)
 private val PlayerCloseSpring = spring<Float>(dampingRatio = 1f, stiffness = 330f)
 
 /**
@@ -1040,9 +1273,20 @@ private val PlayerCloseSpring = spring<Float>(dampingRatio = 1f, stiffness = 330
  * to fill the window — and the corners relax from the island's radius as it goes. The player's own
  * background is inside the shape from the start; its sections arrive in order through
  * [LocalPlayerReveal] (see FullPlayer).
+ *
+ * With a cover to fly ([flight]) the shape isn't used: the cover itself makes the journey (see
+ * [CoverFlight]) and the player comes in over it once it has landed.
  */
 @Composable
-private fun PlayerMorph(progress: () -> Float, origin: () -> Rect?, content: @Composable () -> Unit) {
+private fun PlayerMorph(
+    progress: () -> Float,
+    origin: () -> Rect?,
+    flight: () -> CoverPlateState? = { null },
+    dock: () -> Rect? = { null },
+    /** A cover to draw along the whole way at once, unseen, before the first real flight. */
+    warming: () -> CoverPlateState? = { null },
+    content: @Composable () -> Unit,
+) {
     val density = LocalDensity.current
     val fallbackWidth = with(density) { 440.dp.toPx() }
     val fallbackHeight = with(density) { DockHeight.toPx() }
@@ -1056,11 +1300,25 @@ private fun PlayerMorph(progress: () -> Float, origin: () -> Rect?, content: @Co
         bottom = height - fallbackBottom,
     )
 
+    Canvas(Modifier.fillMaxSize()) {
+        val p = progress().coerceIn(0f, 1f)
+        warming()?.let { cover ->
+            val tile = dock() ?: Rect(20f, size.height - 60f, 60f, size.height - 20f)
+            with(CoverFlight) { for (at in listOf(0.1f, 0.3f, 0.5f, 0.75f, 0.95f)) draw(cover, at, tile) }
+        }
+        val plate = flight() ?: return@Canvas
+        val from = dock() ?: return@Canvas
+        if (p > 0.001f && p < 0.999f) with(CoverFlight) { draw(plate, p, from) }
+    }
     Box(
         Modifier
             .fillMaxSize()
             .graphicsLayer {
                 val p = progress().coerceIn(0f, 1f)
+                if (flight() != null && dock() != null) {
+                    alpha = CoverFlight.player(p)
+                    return@graphicsLayer
+                }
                 val wide = (p * 1.12f).coerceAtMost(1f)
                 val o = originIn(size.width, size.height)
                 val left = lerp(o.left, 0f, wide)
@@ -1079,7 +1337,8 @@ private fun PlayerMorph(progress: () -> Float, origin: () -> Rect?, content: @Co
                 .graphicsLayer { alpha = (progress() / MorphHandoff).coerceIn(0f, 1f) }
                 .background(Color(0xFF141116)),
         )
-        CompositionLocalProvider(LocalPlayerReveal provides progress) { content() }
+        val reveal: () -> Float = { if (flight() != null && dock() != null) CoverFlight.player(progress()) else progress() }
+        CompositionLocalProvider(LocalPlayerReveal provides reveal) { content() }
     }
 }
 
@@ -1093,8 +1352,12 @@ private fun FlyingArtwork(url: String, from: () -> Rect?, to: () -> Rect?, progr
     val canvasPx = 600f
     val canvas = with(LocalDensity.current) { canvasPx.toDp() }
     Box(Modifier.fillMaxSize()) {
+        // The large copy may still be on its way for a song just put on; what the dock shows flies until then.
+        val model = remember(url) {
+            coil3.request.ImageRequest.Builder(coil3.PlatformContext.INSTANCE).data(url.resizedThumbnail(1200)).placeholderMemoryCacheKey(CoverPlates.inMemory(url)).build()
+        }
         AsyncImage(
-            model = url.resizedThumbnail(1200),
+            model = model,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier

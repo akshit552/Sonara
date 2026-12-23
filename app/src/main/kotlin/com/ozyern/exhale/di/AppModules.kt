@@ -27,4 +27,6 @@ val appModules = listOf(
     searchPresentationModule,
     statsPresentationModule,
     radioPresentationModule,
+    updaterDataModule,
+    updaterPresentationModule,
 )

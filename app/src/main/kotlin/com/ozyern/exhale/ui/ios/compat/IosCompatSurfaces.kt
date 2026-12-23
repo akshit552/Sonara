@@ -7,6 +7,7 @@
 
 package com.ozyern.exhale.ui.ios.compat
 
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,10 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -31,10 +30,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.ozyern.exhale.ui.component.groupedCard
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 import com.ozyern.exhale.ui.ios.component.IosButtonRole
-import com.ozyern.exhale.ui.ios.foundation.IosCapsule
 import com.ozyern.exhale.ui.ios.foundation.IosMetrics
 import androidx.compose.foundation.layout.PaddingValues
 import zone.ien.hig.CupertinoBorderedTextField
@@ -42,8 +40,12 @@ import zone.ien.hig.CupertinoSearchTextField
 import zone.ien.hig.CupertinoSlider
 import zone.ien.hig.rememberCupertinoSearchTextFieldState
 import zone.ien.hig.CupertinoSurface
+import zone.ien.hig.CupertinoLiquidSliderDefaults
 import zone.ien.hig.CupertinoSwitch
+import zone.ien.hig.CupertinoSwitchDefaults
 import com.ozyern.exhale.ui.ios.foundation.IosTheme
+import com.ozyern.exhale.ui.theme.Doomsday
+import com.ozyern.exhale.ui.theme.LocalDoomsday
 
 /*
  * The container half of the compat layer: surfaces, alerts, fields and the two
@@ -113,9 +115,7 @@ fun IosCard(
 ) {
     val colors = IosTheme.colors
     Column(
-        modifier
-            .clip(shape)
-            .background(if (color.isSpecified) color else colors.secondarySystemGroupedBackground)
+        if (color.isSpecified) modifier.clip(shape).background(color) else modifier.groupedCard(shape)
     ) {
         CompositionLocalProvider(LocalContentColor provides colors.label) { content() }
     }
@@ -131,7 +131,7 @@ data class IosAlertAction(
 
 /**
  * The iOS 26 alert: a thick rounded card with the message centred, and its actions as
- * stacked filled capsules — the hairline-divided button rows of older iOS are gone.
+ * a split footer.
  */
 @Composable
 fun IosAlertDialog(
@@ -141,64 +141,34 @@ fun IosAlertDialog(
     title: String? = null,
     message: String? = null,
 ) {
-    val colors = IosTheme.colors
-    Dialog(onDismissRequest = onDismissRequest) {
+    com.ozyern.exhale.ui.component.GlassDialog(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        // The footer sets itself out from the last button written.
+        actions = {
+            actions.asReversed().forEach { action ->
+                val destructive = action.role == IosButtonRole.Destructive
+                TextButton(
+                    onClick = {
+                        action.onClick()
+                        onDismissRequest()
+                    },
+                    colors = if (destructive) androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = IosTheme.colors.systemRed) else null,
+                ) { Text(action.title) }
+            }
+        },
+    ) {
         Column(
-            modifier = modifier
-                .width(300.dp)
-                .clip(ContinuousRoundedRectangle(30.dp))
-                .background(colors.systemBackground)
-                .padding(16.dp),
+            Modifier.fillMaxWidth().padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (title != null) {
-                Text(
-                    text = title,
-                    style = IosTheme.typography.headline,
-                    color = colors.label,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (message != null) {
-                Text(
-                    text = message,
-                    style = if (title == null) IosTheme.typography.headline else IosTheme.typography.footnote,
-                    color = if (title == null) colors.label else colors.secondaryLabel,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            actions.forEach { action ->
-                val contentColor = when {
-                    action.prominent -> colors.onAccent
-                    action.role == IosButtonRole.Destructive -> colors.systemRed
-                    else -> colors.label
-                }
-                val fill = when {
-                    action.prominent -> IosTheme.tint
-                    else -> colors.secondarySystemFill
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(IosCapsule)
-                        .background(fill)
-                        .clickable {
-                            action.onClick()
-                            onDismissRequest()
-                        }
-                        .defaultMinSize(minHeight = 46.dp)
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = action.title,
-                        style = IosTheme.typography.headline,
-                        color = contentColor,
-                    )
+            title?.let { com.ozyern.exhale.ui.component.DialogTitle { Text(it) } }
+            message?.let {
+                if (title == null) {
+                    com.ozyern.exhale.ui.component.DialogTitle { Text(it) }
+                } else {
+                    Text(it, style = IosTheme.typography.footnote, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -220,12 +190,23 @@ fun Switch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     colors: androidx.compose.material3.SwitchColors? = null,
-) = CupertinoSwitch(
-    checked = checked,
-    onCheckedChange = { onCheckedChange?.invoke(it) },
-    modifier = modifier,
-    enabled = enabled && onCheckedChange != null,
-)
+) {
+    val palette = IosTheme.colors
+    val rest = if (LocalDoomsday.current) palette.systemGray5 else palette.systemGray.copy(alpha = 0.33f)
+    CupertinoSwitch(
+        checked = checked,
+        onCheckedChange = { onCheckedChange?.invoke(it) },
+        modifier = modifier,
+        colors = CupertinoSwitchDefaults.colors(
+            thumbColor = if (LocalDoomsday.current) Doomsday.Text else Color.White,
+            checkedTrackColor = palette.systemGreen,
+            uncheckedTrackColor = rest,
+            // Without a callback the switch only reads out its row's state, so it keeps its full colour.
+            disabledCheckedTrackColor = if (enabled) palette.systemGreen else palette.systemGreen.copy(alpha = 0.33f),
+        ),
+        enabled = enabled && onCheckedChange != null,
+    )
+}
 
 /** M3's Slider call shape, drawn as cupertino's iOS slider. Steps mean the same thing. */
 @Composable
@@ -240,10 +221,14 @@ fun Slider(
 ) = CupertinoSlider(
     value = value,
     onValueChange = onValueChange,
-    modifier = modifier,
+    // At its low end the thumb sits in the system's edge-swipe zone, where a drag would go Back instead.
+    modifier = modifier.systemGestureExclusion(),
     enabled = enabled,
     valueRange = valueRange,
     steps = steps,
+    colors = CupertinoLiquidSliderDefaults.colors(
+        inactiveTrackColor = if (LocalDoomsday.current) Doomsday.Track else IosTheme.colors.separator,
+    ),
     backdrop = zone.ien.hig.utils.rememberDefaultBackdrop(),
     onValueChangeFinished = onValueChangeFinished ?: {},
 )

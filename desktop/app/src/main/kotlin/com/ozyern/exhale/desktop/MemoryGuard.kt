@@ -1,12 +1,12 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop
 
 import coil3.SingletonImageLoader
+import com.sun.jna.NativeLibrary
 import kotlin.concurrent.thread
 
 /**
@@ -22,7 +22,8 @@ import kotlin.concurrent.thread
  * So every [INTERVAL_MS] the guard asks for a collection. With -XX:+ExplicitGCInvokesConcurrent that
  * is a concurrent cycle, no pause, and it finds those wrappers, so their native memory is freed. While
  * the window is hidden or minimised the decoded-artwork cache is emptied too: it refills from the disk
- * cache in milliseconds when the window comes back.
+ * cache in milliseconds when the window comes back. Half a minute into being away, the pages nothing is
+ * using are handed back to Windows as well; what playback touches returns on its own.
  */
 object MemoryGuard {
     private const val INTERVAL_MS = 30_000L
@@ -41,6 +42,7 @@ object MemoryGuard {
         if (started) return
         started = true
         thread(name = "exhale-memory-guard", isDaemon = true, priority = Thread.MIN_PRIORITY) {
+            var handedBack = false
             while (true) {
                 try {
                     Thread.sleep(INTERVAL_MS)
@@ -48,7 +50,17 @@ object MemoryGuard {
                     return@thread
                 }
                 if (windowAway) trim() else System.gc()
+                if (windowAway && !handedBack) handBack()
+                handedBack = windowAway
             }
+        }
+    }
+
+    private fun handBack() {
+        runCatching {
+            val kernel = NativeLibrary.getInstance("kernel32")
+            val self = kernel.getFunction("GetCurrentProcess").invokePointer(emptyArray())
+            kernel.getFunction("SetProcessWorkingSetSize").invokeInt(arrayOf(self, -1L, -1L))
         }
     }
 

@@ -44,11 +44,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.core.content.ContextCompat
-
-private val URL_REGEX = Regex("""https?://[^\s)\]>]+""")
-
-private fun String.extractUrls(): List<Pair<IntRange, String>> =
-    URL_REGEX.findAll(this).map { it.range to it.value }.toList()
+import com.ozyern.exhale.core.updater.extractUrls
 @Composable
 fun AnimatedActionButton(
     text: String,

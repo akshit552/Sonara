@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.home
@@ -268,7 +267,7 @@ private fun AccountMenu(onOpenSettings: () -> Unit, onOpenSoundChem: () -> Unit,
                     )
                     Text(
                         if (expired) {
-                            "YouTube ended the session Sonara had saved, so it's playing signed out. Sign in again for your library and likes."
+                            "YouTube ended the session Exhale had saved, so it's playing signed out. Sign in again for your library and likes."
                         } else {
                             "Sign in for your library, your likes and a Home built from your account instead of your location."
                         },
@@ -276,7 +275,7 @@ private fun AccountMenu(onOpenSettings: () -> Unit, onOpenSoundChem: () -> Unit,
                         color = scheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(14.dp))
-                    Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(44.dp)) { Text("Sign in to Sonara") }
+                    Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(44.dp)) { Text("Sign in to Exhale") }
                 }
             }
         }
@@ -290,7 +289,7 @@ private fun AccountMenu(onOpenSettings: () -> Unit, onOpenSoundChem: () -> Unit,
             }
         }
         Text(
-            "Sonara ${AppInfo.VERSION} for Windows",
+            "Exhale ${AppInfo.VERSION} for Windows",
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp, bottom = 12.dp),

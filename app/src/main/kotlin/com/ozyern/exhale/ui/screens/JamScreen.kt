@@ -5,6 +5,9 @@
 
 package com.ozyern.exhale.ui.screens
 
+import com.ozyern.exhale.ui.component.settingsGlyph
+import com.ozyern.exhale.ui.component.SettingsGlyph
+import com.ozyern.exhale.ui.component.groupedCard
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -134,8 +137,7 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope
     Column(
         modifier
             .fillMaxWidth()
-            .clip(ContinuousRoundedRectangle(IosMetrics.GroupedCornerRadius))
-            .background(IosTheme.colors.secondarySystemGroupedBackground),
+            .groupedCard(),
         content = content,
     )
 }
@@ -176,12 +178,7 @@ private fun Banner(text: String, onDismiss: () -> Unit) {
             .padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SymbolIcon(
-            symbol = sf("exclamationmark.circle.fill"),
-            contentDescription = null,
-            size = 20.dp,
-            tint = IosTheme.colors.systemOrange,
-        )
+        SettingsGlyph(settingsGlyph(R.drawable.glyph_warning), Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
         Text(text, style = IosTheme.typography.subheadline, color = IosTheme.colors.label, modifier = Modifier.weight(1f))
         Box(
@@ -271,11 +268,15 @@ private fun AvatarStack(members: List<com.ozyern.exhale.jam.PartyPreviewMember>)
 private fun StartParty(viewModel: JamViewModel, busy: Boolean, avatarUrl: String?) {
     var name by remember { mutableStateOf(viewModel.displayName) }
     var code by remember { mutableStateOf("") }
+    var server by remember { mutableStateOf(viewModel.serverUrl) }
+    var serverOpen by remember { mutableStateOf(false) }
     var consistentSource by remember { mutableStateOf(viewModel.consistentSource) }
     var preview by remember { mutableStateOf<PartyPreview?>(null) }
     var missing by remember { mutableStateOf(false) }
     val lastCode = remember { viewModel.lastCode }
     var lastPreview by remember { mutableStateOf<PartyPreview?>(null) }
+    var stats by remember { mutableStateOf<PartyStats?>(null) }
+    var statsChecked by remember { mutableStateOf(false) }
 
     LaunchedEffect(code) {
         preview = null
@@ -285,6 +286,12 @@ private fun StartParty(viewModel: JamViewModel, busy: Boolean, avatarUrl: String
         val found = viewModel.preview(code)
         preview = found
         missing = found == null
+    }
+    LaunchedEffect(server) {
+        statsChecked = false
+        delay(400)
+        stats = viewModel.stats()
+        statsChecked = true
     }
     LaunchedEffect(lastCode) {
         if (lastCode != null) lastPreview = viewModel.preview(lastCode)
@@ -410,6 +417,55 @@ private fun StartParty(viewModel: JamViewModel, busy: Boolean, avatarUrl: String
             ) { Text(stringResource(R.string.jam_join)) }
         }
     }
+
+    val live = stats
+    Section(
+        title = stringResource(R.string.jam_server_section),
+        footer = when {
+            live != null -> stringResource(R.string.jam_stats, live.parties, live.members)
+            statsChecked -> stringResource(R.string.jam_server_down)
+            else -> stringResource(R.string.jam_server_footer)
+        },
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .iosRowPress(onClick = { serverOpen = !serverOpen })
+                .defaultMinSize(minHeight = 52.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                server.removePrefix("https://").removePrefix("http://"),
+                style = IosTheme.typography.body,
+                color = IosTheme.colors.label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            SymbolIcon(symbol = sf("chevron.right"), contentDescription = null, size = 14.dp, tint = IosTheme.colors.tertiaryLabel)
+        }
+        AnimatedVisibility(serverOpen, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            Column {
+                RowDivider()
+                TextRow(
+                    value = server,
+                    onValueChange = { server = it; viewModel.serverUrl = it },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
+                )
+                RowDivider()
+                Text(
+                    stringResource(R.string.jam_server_reset),
+                    style = IosTheme.typography.body,
+                    color = IosTheme.tint,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .iosRowPress(onClick = { viewModel.serverUrl = ""; server = viewModel.serverUrl })
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                )
+            }
+        }
+    }
 }
 
 // ---- in a party -----------------------------------------------------------------------------
@@ -433,7 +489,7 @@ private fun InParty(session: JamSession, activity: List<PartyActivity>, viewMode
                 .padding(16.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            SymbolIcon(symbol = sf("exclamationmark.circle.fill"), contentDescription = null, size = 22.dp, tint = IosTheme.colors.systemOrange)
+            SettingsGlyph(settingsGlyph(R.drawable.glyph_warning), Modifier.size(24.dp))
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(stringResource(R.string.jam_locked_title), style = IosTheme.typography.headline, color = IosTheme.colors.label)

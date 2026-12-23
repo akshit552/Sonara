@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.core.changelog
@@ -117,6 +116,7 @@ object ReleaseNotesParser {
  */
 object ReleaseNotesSource {
     private const val DIR = "changelogs"
+    private const val REMOTE = "https://raw.githubusercontent.com/akshit552/Sonara/main/app/src/main/assets/changelogs"
 
     /** The version this build is, without any suffix. */
     val currentVersion: String get() = BuildConfig.VERSION_NAME.substringBefore('-')
@@ -131,8 +131,21 @@ object ReleaseNotesSource {
     fun bundled(context: Context, version: String): String? =
         runCatching { context.assets.open("$DIR/$version.md").bufferedReader().use { it.readText() } }.getOrNull()
 
-    /** Offline-only build: no remote GitHub release notes fetch. */
-    suspend fun remote(version: String): String? = null
+    /** The copy on GitHub, or null offline or when there is none. */
+    suspend fun remote(version: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val connection = URL("$REMOTE/$version.md").openConnection() as HttpURLConnection
+            connection.connectTimeout = 6_000
+            connection.readTimeout = 8_000
+            connection.setRequestProperty("User-Agent", "Sonara-Changelog")
+            try {
+                if (connection.responseCode == 200) connection.inputStream.bufferedReader().use { it.readText() }.takeIf { it.isNotBlank() }
+                else null
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrNull()
+    }
 
     fun compareVersions(a: String, b: String): Int {
         val x = a.split('.').map { it.toIntOrNull() ?: 0 }

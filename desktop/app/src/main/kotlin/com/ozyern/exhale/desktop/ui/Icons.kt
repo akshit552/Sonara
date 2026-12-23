@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui
@@ -28,6 +27,12 @@ private fun holedIcon(name: String, pathData: String): ImageVector =
     ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
         .addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd)
         .build()
+
+/** A glyph drawn as one round-ended line, [width] of its 24 units thick. */
+internal fun lineIcon(name: String, pathData: String, width: Float): ImageVector = dockIcon(name, 24f, Stroke(pathData, width))
+
+/** A solid glyph from its [pathData], holes and all. */
+internal fun fillIcon(name: String, pathData: String): ImageVector = holedIcon(name, pathData)
 
 /** One piece of a dock glyph: a filled shape (with an alpha, for the record stack's depth) or a line. */
 private class Stroke(val pathData: String, val width: Float = 0f, val fillAlpha: Float = 1f, val evenOdd: Boolean = false)
@@ -273,6 +278,26 @@ object TransportIcons {
         )
     }
 
+    // quote.bubble.fill: the same bubble solid, its quotation marks cut out, for the open lyrics panel.
+    val LyricsFilled by lazy {
+        holedIcon(
+            "Exhale.LyricsFilled",
+            "M7.3,3.6h9.4a4.3,4.3 0 0 1 4.3,4.3v5.4a4.3,4.3 0 0 1 -4.3,4.3h-5.8l-3.4,2.9c-0.9,0.7 -2.1,0 -1.9,-1.2l0.3,-2a4.3,4.3 0 0 1 -2.9,-4v-5.4a4.3,4.3 0 0 1 4.3,-4.3z" +
+                "M8.3,7.9h2.5v2.2c0,1.6 -0.8,2.6 -2.2,3.1l-0.45,-1c0.65,-0.27 1,-0.75 1.05,-1.4H8.3z" +
+                "M13.1,7.9h2.5v2.2c0,1.6 -0.8,2.6 -2.2,3.1l-0.45,-1c0.65,-0.27 1,-0.75 1.05,-1.4h-0.9z",
+        )
+    }
+
+    // music.mic: a microphone leaning on its stand.
+    val Artist by lazy {
+        dockIcon(
+            "Exhale.Artist", 24f,
+            Stroke("M17,3a4,4 0 1 1 0,8a4,4 0 1 1 0,-8z"),
+            Stroke("M12.1,8.3l3.6,3.6l-9.3,7.9c-0.5,0.4 -1,0.4 -1.4,0l-0.8,-0.8c-0.4,-0.4 -0.4,-0.9 0,-1.4z M12.2,10.9l-5.9,6.8l0.4,0.4l6.6,-6.1z", evenOdd = true),
+            Stroke("M12.6,15.2v5.6", 1.7f),
+        )
+    }
+
     // list.bullet: three dots, three lines.
     val Queue by lazy {
         dockIcon(
@@ -466,21 +491,6 @@ object NavIcons {
         materialIcon("Exhale.Output", "M6,22h12l-6,-6zM21,3H3C1.9,3 1,3.9 1,5v12c0,1.1 0.9,2 2,2h4v-2H3V5h18v12h-4v2h4c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2z")
     }
     val Check by lazy { materialIcon("Exhale.Check", "M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z") }
-    val ThumbDown by lazy {
-        materialIcon("Exhale.ThumbDown", "M15,3H6C5.17,3 4.46,3.5 4.16,4.22l-3.02,7.05C1.05,11.5 1,11.74 1,12v2c0,1.1 0.9,2 2,2h6.31l-0.95,4.57 -0.03,0.32c0,0.41 0.17,0.79 0.44,1.06L9.83,23l6.59,-6.59C16.78,16.05 17,15.55 17,15V5C17,3.9 16.1,3 15,3zM19,3v12h4V3H19z")
-    }
-    val PlaylistAdd by lazy {
-        materialIcon("Exhale.PlaylistAdd", "M14,10H2v2h12V10zM14,6H2v2h12V6zM18,14v-4h-2v4h-4v2h4v4h2v-4h4v-2H18zM2,16h8v-2H2V16z")
-    }
-    val Mix by lazy {
-        dockIcon(
-            "Exhale.Mix", 24f,
-            Stroke("M7.2,7.8c-2.6,0 -4.5,1.9 -4.5,4.2s1.9,4.2 4.5,4.2c2.8,0 4.4,-3.1 4.8,-4.2c0.4,-1.1 2,-4.2 4.8,-4.2c2.6,0 4.5,1.9 4.5,4.2s-1.9,4.2 -4.5,4.2c-2.2,0 -3.6,-1.7 -4.4,-3.3", 1.9f),
-        )
-    }
-    val Share by lazy {
-        materialIcon("Exhale.Share", "M18,16.08c-0.76,0 -1.44,0.3 -1.96,0.77L8.91,12.7c0.05,-0.23 0.09,-0.46 0.09,-0.7s-0.04,-0.47 -0.09,-0.7l7.05,-4.11c0.54,0.5 1.25,0.81 2.04,0.81 1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3c0,0.24 0.04,0.47 0.09,0.7L8.04,9.81C7.5,9.31 6.79,9 6,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3c0.79,0 1.5,-0.31 2.04,-0.81l7.12,4.16c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.61 1.31,2.92 2.92,2.92 1.61,0 2.92,-1.31 2.92,-2.92s-1.31,-2.92 -2.92,-2.92z")
-    }
     val Settings by lazy {
         materialIcon("Exhale.Settings", "M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z")
     }

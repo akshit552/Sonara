@@ -5,7 +5,6 @@
 
 package com.ozyern.exhale.ui.player
 
-import com.ozyern.exhale.tv.tvFocusHighlight
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
 import androidx.compose.animation.core.Animatable
@@ -19,7 +18,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,7 +27,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
@@ -49,8 +46,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.height
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.constrainHeight
@@ -61,7 +56,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import com.ozyern.exhale.LocalAmbientBackgroundColor
 import com.ozyern.exhale.designsystem.ExhaleDesignTokens
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,15 +68,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.res.painterResource
-import com.composables.sfsymbols.SfSymbols
-import com.composables.sfsymbols.monochrome.SFBackwardFill
-import com.composables.sfsymbols.monochrome.SFForwardFill
-import com.composables.sfsymbols.monochrome.SFListBullet
-import com.composables.sfsymbols.monochrome.SFQuoteBubble
-import com.composables.sfsymbols.monochrome.SFRepeat
-import com.composables.sfsymbols.monochrome.SFRepeat1
-import com.composables.sfsymbols.monochrome.SFShuffle
+import com.ozyern.exhale.ui.player.controls.PlayerIcons
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -110,16 +96,13 @@ import com.ozyern.exhale.ui.component.floatingtabbar.SearchBarRowHeight
 import com.ozyern.exhale.ui.component.floatingtabbar.clipWhilePressed
 import com.ozyern.exhale.ui.component.rememberPlaybackFraction
 import com.ozyern.exhale.playback.PlaybackRepeatMode
-import androidx.compose.ui.graphics.isSpecified
 import com.ozyern.exhale.LocalAmbientBackgroundColor
-import com.ozyern.exhale.ui.component.asSoftIconTint
 import com.ozyern.exhale.ui.component.elasticStretchLayerBlock
 import com.ozyern.exhale.ui.component.backdrop.catalog.utils.InteractiveHighlight
 import com.ozyern.exhale.ui.utils.flamingoChrome
 import com.ozyern.exhale.ui.utils.resize
 import com.ozyern.exhale.utils.rememberPreference
 import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -223,8 +206,7 @@ fun FloatingMiniPlayer(
     val miniPlayerWaveform by rememberPreference(MiniPlayerWaveformKey, defaultValue = false)
     val listenTogetherManager = LocalListenTogetherManager.current
     val isListenTogetherGuest = listenTogetherManager?.let { it.isGuest } ?: false
-    val isTvMode = com.ozyern.exhale.tv.LocalTvMode.current
-    val swipeEnabled = swipeThumbnailPref && !isListenTogetherGuest && !isTvMode
+    val swipeEnabled = swipeThumbnailPref && !isListenTogetherGuest
 
     val layoutDirection = LocalLayoutDirection.current
     val coroutineScope = rememberCoroutineScope()
@@ -316,11 +298,7 @@ fun FloatingMiniPlayer(
             .then(glow.modifier)
             // Edge-flick skip only: center drag stretches (via glow above)
             // but never slides or commits. Snaps hop to the card scope.
-            .then(
-                if (isTvMode) {
-                    Modifier
-                } else {
-                    Modifier.pointerInput(swipeEnabled) {
+            .pointerInput(swipeEnabled) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val pid = down.id
@@ -337,6 +315,9 @@ fun FloatingMiniPlayer(
                     var slideX = offsetXAnimatable.value
                     // An upward drag hands control to the player sheet until release.
                     var verticalDrag = false
+                    var pullStart = 0L
+                    var pullEnd = 0L
+                    var pullFrom = 0f
                     var lastY = start.y
                     val velocityTracker = VelocityTracker()
                     try {
@@ -350,12 +331,17 @@ fun FloatingMiniPlayer(
                             PlayerMorph.miniAcceptsInput
                         ) {
                             verticalDrag = true
-                            lastY = change.position.y
+                            // From the touch down, slop included, so the player starts out level with the finger.
+                            lastY = start.y
+                            pullStart = change.uptimeMillis
+                            pullFrom = change.position.y
                             PlayerMorph.onDragStart(true)
                         }
                         if (verticalDrag) {
                             PlayerMorph.onDragDelta(change.position.y - lastY)
                             lastY = change.position.y
+                            pullEnd = change.uptimeMillis
+                            PlayerMorph.pullLift = pullLift(pullFrom - lastY, PullLiftEase.toPx())
                             change.consume()
                             continue
                         }
@@ -389,12 +375,20 @@ fun FloatingMiniPlayer(
                     }
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         // Settle the sheet if the pill is removed during a drag.
-                        if (verticalDrag) PlayerMorph.onDragCancel()
+                        if (verticalDrag) {
+                            PlayerMorph.onDragCancel()
+                            coroutineScope.launch { settlePullLift() }
+                        }
                         throw e
                     }
                     if (verticalDrag) {
-                        // Sheet convention: positive = toward expanded.
-                        PlayerMorph.onDragEnd(-velocityTracker.calculateVelocity().y)
+                        // A short, fast flick can lift with no speed on its last event, so the pull's
+                        // own average stands in when it was the faster. Positive is towards open.
+                        val seconds = (pullEnd - pullStart) / 1000f
+                        val average = if (seconds > 0f) (pullFrom - lastY) / seconds else 0f
+                        val lifted = -velocityTracker.calculateVelocity().y
+                        PlayerMorph.onDragEnd(if (abs(average) > abs(lifted)) average else lifted)
+                        coroutineScope.launch { settlePullLift() }
                         return@awaitEachGesture
                     }
                     val duration = System.currentTimeMillis() - dragStartTime
@@ -425,8 +419,6 @@ fun FloatingMiniPlayer(
                     }
                 }
             }
-                }
-            )
             // Taps open the player and long presses open the song menu. Drag handlers run first.
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -483,7 +475,6 @@ fun FloatingMiniPlayer(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .weight(1f)
-                        .tvFocusHighlight(RoundedCornerShape(12.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -528,7 +519,8 @@ fun FloatingMiniPlayer(
                             .flamingoChrome(useGlass && isDark),
                     ) {
                         // Scroll long titles only during playback; paused titles stay still.
-                        Box(Modifier.marqueeEdgeFade(MarqueeFade)) {
+                        // Full width, so the far fade sits at the end of the line and not on a short title.
+                        Box(Modifier.fillMaxWidth().marqueeEdgeFade(MarqueeFade)) {
                             Text(
                                 text = mediaMetadata?.title.orEmpty(),
                                 style = AppTheme.typography.bodyMedium,
@@ -540,7 +532,9 @@ fun FloatingMiniPlayer(
                                 maxLines = 1,
                                 modifier = Modifier
                                     .basicMarquee(
-                                        iterations = if (isPlaying) Int.MAX_VALUE else 0,
+                                        // Twice through, then at rest: scrolling on for the whole song
+                                        // redrew the glass sixty times a second for nothing.
+                                        iterations = if (isPlaying) TitlePasses else 0,
                                         repeatDelayMillis = 3000,
                                         initialDelayMillis = 3000,
                                         spacing = MarqueeSpacing(40.dp),
@@ -607,7 +601,7 @@ fun FloatingMiniPlayer(
                 ) {
                     PlayerGlyph(
                         slot = PlayerIconSlot.NEXT,
-                        fallbackVector = SfSymbols.Monochrome.SFForwardFill,
+                        fallbackVector = PlayerIcons.TransportNext,
                         tint = if (canSkipNext) transportTint else transportTint.copy(alpha = 0.4f),
                         modifier = Modifier.size(playIconSize).flamingoChrome(useGlass && isDark),
                     )
@@ -618,25 +612,25 @@ fun FloatingMiniPlayer(
                 val playIconSize = controlSize * 0.6f
                 IconButton(
                     onClick = { playerConnection.toggleShuffle() },
-                    modifier = Modifier.size(controlSize).tvFocusHighlight(CircleShape),
+                    modifier = Modifier.size(controlSize),
                 ) {
                     SymbolIcon(symbol = sf("SFShuffle"), contentDescription = stringResource(R.string.shuffle_label), modifier = Modifier.size(iconSize).flamingoChrome(useGlass && isDark), tint = transportTint)
                 }
                 IconButton(
                     onClick = { playerConnection.requestSkip(forward = false) },
                     enabled = canSkipPrevious,
-                    modifier = Modifier.size(controlSize).tvFocusHighlight(CircleShape),
+                    modifier = Modifier.size(controlSize),
                 ) {
                     PlayerGlyph(
                         slot = PlayerIconSlot.PREVIOUS,
-                        fallbackVector = SfSymbols.Monochrome.SFBackwardFill,
+                        fallbackVector = PlayerIcons.TransportPrevious,
                         tint = if (canSkipPrevious) transportTint else transportTint.copy(alpha = 0.4f),
                         modifier = Modifier.size(iconSize).flamingoChrome(useGlass && isDark),
                     )
                 }
                 IconButton(
                     onClick = { playerConnection.player.togglePlayPause() },
-                    modifier = Modifier.size(controlSize).tvFocusHighlight(CircleShape),
+                    modifier = Modifier.size(controlSize),
                 ) {
                     AnimatedPlayPauseIcon(
                         isPlaying = isPlaying,
@@ -647,18 +641,18 @@ fun FloatingMiniPlayer(
                 IconButton(
                     onClick = { playerConnection.requestSkip(forward = true) },
                     enabled = canSkipNext,
-                    modifier = Modifier.size(controlSize).tvFocusHighlight(CircleShape),
+                    modifier = Modifier.size(controlSize),
                 ) {
                     PlayerGlyph(
                         slot = PlayerIconSlot.NEXT,
-                        fallbackVector = SfSymbols.Monochrome.SFForwardFill,
+                        fallbackVector = PlayerIcons.TransportNext,
                         tint = if (canSkipNext) transportTint else transportTint.copy(alpha = 0.4f),
                         modifier = Modifier.size(playIconSize).flamingoChrome(useGlass && isDark),
                     )
                 }
                 IconButton(
                     onClick = { playerConnection.cycleRepeatMode() },
-                    modifier = Modifier.size(controlSize).tvFocusHighlight(CircleShape),
+                    modifier = Modifier.size(controlSize),
                 ) {
                     SymbolIcon(symbol = if (repeatMode == PlaybackRepeatMode.ONE) sf("SFRepeat1") else sf("SFRepeat"), contentDescription = stringResource(R.string.repeat_mode_all), modifier = Modifier.size(iconSize).flamingoChrome(useGlass && isDark), tint = if (repeatMode != PlaybackRepeatMode.OFF) transportTint else transportTint.copy(alpha = 0.4f))
                 }
@@ -695,7 +689,6 @@ fun FloatingMiniPlayer(
                                 }
                             } else Modifier,
                         )
-                        .tvFocusHighlight(RoundedCornerShape(12.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -770,15 +763,15 @@ fun FloatingMiniPlayer(
 
                 IconButton(
                     onClick = onLyricsClick ?: onClick,
-                    modifier = Modifier.size(controlSize).tvFocusHighlight(CircleShape),
+                    modifier = Modifier.size(controlSize),
                 ) {
-                    SymbolIcon(symbol = sf("SFQuoteBubble"), contentDescription = stringResource(R.string.lyrics), modifier = Modifier.size(iconSize * LyricsIconScale).flamingoChrome(useGlass && isDark), tint = transportTint)
+                    Icon(PlayerIcons.LyricsQuote, contentDescription = stringResource(R.string.lyrics), modifier = Modifier.size(iconSize * LyricsIconScale).flamingoChrome(useGlass && isDark), tint = transportTint)
                 }
                 IconButton(
                     onClick = onQueueClick ?: onClick,
-                    modifier = Modifier.size(controlSize).tvFocusHighlight(CircleShape),
+                    modifier = Modifier.size(controlSize),
                 ) {
-                    SymbolIcon(symbol = sf("SFListBullet"), contentDescription = stringResource(R.string.queue), modifier = Modifier.size(iconSize).flamingoChrome(useGlass && isDark), tint = transportTint)
+                    Icon(PlayerIcons.Queue, contentDescription = stringResource(R.string.queue), modifier = Modifier.size(iconSize).flamingoChrome(useGlass && isDark), tint = transportTint)
                 }
             }
         }
@@ -827,3 +820,25 @@ internal fun Modifier.noOvershootContent(): Modifier {
 
 /** How long the docked pill's shadow takes to come back after the player lands in it. */
 internal const val PILL_SHADOW_RETURN_MS = 320
+
+/** How many times a title too long for its line scrolls past before it rests. */
+internal const val TitlePasses = 2
+
+/** The finger distance over which the bar's rise slows to about half its starting rate. */
+private val PullLiftEase = 72.dp
+
+/** The bar's rise per pixel of finger as a pull starts. */
+private const val PullLiftRate = 0.5f
+
+/**
+ * How far the bar rises for [pulled] px of finger: a rubber band with no end to it, so the bar gives a
+ * little, then less, and the pull visibly takes hold of something before the player covers it.
+ */
+internal fun pullLift(pulled: Float, ease: Float): Float =
+    if (pulled <= 0f || ease <= 0f) 0f else PullLiftRate * 2f * ease * (kotlin.math.sqrt(1f + pulled / ease) - 1f)
+
+private suspend fun settlePullLift() = androidx.compose.animation.core.animate(
+    initialValue = PlayerMorph.pullLift,
+    targetValue = 0f,
+    animationSpec = androidx.compose.animation.core.spring(0.65f, androidx.compose.animation.core.Spring.StiffnessMediumLow),
+) { value, _ -> PlayerMorph.pullLift = value }

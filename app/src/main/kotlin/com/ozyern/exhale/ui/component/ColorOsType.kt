@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.component
@@ -70,29 +69,55 @@ private val Gold = Color(0xFFFFC24A)
 private val GoldDeep = Color(0xFFE08A12)
 
 /**
- * The "Sonara" wordmark in OPPO Sans SemiBold, soft glow/shadow matching the ColorOS lockscreen style.
+ * The "Exhale" wordmark, lettered the way ColorOS letters its own name: a monoline geometric face
+ * with round ends, a round "Ɛ" for the capital, single-storey "a", and a gold that is pale at the
+ * top of the strokes and deep at their feet, glowing warm behind them.
+ *
+ * No font has that Ɛ, so the six letters are drawn here as strokes on a fixed grid (units of the
+ * ascender height), which also keeps them sharp at every size.
  */
 @Composable
 fun ExhaleGlowWordmark(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 64.sp,
 ) {
-    Text(
-        text = "Sonara",
-        style = TextStyle(
-            fontFamily = OppoSans,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = fontSize,
-            letterSpacing = (-1.2).sp,
-            color = Color.White.copy(alpha = 0.96f),
-            shadow = Shadow(
-                color = Color.Black.copy(alpha = 0.35f),
-                offset = Offset(0f, 4f),
-                blurRadius = 14f,
-            ),
-        ),
-        modifier = modifier,
-    )
+    val height = (fontSize.value * 0.78f).dp
+    val width = height * (WordmarkWidth / WordmarkH)
+    val path = remember { exhalePath() }
+    Box(modifier.size(width, height), contentAlignment = Alignment.Center) {
+        // A soft shadow under the letters, as the ColorOS mark sits on its wallpaper: it lifts
+        // them off a bright background without a glow drawing attention to itself.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            androidx.compose.foundation.Canvas(
+                Modifier
+                    .matchParentSize()
+                    .blur(height * 0.07f, BlurredEdgeTreatment.Unbounded),
+            ) {
+                val k = size.height / WordmarkH
+                scale(k, k, pivot = Offset.Zero) {
+                    translate(top = 0.035f) {
+                        drawPath(path, Color.Black.copy(alpha = 0.30f), style = wordmarkStroke(StrokeW * 1.15f))
+                    }
+                }
+            }
+        }
+        // The letters: white, a breath translucent so the wallpaper's colour carries into them,
+        // a touch brighter at the top than at the foot.
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val k = size.height / WordmarkH
+            scale(k, k, pivot = Offset.Zero) {
+                drawPath(
+                    path,
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.97f), Color.White.copy(alpha = 0.86f)),
+                        startY = 0f,
+                        endY = WordmarkH,
+                    ),
+                    style = wordmarkStroke(StrokeW),
+                )
+            }
+        }
+    }
 }
 
 private const val WordmarkH = 1.45f
@@ -179,6 +204,8 @@ fun ColorOsVersionText(version: String, fontSize: TextUnit = 40.sp, modifier: Mo
             fontSize = fontSize,
             color = Color.White.copy(alpha = 0.94f),
             letterSpacing = 0.2.sp,
+            // Two digits can land on the brightest part of the artwork.
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.85f), blurRadius = 14f),
         ),
         modifier = modifier,
     )

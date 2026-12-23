@@ -5,13 +5,12 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
@@ -23,6 +22,7 @@ import androidx.compose.material3.*
 // Explicit import wins over the star import above, so the two toggles below
 // pick up the glass switch without touching their call sites.
 import com.ozyern.exhale.ui.ios.compat.Switch
+import com.ozyern.exhale.ui.ios.compat.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,14 +31,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import com.composables.sfsymbols.SfSymbols
-import com.composables.sfsymbols.monochrome.SFArrowClockwise
-import com.composables.sfsymbols.monochrome.SFKey
-import com.composables.sfsymbols.monochrome.SFPencil
-import com.composables.sfsymbols.monochrome.SFPlusCircle
-import com.composables.sfsymbols.monochrome.SFRectanglePortraitAndArrowRight
-import com.composables.sfsymbols.monochrome.SFWrenchAdjustable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -110,7 +102,7 @@ fun AccountSettingsScreen(
                 title = "YouTube Music",
                 items = listOf(
                     IosSettingsItem(
-                        icon = if (isLoggedIn && !accountImageUrl.isNullOrBlank()) null else rememberVectorPainter(SfSymbols.Monochrome.SFRectanglePortraitAndArrowRight),
+                        icon = if (isLoggedIn && !accountImageUrl.isNullOrBlank()) null else settingsGlyph(R.drawable.glyph_login),
                         title = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (isLoggedIn && !accountImageUrl.isNullOrBlank()) {
@@ -186,7 +178,7 @@ fun AccountSettingsScreen(
                 IosSettingsGroup(
                     items = listOf(
                         IosSettingsItem(
-                            icon = rememberVectorPainter(SfSymbols.Monochrome.SFArrowClockwise),
+                            icon = settingsGlyph(R.drawable.glyph_swap),
                             title = { Text(stringResource(R.string.switch_channel_action)) },
                             description = { Text(stringResource(R.string.switch_channel_action_desc)) },
                             onClick = { navController.navigate("switch_channel") }
@@ -202,7 +194,7 @@ fun AccountSettingsScreen(
                 title = stringResource(R.string.advanced_login),
                 items = listOf(
                     IosSettingsItem(
-                        icon = rememberVectorPainter(SfSymbols.Monochrome.SFKey),
+                        icon = settingsGlyph(R.drawable.glyph_key),
                         title = {
                             Text(
                                 when {
@@ -229,7 +221,7 @@ fun AccountSettingsScreen(
                     title = stringResource(R.string.settings_section_player_content),
                     items = listOf(
                         IosSettingsItem(
-                            icon = rememberVectorPainter(SfSymbols.Monochrome.SFPlusCircle),
+                            icon = settingsGlyph(R.drawable.glyph_plus_circle),
                             title = { Text(stringResource(R.string.more_content)) },
                             trailingContent = {
                                 Switch(
@@ -247,7 +239,7 @@ fun AccountSettingsScreen(
                             }
                         ),
                         IosSettingsItem(
-                            icon = rememberVectorPainter(SfSymbols.Monochrome.SFArrowClockwise),
+                            icon = settingsGlyph(R.drawable.glyph_sync),
                             title = { Text(stringResource(R.string.yt_sync)) },
                             trailingContent = {
                                 Switch(
@@ -268,7 +260,7 @@ fun AccountSettingsScreen(
                 title = stringResource(R.string.listenbrainz_scrobbling),
                 items = listOf(
                     IosSettingsItem(
-                        icon = rememberVectorPainter(SfSymbols.Monochrome.SFPencil),
+                        icon = settingsGlyph(R.drawable.glyph_pulse),
                         title = { Text(stringResource(R.string.listenbrainz_scrobbling)) },
                         description = { Text(stringResource(R.string.listenbrainz_scrobbling_desc)) },
                         trailingContent = {
@@ -280,7 +272,7 @@ fun AccountSettingsScreen(
                         onClick = { onListenBrainzEnabledChange(!listenBrainzEnabled) }
                     ),
                     IosSettingsItem(
-                        icon = rememberVectorPainter(SfSymbols.Monochrome.SFPencil),
+                        icon = settingsGlyph(R.drawable.glyph_key),
                         title = {
                             Text(
                                 if (listenBrainzToken.isBlank()) {
@@ -303,7 +295,7 @@ fun AccountSettingsScreen(
                 items = buildList {
                     add(
                         IosSettingsItem(
-                            icon = rememberVectorPainter(SfSymbols.Monochrome.SFWrenchAdjustable),
+                            icon = settingsGlyph(R.drawable.glyph_link),
                             title = { Text(stringResource(R.string.integrations)) },
                             onClick = { navController.navigate("settings/integrations") }
                         )
@@ -392,48 +384,20 @@ fun AccountSettingsScreen(
                 onDismiss = { showLogoutDialog = false },
                 title = { Text(stringResource(R.string.logout_dialog_title)) },
                 buttons = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                        modifier = Modifier.padding(top = 8.dp)
-                    ) {
-                        ToggleButton(
-                            checked = false,
-                            onCheckedChange = { showLogoutDialog = false },
-                            modifier = Modifier.weight(1f),
-                            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        ) {
-                            Text(stringResource(android.R.string.cancel))
-                        }
-
-                        ToggleButton(
-                            checked = false,
-                            onCheckedChange = {
-                                accountSettingsViewModel.logoutAndClearSyncedContent(context, onInnerTubeCookieChange)
-                                showLogoutDialog = false
-                            },
-                            modifier = Modifier.weight(1f),
-                            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-                            colors = ToggleButtonDefaults.toggleButtonColors(
-                                contentColor = AppTheme.colorScheme.error
-                            )
-                        ) {
-                            Text(stringResource(R.string.logout_clear_data))
-                        }
-
-                        // Keep Data button (Primary OK)
-                        ToggleButton(
-                            checked = true,
-                            onCheckedChange = {
-                                accountSettingsViewModel.logoutKeepData(context, onInnerTubeCookieChange)
-                                showLogoutDialog = false
-                                navController.navigateUp()
-                            },
-                            modifier = Modifier.weight(1f),
-                            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        ) {
-                            Text(stringResource(R.string.logout_keep_data))
-                        }
-                    }
+                    TextButton(onClick = { showLogoutDialog = false }) { Text(stringResource(android.R.string.cancel)) }
+                    TextButton(
+                        onClick = {
+                            accountSettingsViewModel.logoutAndClearSyncedContent(context, onInnerTubeCookieChange)
+                            showLogoutDialog = false
+                        },
+                    ) { Text(stringResource(R.string.logout_clear_data)) }
+                    TextButton(
+                        onClick = {
+                            accountSettingsViewModel.logoutKeepData(context, onInnerTubeCookieChange)
+                            showLogoutDialog = false
+                            navController.navigateUp()
+                        },
+                    ) { Text(stringResource(R.string.logout_keep_data)) }
                 }
             ) {
                 Text(

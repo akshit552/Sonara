@@ -116,7 +116,7 @@ fun ItemThumbnail(
      *  what read as soft/upscaled artwork on higher-density phones. */
     targetSizePx: Int = thumbnailPx(GridThumbnailHeight),
     /** Overrides the global CropAlbumArtKey preference when set — for tiles that
-     *  should always fill edge-to-edge (Apple Music style) regardless of the
+     *  should always fill edge-to-edge (Studio style) regardless of the
      *  user's general album-art setting, e.g. Home's Speed Dial. */
     forceContentScale: ContentScale? = null,
     showPausedPlayIcon: Boolean = true,
@@ -172,8 +172,8 @@ fun ItemThumbnail(
                 onSuccess = imageListener,
                 contentDescription = null,
                 contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                placeholder = painterResource(R.drawable.sonara_artwork_fallback),
-                error = painterResource(R.drawable.sonara_artwork_fallback),
+                placeholder = painterResource(R.drawable.thumbnail_fallback),
+                error = painterResource(R.drawable.thumbnail_fallback),
                 modifier = Modifier.fillMaxWidth()
             )
         }

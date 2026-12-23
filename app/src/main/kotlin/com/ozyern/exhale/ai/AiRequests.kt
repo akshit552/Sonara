@@ -68,7 +68,7 @@ object AiRequests {
             }
         } else {
             if (apiKey.isNotBlank()) builder.header("Authorization", "Bearer ${apiKey.trim()}")
-            builder.header("X-Title", "Sonara")
+            builder.header("HTTP-Referer", "https://github.com/akshit552/Sonara").header("X-Title", "exhale")
             buildJsonObject {
                 if (model.isNotBlank()) put("model", model)
                 put("messages", buildJsonArray {

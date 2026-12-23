@@ -1,61 +1,58 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.component
 
-import android.os.Build
+import com.ozyern.exhale.ui.component.glass.specularRim
+import com.ozyern.exhale.ui.component.glass.touchGlow
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
-import com.ozyern.exhale.ui.component.backdrop.drawBackdrop
-import com.ozyern.exhale.ui.component.backdrop.effects.blur
-import com.ozyern.exhale.ui.component.backdrop.effects.colorControls
-import com.ozyern.exhale.ui.component.backdrop.effects.lens
-import com.ozyern.exhale.ui.component.backdrop.highlight.Highlight
-import com.ozyern.exhale.ui.component.backdrop.shadow.Shadow
+import com.ozyern.exhale.ui.component.glass.DropletGeometry
+import com.ozyern.exhale.ui.component.glass.DropletOptics
+import com.ozyern.exhale.ui.component.glass.liquidDroplet
 
 /**
- * The glass of the controls that float over a page: the back circle and the action pill.
- *
- * A lens over the page rather than a panel on it: the colour behind lifted, a light blur, a deep
- * bend at the rim, then a dark film. So on a maroon record the controls are dark maroon glass, and
- * on a blue one blue, where a pale frost read as the same grey on every page.
+ * The glass of the controls that float over a page: the back circle, the action pill, the account
+ * button. The same body as the More menu that pours out of them, clearer because it holds a glyph
+ * or two rather than a list, so colour on the page carries straight through.
  */
 @Composable
-fun Modifier.pageChromeGlass(shape: CornerBasedShape): Modifier {
+fun Modifier.pageChromeGlass(shape: CornerBasedShape, glow: Boolean = true): Modifier {
+    val dark = glassUsesDarkAppearance()
     if (!isGlassAllowed()) {
-        return background(GlassFilm.copy(alpha = 0.6f), shape).border(0.5.dp, GlassEdge, shape)
+        val film = if (dark) Color(0xFF121212) else Color.White
+        return background(film.copy(alpha = 0.6f), shape).specularRim(shape)
     }
-    val backdrop = LocalAppBackdrop.current
-    val density = LocalDensity.current
-    // A small control hides a third-resolution capture completely, and it costs a ninth.
-    val blurPx = with(density) { 8.dp.toPx() } * CaptureScale
-    val lensPx = with(density) { 24.dp.toPx() } * CaptureScale
-    return drawBackdrop(
-        backdrop = backdrop,
-        shape = { shape },
-        effects = {
-            colorControls(saturation = 1.5f)
-            blur(blurPx)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                lens(refractionHeight = lensPx, refractionAmount = lensPx, depthEffect = true, chromaticAberration = true)
-            }
-        },
-        highlight = { Highlight.Default },
-        shadow = { Shadow.Default },
-        onDrawSurface = { drawRect(GlassFilm.copy(alpha = 0.4f)) },
-        backdropScale = CaptureScale,
-    ).border(0.5.dp, GlassEdge, shape)
+    val config = LocalGlassEffectConfig.current
+    val optics = remember(config, dark) { controlOptics(config, dark) }
+    return liquidDroplet(LocalAppBackdrop.current, optics) { size ->
+        DropletGeometry(
+            panelCenter = size.center,
+            panelSize = size,
+            cornerRadius = shape.topStart.toPx(size, this).coerceAtMost(size.minDimension / 2f),
+            dropCenter = size.center,
+            dropRadius = 0f,
+            neck = 0f,
+        )
+    }.then(if (glow) Modifier.touchGlow(shape) else Modifier)
 }
 
-private const val CaptureScale = 0.33f
-private val GlassFilm = Color(0xFF121212)
-private val GlassEdge = Color.White.copy(alpha = 0.10f)
+/** [menuOptics] for something the size of a fingertip: less frost, a shallower lens, no shadow of its own. */
+private fun controlOptics(config: GlassEffectConfig, dark: Boolean): DropletOptics {
+    val menu = menuOptics(config, dark)
+    return menu.copy(
+        blurDp = menu.blurDp * 0.4f,
+        lensHeightDp = menu.lensHeightDp * 0.6f,
+        lensAmountDp = menu.lensAmountDp * 0.6f,
+        rimAlpha = (menu.rimAlpha * 1.3f).coerceAtMost(1f),
+        shadowAlpha = 0f,
+        glow = 0f,
+    )
+}

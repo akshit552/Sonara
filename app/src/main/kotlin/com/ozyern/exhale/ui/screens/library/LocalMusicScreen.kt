@@ -526,8 +526,8 @@ private fun SongListItem(
             onSuccess = com.ozyern.exhale.ui.utils.sharedArtworkImageListener(artworkOwner, song.thumbnailUrl),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            placeholder = painterResource(R.drawable.sonara_artwork_fallback),
-            error = painterResource(R.drawable.sonara_artwork_fallback),
+            placeholder = painterResource(R.drawable.thumbnail_fallback),
+            error = painterResource(R.drawable.thumbnail_fallback),
             modifier = Modifier
                 .sharedArtworkSource(albumArtworkId, song.thumbnailUrl, artworkOwner)
                 .size(48.dp)
@@ -588,8 +588,8 @@ private fun AlbumListItem(
             onSuccess = com.ozyern.exhale.ui.utils.sharedArtworkImageListener(artworkOwner, album.thumbnailUrl),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            placeholder = painterResource(R.drawable.sonara_artwork_fallback),
-            error = painterResource(R.drawable.sonara_artwork_fallback),
+            placeholder = painterResource(R.drawable.thumbnail_fallback),
+            error = painterResource(R.drawable.thumbnail_fallback),
             modifier = Modifier
                 .sharedArtworkSource(album.id, album.thumbnailUrl, artworkOwner)
                 .size(56.dp)
@@ -638,8 +638,8 @@ private fun ArtistListItem(
                 .build(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            placeholder = painterResource(R.drawable.sonara_artwork_fallback),
-            error = painterResource(R.drawable.sonara_artwork_fallback),
+            placeholder = painterResource(R.drawable.thumbnail_fallback),
+            error = painterResource(R.drawable.thumbnail_fallback),
             modifier = Modifier
                 .sharedArtworkSource(artist.id, artist.thumbnailUrl)
                 .size(48.dp)

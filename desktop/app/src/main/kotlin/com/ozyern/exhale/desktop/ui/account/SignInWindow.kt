@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.account
@@ -70,11 +69,14 @@ import org.cef.network.CefCookieManager
 import java.io.File
 
 /**
- * Chromium inside Sonara, once per process — now only for the Discord login. jcefmaven downloads the
- * natives (~100 MB) into `%APPDATA%\Sonara\jcef` the first time it's needed.
+ * Chromium inside Exhale, once per process — now only for the Discord login. jcefmaven downloads the
+ * natives (~100 MB) into `%APPDATA%\Exhale\jcef` the first time it's needed.
  */
 object SignInBrowser {
-    private val installDir = File(com.ozyern.exhale.desktop.data.DesktopPrefs.dataDir, "jcef")
+    private val installDir = File(
+        System.getenv("APPDATA")?.let(::File) ?: File(System.getProperty("user.home"), ".config"),
+        "Exhale/jcef",
+    )
 
     @Volatile private var app: CefApp? = null
 

@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.doOnPreDraw
@@ -65,6 +66,9 @@ class MainActivity : ComponentActivity() {
         internal const val ACTION_LIBRARY = "com.ozyern.exhale.action.LIBRARY"
     }
 
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        com.ozyern.exhale.ui.component.handleDacVolumeKey(event) || super.dispatchKeyEvent(event)
+
     private val database: MusicDatabase by inject()
     private val downloadUtil: DownloadUtil by inject()
     private val syncUtils: SyncUtils by inject()
@@ -84,6 +88,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         activityStarted = true
+        downloadUtil.resumeUnfinished()
         if (MusicService.isRunning) {
             bindPlaybackService()
         } else {
@@ -147,7 +152,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splash = installSplashScreen()
+        // Held until the first composition, then removed with no fade: it is plain black, the
+        // intro's first frame is the same black, so the hand-over cannot be seen.
+        var composed = false
+        splash.setKeepOnScreenCondition { !composed }
+        splash.setOnExitAnimationListener { it.remove() }
         super.onCreate(savedInstanceState)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -180,21 +190,42 @@ class MainActivity : ComponentActivity() {
         // notification/deep-link opens go straight to the app.
         // Exhale master's intros, drawn over the already-composed app: the liquid lens film (the
         // default) or the neon mark (the retro one). Off leaves the system splash alone.
-        val isTv = com.ozyern.exhale.tv.isTelevisionHardware(this)
         val introStyle = runCatching {
             com.ozyern.exhale.constants.IntroStyle.valueOf(
                 dataStore[com.ozyern.exhale.constants.IntroStyleKey] ?: com.ozyern.exhale.constants.IntroStyle.LENS.name,
             )
         }.getOrDefault(com.ozyern.exhale.constants.IntroStyle.LENS)
-        // On low-end TVs, skip the heavy AGSL Lens shader intro so cold boot stays instant.
         val playIntro = savedInstanceState == null &&
             !introPlayedThisProcess &&
-            !BuildConfig.IS_TV_BUILD &&
             introStyle != com.ozyern.exhale.constants.IntroStyle.OFF &&
             intent.getBooleanExtra(EXTRA_PLAY_INTRO, false)
+        // The symbol warm-up must finish before anything composes: the library's caches aren't thread-safe.
+        com.ozyern.exhale.ui.component.SymbolWarmup.await()
+        window.decorView.postDelayed(
+            { com.ozyern.exhale.ui.component.SymbolWarmup.finishRecording(applicationContext) },
+            4_000L,
+        )
         setContent {
             var showIntro by rememberSaveable { mutableStateOf(playIntro) }
+            androidx.compose.runtime.SideEffect { composed = true }
+            // Home settles from 1.04x as the intro hands over; 1 (no layer effect) otherwise.
+            val homeReveal = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (playIntro) 0f else 1f) }
             Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (homeReveal.value < 1f) {
+                                Modifier.graphicsLayer {
+                                    val s = 1.04f - 0.04f * homeReveal.value
+                                    scaleX = s
+                                    scaleY = s
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
                 AppRootContent(
                     activity = this@MainActivity,
                     intentRouter = deepLinkRouter,
@@ -206,6 +237,7 @@ class MainActivity : ComponentActivity() {
                     listenHistorySettingsRepository = ValueProvider { listenHistorySettingsRepository },
                     observePlaylists = observePlaylists,
                 )
+                }
                 if (showIntro) {
                     val introDone = {
                         introPlayedThisProcess = true
@@ -214,10 +246,22 @@ class MainActivity : ComponentActivity() {
                         // with the film for a frame.
                         (application as App).initializeAfterFirstDraw()
                     }
-                    when {
-                        introStyle == com.ozyern.exhale.constants.IntroStyle.LENS && !isTv ->
-                            com.ozyern.exhale.ui.component.lensboot.LensBootSplash(onFinished = introDone)
-                        else -> com.ozyern.exhale.ui.component.BootSplash(onFinished = introDone)
+                    when (introStyle) {
+                        com.ozyern.exhale.constants.IntroStyle.LENS ->
+                            com.ozyern.exhale.ui.component.lensboot.LensBootSplash(
+                                onReveal = { homeReveal.value = it },
+                                onFinished = {
+                                    homeReveal.value = 1f
+                                    introDone()
+                                },
+                            )
+                        else -> com.ozyern.exhale.ui.component.BootSplash(
+                            onReveal = { homeReveal.value = it },
+                            onFinished = {
+                                homeReveal.value = 1f
+                                introDone()
+                            },
+                        )
                     }
                 }
             }

@@ -1,14 +1,13 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.component
 
+import com.ozyern.exhale.ui.component.glass.specularRim
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -29,7 +28,6 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
-import com.ozyern.exhale.R
 import com.ozyern.exhale.utils.rememberAppIcon
 
 /**
@@ -51,8 +49,9 @@ fun UpdateArtwork(backdrop: LayerBackdrop, modifier: Modifier = Modifier, dim: F
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.35f + dim),
-                        0.4f to Color.Black.copy(alpha = dim),
+                        0f to Color.Black.copy(alpha = 0.45f + dim),
+                        0.3f to Color.Black.copy(alpha = 0.34f + dim),
+                        0.6f to Color.Black.copy(alpha = dim),
                         1f to Color.Black.copy(alpha = 0.25f + dim),
                     ),
                 ),
@@ -91,5 +90,5 @@ fun Modifier.frostedGlass(
     } else {
         clip(shape).background(tint.copy(alpha = (tint.alpha + 0.34f).coerceAtMost(0.92f)))
     }
-    return pane.border(0.8.dp, Color.White.copy(alpha = rim), shape)
+    return pane.specularRim(shape, strength = (rim * 2f).coerceAtMost(0.7f))
 }

@@ -1,13 +1,12 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.pages
 
+import com.ozyern.exhale.desktop.ui.itemMenu
 import com.ozyern.exhale.desktop.ui.pressScale
-import com.ozyern.exhale.desktop.ui.player.LosslessWaveformIcon
 import com.ozyern.exhale.desktop.player.LosslessLibrary
 
 import androidx.compose.animation.animateColorAsState
@@ -122,17 +121,13 @@ import androidx.compose.ui.platform.LocalDensity
 import com.ozyern.exhale.desktop.ui.thumbnailSizeFor
 import androidx.compose.foundation.layout.widthIn
 import com.ozyern.exhale.desktop.ui.CollectionActionsMenu
-import com.ozyern.exhale.desktop.ui.CollectionDownloadAction
-import com.ozyern.exhale.desktop.ui.LocalDesktopPlayer
 import com.ozyern.exhale.desktop.ui.SongActionsMenu
-import com.ozyern.exhale.desktop.ui.SongContextMenuBox
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.PlayerState
-import com.ozyern.exhale.desktop.player.SongDownloader
 import com.ozyern.exhale.desktop.ui.BenchList
 import com.ozyern.exhale.desktop.ui.EqualizerBars
 import com.ozyern.exhale.desktop.ui.ItemCard
@@ -231,22 +226,6 @@ fun AlbumScreen(
     val page = result?.getOrNull()
     val album = page?.album
     val songs = remember(page) { page?.songs.orEmpty().clean() }
-    val downloaded by DesktopPrefs.downloaded.collectAsState()
-    val downloading by SongDownloader.downloadingIds.collectAsState()
-    val allDownloaded = songs.isNotEmpty() && songs.all { it.id in downloaded }
-    val anyDownloading = songs.any { it.id in downloading }
-    val downloadAction = if (songs.isEmpty()) null else CollectionDownloadAction(
-        isDownloaded = allDownloaded,
-        isDownloading = anyDownloading,
-        progressText = if (anyDownloading) "Downloading ${songs.count { it.id in downloaded }} / ${songs.size}" else null,
-        onClick = {
-            when {
-                anyDownloading -> songs.forEach { SongDownloader.cancelDownload(it.id) }
-                allDownloaded -> songs.forEach { SongDownloader.removeDownload(it) }
-                else -> SongDownloader.downloadSongs(songs, album?.title ?: title)
-            }
-        },
-    )
     // The Music app's editorial note, under the facts. YouTube keeps it on the album's own page, when it has one.
     val description by produceState<String?>(null, browseId) {
         value = withContext(Dispatchers.IO) { YouTube.albumDescription(browseId).getOrNull() }
@@ -293,7 +272,6 @@ fun AlbumScreen(
         insets = insets,
         onBack = onBack,
         onPlay = { shuffled -> if (songs.isNotEmpty()) player.play(if (shuffled) songs.shuffled() else songs, 0) },
-        download = downloadAction,
         footer = if (page == null) null else {
             {
                 Column(verticalArrangement = Arrangement.spacedBy(30.dp)) {
@@ -335,28 +313,13 @@ fun PlaylistScreen(
     insets: ChromeInsets,
     onBack: () -> Unit,
 ) {
-    val isLocal = playlistId.startsWith("local:")
-    val localPlaylists by DesktopPrefs.playlists.collectAsState()
-    val localPlaylist = remember(playlistId, localPlaylists) { localPlaylists.find { it.id == playlistId } }
-    val savedOffline = remember(playlistId) { DesktopPrefs.downloadedPlaylist(playlistId) }
-
     var attempt by remember { mutableIntStateOf(0) }
     var loaded by remember(playlistId) { mutableStateOf<com.ozyern.exhale.innertube.pages.PlaylistPage?>(null) }
     var failed by remember(playlistId) { mutableStateOf(false) }
-    var songs by remember(playlistId) {
-        mutableStateOf(
-            if (isLocal) DesktopPrefs.playlistSongs(playlistId)
-            else emptyList(),
-        )
-    }
+    var songs by remember(playlistId) { mutableStateOf<List<SongItem>>(emptyList()) }
     var continuation by remember(playlistId) { mutableStateOf<String?>(null) }
     var loadingMore by remember(playlistId) { mutableStateOf(false) }
     LaunchedEffect(playlistId, attempt) {
-        if (isLocal) {
-            songs = DesktopPrefs.playlistSongs(playlistId)
-            failed = false
-            return@LaunchedEffect
-        }
         failed = false
         withContext(Dispatchers.IO) { YouTube.playlist(playlistId) }
             .onSuccess { page ->
@@ -364,16 +327,7 @@ fun PlaylistScreen(
                 songs = page.songs.clean().distinctBy { it.id }
                 continuation = page.songsContinuation ?: page.continuation
             }
-            .onFailure {
-                if (it is CancellationException) throw it
-                val offlineSongs = DesktopPrefs.downloadedPlaylistSongs(playlistId)
-                if (offlineSongs.isNotEmpty()) {
-                    songs = offlineSongs
-                    failed = false
-                } else {
-                    failed = true
-                }
-            }
+            .onFailure { if (it is CancellationException) throw it else failed = true }
     }
     // Long playlists arrive a page at a time as the list nears its end.
     var wantMore by remember(playlistId) { mutableIntStateOf(0) }
@@ -391,56 +345,22 @@ fun PlaylistScreen(
     }
 
     val playlist = loaded?.playlist
-    val resolvedTitle = playlist?.title ?: localPlaylist?.name ?: savedOffline?.name ?: title.orEmpty()
-    val resolvedAuthor = playlist?.author ?: savedOffline?.author?.let { Artist(name = it, id = null) }
-    val resolvedThumb = playlist?.thumbnail ?: localPlaylist?.thumbnail ?: savedOffline?.thumbnail ?: thumbnail
     val header = CollectionHeader(
         kind = "Playlist",
-        title = resolvedTitle,
-        artwork = resolvedThumb,
-        artists = listOfNotNull(resolvedAuthor),
+        title = playlist?.title ?: title.orEmpty(),
+        artwork = playlist?.thumbnail ?: thumbnail,
+        artists = listOfNotNull(playlist?.author),
         facts = listOfNotNull(playlist?.songCountText ?: songs.takeIf { it.isNotEmpty() }?.let { songCount(it.size) }, runningTime(songs)),
         description = playlist?.description,
-        pin = Pin(Pin.Kind.Playlist, playlistId, resolvedTitle, resolvedAuthor?.name, resolvedThumb),
-        link = if (isLocal) null else com.ozyern.exhale.desktop.data.ShareLinks.playlist(playlistId),
+        pin = Pin(Pin.Kind.Playlist, playlistId, playlist?.title ?: title.orEmpty(), playlist?.author?.name, playlist?.thumbnail ?: thumbnail),
+        link = com.ozyern.exhale.desktop.data.ShareLinks.playlist(playlistId),
     )
-
-    val downloadedIds by DesktopPrefs.downloaded.collectAsState()
-    val downloadedPlaylists by DesktopPrefs.downloadedPlaylists.collectAsState()
-    val playlistDownloads by SongDownloader.playlistDownloads.collectAsState()
-    val activeDownload = playlistDownloads[playlistId]
-    val isDownloading = activeDownload != null
-    val isDownloaded = remember(playlistId, songs, downloadedIds, downloadedPlaylists) {
-        val saved = downloadedPlaylists.find { it.id == playlistId } ?: return@remember false
-        val targetIds = songs.takeIf { it.isNotEmpty() }?.map { it.id } ?: saved.songIds
-        targetIds.isNotEmpty() && targetIds.all { it in downloadedIds }
-    }
-    val downloadAction = CollectionDownloadAction(
-        isDownloaded = isDownloaded,
-        isDownloading = isDownloading,
-        progressText = activeDownload?.let { "Downloading ${it.completed} / ${it.total}" },
-        onClick = {
-            when {
-                isDownloading -> SongDownloader.cancelPlaylistDownload(playlistId)
-                isDownloaded -> SongDownloader.removePlaylistDownload(playlistId)
-                else -> SongDownloader.downloadPlaylist(
-                    playlistId = playlistId,
-                    title = resolvedTitle.ifBlank { "Playlist" },
-                    author = resolvedAuthor?.name,
-                    thumbnail = resolvedThumb,
-                    initialSongs = songs,
-                    continuation = continuation,
-                )
-            }
-        },
-    )
-
     CollectionPage(
         pageKey = "playlist:$playlistId",
         header = header,
         sharedKey = sharedKey,
         songs = songs,
-        loading = !isLocal && loaded == null && songs.isEmpty() && !failed,
+        loading = loaded == null && !failed,
         failed = failed,
         onRetry = { attempt++ },
         showArtwork = true,
@@ -449,87 +369,8 @@ fun PlaylistScreen(
         insets = insets,
         onBack = onBack,
         onPlay = { shuffled -> if (songs.isNotEmpty()) player.play(if (shuffled) songs.shuffled() else songs, 0) },
-        download = downloadAction,
         onNearEnd = { if (continuation != null && !loadingMore) wantMore++ },
         loadingMore = loadingMore,
-    )
-}
-
-@Composable
-fun DownloadedPlaylistScreen(
-    playlistId: String,
-    title: String?,
-    thumbnail: String?,
-    sharedKey: String?,
-    player: DesktopPlayer,
-    state: PlayerState,
-    insets: ChromeInsets,
-    onBack: () -> Unit,
-) {
-    val downloadedPlaylists by DesktopPrefs.downloadedPlaylists.collectAsState()
-    val downloadedIds by DesktopPrefs.downloaded.collectAsState()
-    val playlistDownloads by SongDownloader.playlistDownloads.collectAsState()
-    val pl = remember(playlistId, downloadedPlaylists) { downloadedPlaylists.find { it.id == playlistId } }
-    val savedSongs = remember(playlistId, pl) { DesktopPrefs.downloadedPlaylistSongs(playlistId) }
-    val activeDownload = playlistDownloads[playlistId]
-    val isDownloading = activeDownload != null
-    val songs = remember(savedSongs, downloadedIds, isDownloading) {
-        if (isDownloading) savedSongs
-        else savedSongs.filter { it.id in downloadedIds }.ifEmpty { savedSongs }
-    }
-
-    val resolvedTitle = pl?.name ?: title ?: "Downloaded Playlist"
-    val resolvedAuthor = pl?.author?.let { Artist(name = it, id = null) }
-    val resolvedThumb = pl?.thumbnail ?: thumbnail ?: songs.firstOrNull()?.thumbnail
-    val header = CollectionHeader(
-        kind = "Downloaded Playlist",
-        title = resolvedTitle,
-        artwork = resolvedThumb,
-        artists = listOfNotNull(resolvedAuthor),
-        facts = listOfNotNull(songs.takeIf { it.isNotEmpty() }?.let { songCount(it.size) }, runningTime(songs)),
-        description = null,
-        pin = Pin(Pin.Kind.Playlist, playlistId, resolvedTitle, resolvedAuthor?.name, resolvedThumb),
-        link = if (playlistId.startsWith("local:")) null else com.ozyern.exhale.desktop.data.ShareLinks.playlist(playlistId),
-    )
-
-    val allSavedDownloaded = pl != null && pl.songIds.isNotEmpty() && pl.songIds.all { it in downloadedIds }
-    val downloadAction = CollectionDownloadAction(
-        isDownloaded = allSavedDownloaded || pl != null,
-        isDownloading = isDownloading,
-        progressText = activeDownload?.let { "Downloading ${it.completed} / ${it.total}" },
-        onClick = {
-            when {
-                isDownloading -> SongDownloader.cancelPlaylistDownload(playlistId)
-                allSavedDownloaded || songs.all { it.id in downloadedIds } -> {
-                    SongDownloader.removePlaylistDownload(playlistId)
-                    onBack()
-                }
-                else -> SongDownloader.downloadPlaylist(
-                    playlistId = playlistId,
-                    title = resolvedTitle,
-                    author = resolvedAuthor?.name,
-                    thumbnail = resolvedThumb,
-                    initialSongs = savedSongs,
-                )
-            }
-        },
-    )
-
-    CollectionPage(
-        pageKey = "downloaded-playlist:$playlistId",
-        header = header,
-        sharedKey = sharedKey,
-        songs = songs,
-        loading = false,
-        failed = pl == null && songs.isEmpty(),
-        onRetry = {},
-        showArtwork = true,
-        player = player,
-        state = state,
-        insets = insets,
-        onBack = onBack,
-        onPlay = { shuffled -> if (songs.isNotEmpty()) player.play(if (shuffled) songs.shuffled() else songs, 0) },
-        download = downloadAction,
     )
 }
 
@@ -554,7 +395,6 @@ private fun CollectionPage(
     insets: ChromeInsets,
     onBack: () -> Unit,
     onPlay: (shuffled: Boolean) -> Unit,
-    download: CollectionDownloadAction? = null,
     footer: (@Composable () -> Unit)? = null,
     onNearEnd: () -> Unit = {},
     loadingMore: Boolean = false,
@@ -606,7 +446,7 @@ private fun CollectionPage(
                 ) {
                     // The Music app's toolbar over an album: Share, ⋯, and Find in Album at the right.
                     item(key = "toolbar") {
-                        PageToolbar(header, songs, player, query, onQuery = { query = it }, findLabel = if (showArtwork) "Find in Playlist" else "Find in Album", download = download)
+                        PageToolbar(header, songs, player, query, onQuery = { query = it }, findLabel = if (showArtwork) "Find in Playlist" else "Find in Album")
                     }
                     item(key = "header") {
                         // The cover, and beside it the title block at the top and the note and buttons at
@@ -618,7 +458,6 @@ private fun CollectionPage(
                                 header,
                                 songs = songs,
                                 onPlay = onPlay,
-                                download = download,
                                 modifier = Modifier.weight(1f).height(coverSize),
                             )
                         }
@@ -817,7 +656,6 @@ private fun PageToolbar(
     query: String,
     onQuery: (String) -> Unit,
     findLabel: String,
-    download: CollectionDownloadAction? = null,
 ) {
     Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         val link = header.link
@@ -839,7 +677,6 @@ private fun PageToolbar(
                 player = player,
                 expanded = menu,
                 onDismiss = { menu = false },
-                download = download,
             )
         }
         Spacer(Modifier.width(10.dp))
@@ -905,7 +742,6 @@ private fun CollectionInfo(
     header: CollectionHeader,
     songs: List<SongItem>,
     onPlay: (Boolean) -> Unit,
-    download: CollectionDownloadAction? = null,
     modifier: Modifier = Modifier,
 ) {
     val canPlay = songs.isNotEmpty()
@@ -942,23 +778,16 @@ private fun CollectionInfo(
                 Modifier.stage(0.16f, progress),
             )
         }
-        // Only what's true of this one: the kind when it isn't an album, the year, and Lossless when
-        // a lossless source is set up to play it from.
+        // Only what's true of this one: the kind when it isn't an album, and the year.
         val meta = buildList {
             if (header.kind != "Album" && header.kind != "Playlist") add(header.kind)
             addAll(header.facts)
-            download?.progressText?.let { add(it) }
-            if (LosslessLibrary.isConfigured && header.kind != "Playlist" && header.kind != "Downloaded Playlist") add("Lossless")
         }
         if (meta.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.stage(0.24f, progress)) {
                 meta.forEachIndexed { i, fact ->
                     if (i > 0) Text(" · ", fontSize = 11.5.sp, color = grey)
-                    if (fact == "Lossless") {
-                        LosslessWaveformIcon(tint = grey, modifier = Modifier.size(width = 15.dp, height = 8.dp))
-                        Spacer(Modifier.width(3.dp))
-                    }
                     Text(fact, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = grey, maxLines = 1)
                 }
             }
@@ -979,21 +808,6 @@ private fun CollectionInfo(
                 CircleAction(if (pinned) NavIcons.Check else OptionsIcons.Pin, if (pinned) "Unpin" else "Pin", filled = false, size = 34.dp) {
                     DesktopPrefs.togglePin(pin)
                 }
-            }
-            if (download != null) {
-                Spacer(Modifier.width(12.dp))
-                CircleAction(
-                    icon = if (download.isDownloaded && !download.isDownloading) NavIcons.Check else OptionsIcons.Download,
-                    description = when {
-                        download.isDownloading -> download.progressText ?: "Cancel download"
-                        download.isDownloaded -> "Remove download"
-                        else -> "Download"
-                    },
-                    filled = download.isDownloading,
-                    enabled = songs.isNotEmpty() || download.isDownloaded || download.isDownloading,
-                    size = 34.dp,
-                    onClick = download.onClick,
-                )
             }
         }
     }
@@ -1255,13 +1069,9 @@ fun TrackRow(
     }
     val rule = Color.White.copy(alpha = 0.08f)
     val ruleStart = (if (number != null) 56.dp else 12.dp) + if (favorite != null) 10.dp else 0.dp
-    val activePlayer = player ?: LocalDesktopPlayer.current
-    val downloaded by DesktopPrefs.downloaded.collectAsState()
-    val isDownloaded = song.id in downloaded
 
-    SongContextMenuBox(song = song, player = activePlayer, modifier = modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
                 scaleX = press
@@ -1279,6 +1089,7 @@ fun TrackRow(
             )
             .clip(shape)
             .background(fill)
+            .itemMenu(song)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .heightIn(min = if (compact) 44.dp else 58.dp)
@@ -1332,15 +1143,6 @@ fun TrackRow(
                 ArtistLinks(song.artists, MaterialTheme.typography.bodySmall, MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (isDownloaded) {
-            Spacer(Modifier.width(10.dp))
-            Icon(
-                OptionsIcons.Download,
-                contentDescription = "Downloaded",
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                modifier = Modifier.size(13.dp),
-            )
-        }
         song.duration?.let {
             Spacer(Modifier.width(12.dp))
             Text(formatTime(it.toDouble()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1360,7 +1162,6 @@ fun TrackRow(
                 SongActionsMenu(song, player, expanded = menu, onDismiss = { menu = false })
             }
         }
-    }
     }
 }
 
@@ -1400,7 +1201,7 @@ internal fun AppleCapsule(text: String, icon: ImageVector, enabled: Boolean = tr
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
     // Unfilled, it's the quiet grey capsule the Music app uses for secondary actions.
-    val base = if (filled) AppleColors.Accent else Color.White.copy(alpha = 0.12f)
+    val base = if (filled) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.12f)
     val fill = when {
         pressed -> lerp(base, Color.Black, 0.18f)
         hovered -> lerp(base, Color.White, 0.1f)

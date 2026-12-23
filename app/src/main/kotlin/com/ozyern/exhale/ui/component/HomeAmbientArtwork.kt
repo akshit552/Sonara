@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.component
@@ -52,7 +51,6 @@ fun BoxScope.HomeAmbientArtwork(
     /** How far Home has scrolled, in px; read in the draw phase. */
     scrolledPx: () -> Float = { 0f },
 ) {
-    if (com.ozyern.exhale.tv.LocalLowEndTvMode.current) return
     val (enabled) = rememberPreference(HomeLiveArtworkKey, true)
     if (!enabled) return
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -86,7 +84,7 @@ fun BoxScope.HomeAmbientArtwork(
         FluidArtworkBackground(
             url = url,
             brightness = 0.66f,
-            paused = !isPlaying || playerCovering,
+            paused = !isPlaying || playerCovering || BackdropStillness.held,
             modifier = Modifier.fillMaxSize(),
         )
     }

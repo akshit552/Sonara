@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.shell
@@ -92,7 +91,6 @@ import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.desktop.data.Pin
 import com.ozyern.exhale.desktop.data.SidebarPrefs
 import com.ozyern.exhale.desktop.player.DesktopPlayer
-import com.ozyern.exhale.desktop.player.SongDownloader
 import com.ozyern.exhale.desktop.ui.LocalNavigator
 import com.ozyern.exhale.desktop.ui.glass.LocalAppBackdrop
 import com.ozyern.exhale.desktop.ui.glass.SidebarShape
@@ -169,7 +167,7 @@ enum class SidebarItem(val label: String, val section: LibrarySection? = null) {
     Albums("Albums", LibrarySection.Albums),
     Songs("Songs", LibrarySection.Songs),
     MusicVideos("Music Videos", LibrarySection.MusicVideos),
-    Downloaded("Downloaded", LibrarySection.Downloaded),
+    Downloads("Downloads", LibrarySection.Downloads),
     Flac("FLAC Store"),
     AllPlaylists("All Playlists", LibrarySection.AllPlaylists),
     Favorites("Favorite Songs", LibrarySection.Favorites),
@@ -203,8 +201,6 @@ fun AppSidebar(
     val appBackdrop = glassBackdrop ?: LocalAppBackdrop.current
     val prefs by DesktopPrefs.sidebar.collectAsState()
     val pins by DesktopPrefs.pins.collectAsState()
-    val downloadedPlaylists by DesktopPrefs.downloadedPlaylists.collectAsState()
-    val playlistDownloads by SongDownloader.playlistDownloads.collectAsState()
     val account by AccountSession.account.collectAsState()
     val navigator = LocalNavigator.current
     var editing by remember { mutableStateOf(false) }
@@ -248,7 +244,7 @@ fun AppSidebar(
             var n = count(SidebarItem.Search, SidebarItem.Home, SidebarItem.New, SidebarItem.Radio)
             if (open("Library")) {
                 if (shown(PinsKey)) n += 1 + if (prefs.pinsOpen && !editing) pins.size else 0
-                n += count(SidebarItem.RecentlyAdded, SidebarItem.Artists, SidebarItem.Albums, SidebarItem.Songs, SidebarItem.MusicVideos, SidebarItem.Downloaded)
+                n += count(SidebarItem.RecentlyAdded, SidebarItem.Artists, SidebarItem.Albums, SidebarItem.Songs, SidebarItem.MusicVideos, SidebarItem.Downloads)
             }
             if (open("Store")) n += count(SidebarItem.Flac)
             if (open("Playlists")) n += count(SidebarItem.AllPlaylists, SidebarItem.Favorites) + if (editing) 0 else playlists.size
@@ -259,7 +255,8 @@ fun AppSidebar(
         val rowHeight by androidx.compose.animation.core.animateDpAsState(fitted, tween(220), label = "sidebar_row_height")
         val metrics = remember(rowHeight) { SidebarMetrics(rowHeight) }
         val rows = rememberLayerBackdrop()
-        androidx.compose.runtime.CompositionLocalProvider(LocalSidebarMetrics provides metrics) {
+        val plate = remember { SidebarPlate() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalSidebarMetrics provides metrics, LocalSidebarPlate provides plate) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -269,7 +266,8 @@ fun AppSidebar(
                 .fadeOutBottom(fadeLength = 40.dp, fadeEnd = SidebarFooter - 12.dp)
                 .recordBackdrop(rows)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 10.dp, end = 10.dp, bottom = SidebarFooter + 14.dp),
+                .padding(start = 10.dp, end = 10.dp, bottom = SidebarFooter + 14.dp)
+                .slidingPlate(plate, RowInk),
         ) {
             @Composable
             fun Item(icon: ImageVector, item: SidebarItem) {
@@ -318,25 +316,6 @@ fun AppSidebar(
                                     roundArt = pin.kind == Pin.Kind.Artist,
                                     indent = 16.dp,
                                     menu = { dismiss ->
-                                        if (pin.kind == Pin.Kind.Playlist) {
-                                            val plDownloading = pin.id in playlistDownloads
-                                            val plDownloaded = downloadedPlaylists.any { it.id == pin.id }
-                                            MenuAction(
-                                                when {
-                                                    plDownloading -> "Cancel Download"
-                                                    plDownloaded -> "Remove Download"
-                                                    else -> "Download Playlist"
-                                                },
-                                                com.ozyern.exhale.desktop.ui.OptionsIcons.Download,
-                                            ) {
-                                                when {
-                                                    plDownloading -> SongDownloader.cancelPlaylistDownload(pin.id)
-                                                    plDownloaded -> SongDownloader.removePlaylistDownload(pin.id)
-                                                    else -> SongDownloader.downloadPlaylist(pin.id, pin.title, pin.subtitle, pin.thumbnail)
-                                                }
-                                                dismiss()
-                                            }
-                                        }
                                         MenuAction("Unpin", com.ozyern.exhale.desktop.ui.OptionsIcons.Pin) { DesktopPrefs.togglePin(pin); dismiss() }
                                         MenuDivider()
                                         paneMenu(dismiss)
@@ -365,7 +344,7 @@ fun AppSidebar(
                 Item(SidebarIcons.Stack, SidebarItem.Albums)
                 Item(SidebarIcons.Note, SidebarItem.Songs)
                 Item(SidebarIcons.Video, SidebarItem.MusicVideos)
-                Item(SidebarIcons.Download, SidebarItem.Downloaded)
+                Item(SidebarIcons.Download, SidebarItem.Downloads)
             }
 
             SidebarSection("Store", open("Store"), editing, paneMenu) {
@@ -383,24 +362,7 @@ fun AppSidebar(
                             on = selectedPage == playlist.id,
                             artwork = playlist.thumbnail,
                             menu = { dismiss ->
-                                val plDownloading = playlist.id in playlistDownloads
-                                val plDownloaded = downloadedPlaylists.any { it.id == playlist.id }
                                 MenuAction("Play", com.ozyern.exhale.desktop.ui.OptionsIcons.Play) { player.playItem(playlist); dismiss() }
-                                MenuAction(
-                                    when {
-                                        plDownloading -> "Cancel Download"
-                                        plDownloaded -> "Remove Download"
-                                        else -> "Download"
-                                    },
-                                    com.ozyern.exhale.desktop.ui.OptionsIcons.Download,
-                                ) {
-                                    when {
-                                        plDownloading -> SongDownloader.cancelPlaylistDownload(playlist.id)
-                                        plDownloaded -> SongDownloader.removePlaylistDownload(playlist.id)
-                                        else -> SongDownloader.downloadPlaylist(playlist.id, playlist.title, playlist.author?.name, playlist.thumbnail)
-                                    }
-                                    dismiss()
-                                }
                                 MenuAction(if (DesktopPrefs.isPinned(playlist.id)) "Unpin" else "Pin", com.ozyern.exhale.desktop.ui.OptionsIcons.Pin) {
                                     DesktopPrefs.togglePin(Pin(Pin.Kind.Playlist, playlist.id, playlist.title, playlist.author?.name, playlist.thumbnail))
                                     dismiss()
@@ -569,7 +531,8 @@ private fun SidebarRow(
     // is marked by a grey plate alone.
     val accent = MaterialTheme.colorScheme.primary
     val lit = on && !editing
-    val fill by animateFloatAsState(if (lit) 0.11f else if (hovered || menuOpen) 0.05f else 0f, tween(110), label = "sidebar_row")
+    val fill by animateFloatAsState(if (!lit && (hovered || menuOpen)) 0.05f else 0f, tween(110), label = "sidebar_row")
+    val plate = LocalSidebarPlate.current
     val glyph by animateColorAsState(if (editing && !checked) ink.copy(alpha = 0.4f) else accent, tween(110), label = "sidebar_glyph")
     val text by animateColorAsState(if (editing && !checked) ink.copy(alpha = 0.4f) else ink, tween(110), label = "sidebar_text")
     val turn by animateFloatAsState(if (disclosure == true) 90f else 0f, tween(160), label = "sidebar_disclosure")
@@ -578,6 +541,7 @@ private fun SidebarRow(
             Modifier
                 .fillMaxWidth()
                 .height(m.row)
+                .marksPlate(plate, lit)
                 .clip(RowShape)
                 .background(ink.copy(alpha = fill))
                 .hoverable(interaction)
@@ -775,13 +739,6 @@ private object SidebarIcons {
     // Solid, as the Music app's music.note is.
     val Note by lazy { phosphor("Sidebar.Note", "M210.3,56.34l-80-24A8,8,0,0,0,120,40V148.26A48,48,0,1,0,136,184V50.75l69.7,20.91a8,8,0,1,0,4.6-15.32Z") }
     val Video by lazy { phosphor("Sidebar.Video", "M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H208a8,8,0,0,1,8,8Zm-48,48a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,224Zm-3.56-110.66-48-32A8,8,0,0,0,104,88v64a8,8,0,0,0,12.44,6.66l48-32a8,8,0,0,0,0-13.32ZM120,137.05V103l25.58,17Z") }
-    val Download by lazy {
-        lineIcon(
-            "Sidebar.Download",
-            "M12,3.5V15M7.5,10.5L12,15L16.5,10.5M4.5,15.5V18.5A1.5,1.5 0 0 0 6,20H18A1.5,1.5 0 0 0 19.5,18.5V15.5",
-            stroke = 2.05f,
-        )
-    }
     val Bag by lazy { phosphor("Sidebar.Bag", "M239.89,198.12l-14.26-120a16,16,0,0,0-16-14.12H176a48,48,0,0,0-96,0H46.33a16,16,0,0,0-16,14.12l-14.26,120A16,16,0,0,0,20,210.6a16.13,16.13,0,0,0,12,5.4H223.92A16.13,16.13,0,0,0,236,210.6,16,16,0,0,0,239.89,198.12ZM128,32a32,32,0,0,1,32,32H96A32,32,0,0,1,128,32ZM32,200,46.33,80H80v24a8,8,0,0,0,16,0V80h64v24a8,8,0,0,0,16,0V80h33.75l14.17,120Z") }
     val Playlists by lazy { phosphor("Sidebar.Playlists", "M216,48H40A16,16,0,0,0,24,64V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V64A16,16,0,0,0,216,48ZM104,144V112h48v32Zm48,16v32H104V160ZM40,112H88v32H40Zm64-16V64h48V96Zm64,16h48v32H168Zm48-16H168V64h48ZM88,64V96H40V64ZM40,160H88v32H40Zm176,32H168V160h48v32Z") }
 
@@ -794,6 +751,7 @@ private object SidebarIcons {
             innerScale = 0.52f,
         )
     }
+    val Download by lazy { lineIcon("Sidebar.Download", "M12,3.8v11 M7.4,10.4l4.6,4.6l4.6,-4.6 M4.2,15.4v3.2a1.8,1.8 0 0 0 1.8,1.8h12a1.8,1.8 0 0 0 1.8,-1.8v-3.2", stroke = 1.6f) }
     val Chevron by lazy { lineIcon("Sidebar.Chevron", "M9,5l7,7l-7,7", stroke = 2.6f) }
     val Tick by lazy { lineIcon("Sidebar.Tick", "M5.5,12.5l4.2,4.2L18.5,7.5", stroke = 3f) }
 

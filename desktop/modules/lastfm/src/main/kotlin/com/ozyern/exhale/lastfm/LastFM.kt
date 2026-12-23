@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 
@@ -58,7 +57,7 @@ object LastFM {
         format: String = "json"
     ) {
         contentType(ContentType.Application.FormUrlEncoded)
-        userAgent("Sonara Music")
+        userAgent("Exhale (https://github.com/ozyern/Exhale)")
         val paramsForSig = mutableMapOf(
             "method" to method,
             "api_key" to apiKey

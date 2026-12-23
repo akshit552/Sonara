@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.settings
@@ -66,8 +65,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -81,7 +78,11 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.ozyern.exhale.desktop.appIcon
 import com.ozyern.exhale.desktop.data.AppInfo
+import com.ozyern.exhale.desktop.WindowsTheme
 import com.ozyern.exhale.desktop.data.DesktopPrefs
+import com.ozyern.exhale.desktop.data.LocalSettings
+import com.ozyern.exhale.desktop.data.UpdateChecker
+import com.ozyern.exhale.desktop.integrations.DesktopConnect
 import com.ozyern.exhale.desktop.data.SystemShell
 import com.ozyern.exhale.desktop.player.AudioOutputStatus
 import com.ozyern.exhale.desktop.ui.Motion
@@ -99,31 +100,23 @@ import kotlin.math.sin
 
 // ─── People and links ─────────────────────────────────────────────────────────
 
-private const val LeadDeveloperName = "Akshit Uikey"
+private const val LeadDeveloperName = "akshit552"
 private const val LeadDeveloperHandle = "akshit552"
+
+/** GitHub serves every avatar at github.com/<handle>.png, so the picture follows the profile. */
+private const val LeadDeveloperAvatar = "https://github.com/$LeadDeveloperHandle.png"
 private const val LeadDeveloperUrl = "https://github.com/$LeadDeveloperHandle"
-private const val CodeDeveloperName = "Akshat Sharma"
-private const val CodeDeveloperHandle = "SkyPop18"
-private const val CodeDeveloperUrl = "https://github.com/$CodeDeveloperHandle"
-private const val CodeDeveloperInstagramHandle = "@sharmaajikiaulad"
-private const val CodeDeveloperInstagramUrl = "https://www.instagram.com/sharmaajikiaulad"
-private const val BuyUsATeaUrl = "https://supportme-akshat.netlify.app/supportme"
 
 private data class SocialLink(val icon: ImageVector, val label: String, val handle: String, val url: String, val accent: Color)
 
-private val LeadSocialLinks = listOf(
+private val SocialLinks = listOf(
     SocialLink(NavIcons.GitHub, "GitHub", "@akshit552", "https://github.com/akshit552", Color(0xFFD7DEE6)),
-    SocialLink(NavIcons.Camera, "Instagram", "@akshituikey17", "https://www.instagram.com/akshituikey17/", Color(0xFFE1306C)),
-)
-
-private val CodeDevSocialLinks = listOf(
-    SocialLink(NavIcons.GitHub, "GitHub", "@$CodeDeveloperHandle", CodeDeveloperUrl, Color(0xFFD7DEE6)),
-    SocialLink(NavIcons.Camera, "Instagram", CodeDeveloperInstagramHandle, CodeDeveloperInstagramUrl, Color(0xFFE1306C)),
+    SocialLink(NavIcons.GitHub, "Sonara Repository", "akshit552/Sonara", "https://github.com/akshit552/Sonara", Color(0xFF41D98A)),
 )
 
 private data class StackEntry(val name: String, val role: String)
 
-/** What Sonara for Windows is built on. */
+/** What Exhale for Windows is built on. */
 private val Stack = listOf(
     StackEntry("libmpv", "Audio engine · WASAPI"),
     StackEntry("Compose Multiplatform", "Interface"),
@@ -183,7 +176,7 @@ private const val SecretTapCount = 7
  * then cards side by side for who made it, this build, what it's built on, and the licence.
  */
 @Composable
-internal fun AboutPage(progress: () -> Float) {
+internal fun AboutPage(onOpenUpdates: () -> Unit, onOpen: (String) -> Unit, progress: () -> Float) {
     var showEgg by remember { mutableStateOf(false) }
     val output by AudioOutputStatus.state.collectAsState()
     val facts = remember(output) {
@@ -201,55 +194,49 @@ internal fun AboutPage(progress: () -> Float) {
 
     if (showEgg) ExhaleBreathingEgg(onDismiss = { showEgg = false })
 
-    Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        AboutHero(facts, onSecretUnlocked = { showEgg = true }, modifier = Modifier.feedIntro(0f, progress))
-        Spacer(Modifier.height(8.dp))
-        AboutActions(facts, Modifier.feedIntro(0.6f, progress))
-        Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SpecTable(facts, Modifier.feedIntro(1.2f, progress))
-            MakerCard(Modifier.feedIntro(1.6f, progress))
-            StackCard(Modifier.feedIntro(2.0f, progress))
-        }
-    }
-}
-
-/**
- * Who this is, the way a desktop says it: the mark, the name, the version, centred and quiet. No
- * banner, no aurora — what someone opens this page for is the version number and a way to check for
- * a newer one, and everything else here is in the way of that.
- */
-@Composable
-private fun AboutHero(facts: BuildFacts, onSecretUnlocked: () -> Unit, modifier: Modifier = Modifier) {
+    val settings = LocalSettings.current
+    val connected by DesktopConnect.connected.collectAsState()
+    val paired by DesktopConnect.devices.collectAsState()
+    val update by UpdateChecker.available.collectAsState()
+    val cache = rememberCacheSize()
     var taps by remember { mutableIntStateOf(0) }
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .size(118.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {
-                    taps++
-                    if (taps >= SecretTapCount) {
-                        taps = 0
-                        onSecretUnlocked()
-                    }
-                },
-        ) {
-            Image(appIcon, contentDescription = null, modifier = Modifier.fillMaxSize())
-        }
-        Spacer(Modifier.height(14.dp))
-        Text("Sonara", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Version ${facts.version} (${facts.commit})",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+    Column(Modifier.widthIn(max = 780.dp).fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ReleaseHero(
+            title = "Sonara",
+            status = update?.let { "Sonara ${it.tag.trimStart('v', 'V')} is available" } ?: "For Windows. Sound, refined.",
+            badge = "${facts.version} (${facts.commit})",
+            onBadge = {
+                if (++taps >= SecretTapCount) {
+                    taps = 0
+                    showEgg = true
+                }
+            },
+            onClick = onOpenUpdates,
         )
+        FactGrid(
+            listOf(
+                Fact("wave", "Audio pipeline", output?.let { listOfNotNull(it.sampleRate?.let { rate -> "${rate / 1000.0} kHz".replace(".0 ", " ") }, it.layout).joinToString(" · ") } ?: "Idle", output?.let { if (it.exclusive) "libmpv, WASAPI exclusive" else "libmpv, WASAPI shared" } ?: "libmpv, WASAPI") { onOpen("player") },
+                Fact(
+                    "streams",
+                    "Sources",
+                    "${listOf(settings.preferLossless, settings.saavnStreaming, settings.saavnFallbackToYouTube || !settings.saavnStreaming).count { it }} on",
+                    listOfNotNull("Lossless".takeIf { settings.preferLossless }, "JioSaavn".takeIf { settings.saavnStreaming }, "YouTube Music".takeIf { settings.saavnFallbackToYouTube || !settings.saavnStreaming }).joinToString(),
+                ) { onOpen("player") },
+                connectFact(connected, paired.size) { onOpen("devices") },
+                Fact("storage", "Artwork cache", cache ?: "…", "of ${settings.imageCacheMb} MB") { onOpen("storage") },
+                Fact("model", "This PC", "${System.getProperty("os.name")}, ${facts.architecture}", listOfNotNull(WindowsTheme.build?.let { "Build $it" }, facts.graphics).joinToString(" · ")),
+                Fact("update", "Updates", if (update != null) "Available" else "Stable channel", if (settings.checkUpdates) "Checked when Sonara opens" else "Checked by hand", onOpenUpdates),
+            ),
+            Modifier.feedIntro(0.6f, progress),
+        )
+        AboutActions(facts, onOpenUpdates, Modifier.padding(top = 4.dp).feedIntro(0.9f, progress))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            MakerCard(Modifier.feedIntro(1.2f, progress))
+            SpecTable(facts, Modifier.feedIntro(1.6f, progress))
+            StackCard(Modifier.feedIntro(2.0f, progress))
+            LicenceCard(Modifier.feedIntro(2.4f, progress))
+        }
     }
 }
 
@@ -295,7 +282,7 @@ private fun SpecRow(label: String, value: String) {
 }
 
 @Composable
-private fun AboutActions(facts: BuildFacts, modifier: Modifier = Modifier) {
+private fun AboutActions(facts: BuildFacts, onOpenUpdates: () -> Unit, modifier: Modifier = Modifier) {
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {
@@ -305,10 +292,12 @@ private fun AboutActions(facts: BuildFacts, modifier: Modifier = Modifier) {
         }
     }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BannerButton(if (copied) "Copied" else "Copy report", filled = true) {
+        BannerButton("Check for updates", filled = true, onClick = onOpenUpdates)
+        BannerButton(if (copied) "Copied" else "Copy report", filled = false) {
             clipboard.setText(AnnotatedString(facts.asReport()))
             copied = true
         }
+        BannerButton("GitHub", filled = false) { SystemShell.open(LeadDeveloperRepo) }
     }
 }
 
@@ -334,9 +323,9 @@ private fun BannerButton(label: String, filled: Boolean, modifier: Modifier = Mo
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(9.dp))
+            .clip(CircleShape)
             .background(background)
-            .border(0.7.dp, Color.White.copy(alpha = if (filled) 0f else 0.12f), RoundedCornerShape(9.dp))
+            .border(0.7.dp, Color.White.copy(alpha = if (filled) 0f else 0.12f), CircleShape)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 15.dp, vertical = 8.dp),
@@ -347,6 +336,8 @@ private fun BannerButton(label: String, filled: Boolean, modifier: Modifier = Mo
 }
 
 // ─── Lists ────────────────────────────────────────────────────────────────────
+
+private const val LeadDeveloperRepo = "https://github.com/akshit552/Sonara"
 
 /** One row that opens something: an icon or picture, a name, a quiet detail and a chevron. */
 @Composable
@@ -375,52 +366,22 @@ private fun LinkRow(title: String, detail: String?, onClick: () -> Unit, leading
 
 @Composable
 private fun MakerCard(modifier: Modifier) {
-    val avatar = remember {
-        runCatching {
-            AppInfo::class.java.getResourceAsStream("/developer-avatar.png")
-                ?.use { org.jetbrains.skia.Image.makeFromEncoded(it.readAllBytes()).toComposeImageBitmap() }
-                ?.let(::BitmapPainter)
-        }.getOrNull()
-    }
     Column(modifier.fillMaxWidth()) {
         SectionLabel("Made by")
         Column(Modifier.fillMaxWidth().settingsGroup()) {
             LinkRow(LeadDeveloperName, "Lead developer · @$LeadDeveloperHandle", { SystemShell.open(LeadDeveloperUrl) }) {
-                if (avatar != null) {
-                    Image(
-                        avatar,
-                        contentDescription = LeadDeveloperName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
-                    )
-                } else {
-                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)))
-                }
+                AsyncImage(
+                    LeadDeveloperAvatar,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
+                )
             }
-            LeadSocialLinks.forEach { link ->
+            SocialLinks.forEach { link ->
                 RowDivider(60.dp)
                 LinkRow(link.label, link.handle, { SystemShell.open(link.url) }) {
                     Icon(link.icon, contentDescription = null, tint = link.accent, modifier = Modifier.size(26.dp))
                 }
-            }
-            RowDivider(14.dp)
-            LinkRow(CodeDeveloperName, "Lead code dev · @$CodeDeveloperHandle", { SystemShell.open(CodeDeveloperUrl) }) {
-                Box(
-                    Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("AS", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                }
-            }
-            CodeDevSocialLinks.forEach { link ->
-                RowDivider(60.dp)
-                LinkRow(link.label, link.handle, { SystemShell.open(link.url) }) {
-                    Icon(link.icon, contentDescription = null, tint = link.accent, modifier = Modifier.size(26.dp))
-                }
-            }
-            RowDivider(14.dp)
-            LinkRow("Buy us a tea", "Support the developers", { SystemShell.open(BuyUsATeaUrl) }) {
-                Icon(NavIcons.Sparkles, contentDescription = null, tint = Color(0xFFF5A524), modifier = Modifier.size(26.dp))
             }
         }
     }
@@ -435,6 +396,31 @@ private fun StackCard(modifier: Modifier) {
                 if (index > 0) RowDivider(14.dp)
                 SpecRow(entry.name, entry.role)
             }
+        }
+    }
+}
+
+@Composable
+private fun LicenceCard(modifier: Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        SectionLabel("Licence")
+        Column(Modifier.fillMaxWidth().settingsGroup()) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
+                Text("GNU General Public License v3.0", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    "Sonara is free and open-source software maintained by akshit552. You can use, study, share and change it under the terms of the GPL.",
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            RowDivider(14.dp)
+            LinkRow("Read the licence", null, { SystemShell.open("$LeadDeveloperRepo/blob/main/LICENSE") }) {}
+            RowDivider(14.dp)
+            LinkRow("Source code", null, { SystemShell.open(LeadDeveloperRepo) }) {}
+            RowDivider(14.dp)
+            LinkRow("Releases", null, { SystemShell.open("$LeadDeveloperRepo/releases") }) {}
         }
     }
 }

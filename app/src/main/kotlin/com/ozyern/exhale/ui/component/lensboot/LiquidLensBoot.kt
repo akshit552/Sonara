@@ -60,60 +60,34 @@ import kotlin.math.roundToInt
  * only the formed mark.
  */
 @Composable
-fun LiquidLensBoot(onFinished: () -> Unit, modifier: Modifier = Modifier, speed: Float = 1.15f) {
+fun LiquidLensBoot(
+    onFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+    speed: Float = 1.2f,
+    onExit: () -> Unit = {},
+) {
     val finish by rememberUpdatedState(onFinished)
+    val exit by rememberUpdatedState(onExit)
     val context = LocalContext.current
     // Exhale's own reading of "no animations": the system's animator scale at zero.
     val reduce = remember {
         android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        // No runtime shaders: soft warm-gold halo and crisp Sonara mark rising smoothly out of pure black.
-        val progress = remember { Animatable(0f) }
+        // No runtime shaders: the mark simply rises out of the dark.
+        val alpha = remember { Animatable(0f) }
         LaunchedEffect(Unit) {
-            progress.animateTo(
-                1f,
-                tween(820, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-            )
-            delay(360)
+            alpha.animateTo(1f, tween(900))
+            delay(600)
             finish()
         }
-        val p = progress.value
-        val scale = 0.86f + 0.14f * p
-        Box(
-            modifier
-                .fillMaxSize()
-                .background(androidx.compose.ui.graphics.Color.Black)
-                .pointerInput(Unit) { detectTapGestures { finish() } },
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val r = size.minDimension * 0.34f * (0.75f + 0.25f * p)
-                drawCircle(
-                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                        listOf(
-                            androidx.compose.ui.graphics.Color(0xFFFFE07A).copy(alpha = 0.24f * p),
-                            androidx.compose.ui.graphics.Color(0xFFDEB41A).copy(alpha = 0.08f * p),
-                            androidx.compose.ui.graphics.Color.Transparent,
-                        ),
-                        center = center,
-                        radius = r,
-                    ),
-                    radius = r,
-                    center = center,
-                )
-            }
+        Box(modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.sonara_splash_mark),
+                painter = androidx.compose.ui.res.painterResource(R.drawable.splash_logo_gold),
                 contentDescription = null,
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(androidx.compose.ui.graphics.Color(0xFFFFE899)),
                 modifier = Modifier
-                    .size(androidx.compose.ui.unit.Dp(116f))
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = p
-                    },
+                    .size(androidx.compose.ui.unit.Dp(120f))
+                    .alpha(alpha.value),
             )
         }
         return
@@ -139,11 +113,16 @@ fun LiquidLensBoot(onFinished: () -> Unit, modifier: Modifier = Modifier, speed:
             // Advanced per frame, at most two frames' worth at a time: a hitch while the app starts
             // underneath pauses the film for a moment instead of skipping part of it.
             var last = withFrameNanos { it }
+            var exited = false
             while (t < LensFilm.DURATION) {
                 val now = withFrameNanos { it }
                 val step = ((now - last) / 1e9f).coerceAtMost(MAX_STEP_S) * speed
                 last = now
                 t = min(LensFilm.DURATION, t + step)
+                if (!exited && t >= EXIT_AT) {
+                    exited = true
+                    exit()
+                }
             }
         }
         // The mark is already falling away at the film's end: dissolve straight onto the app.
@@ -157,6 +136,9 @@ fun LiquidLensBoot(onFinished: () -> Unit, modifier: Modifier = Modifier, speed:
             .pointerInput(Unit) { detectTapGestures { finish() } },
     ) { kit?.draw(this, t) }
 }
+
+/** Film time at which the app starts to dissolve in: as the lens begins to drain. */
+private const val EXIT_AT = 1.1f
 
 /** The most the film moves on in one frame: two frames at 60 Hz. */
 private const val MAX_STEP_S = 0.034f
@@ -187,12 +169,14 @@ private class BootKit(private val context: Context) {
         val look = shot.look
         val aspect = size.width / size.height
         val half = LensFilm.viewHalf(aspect)
-        // Keep the symbol full-size during the lens film so the CPU type floor is built once
-        // and never stutters; LensBootSplash handles the silky GPU zoom-dissolve exit.
-        rect[0] = mark.rect[0]
-        rect[1] = mark.rect[1]
-        rect[2] = mark.rect[2]
-        rect[3] = mark.rect[3]
+        // The symbol falls away into the cut: its rect shrinks about its centre. In steps of
+        // [RECEDE_STEP]: each new size rebuilds the type floor on the CPU, which every frame of
+        // the fall was the stutter at the end of the film.
+        val k = if (f.recede >= 1f) 1f else (kotlin.math.round(f.recede / RECEDE_STEP) * RECEDE_STEP).coerceAtLeast(0f)
+        rect[0] = mark.rect[0] + mark.rect[2] * (1 - k) / 2
+        rect[1] = mark.rect[1] + mark.rect[3] * (1 - k) / 2
+        rect[2] = mark.rect[2] * k
+        rect[3] = mark.rect[3] * k
         floor.build(aspect, half, mark, rect)
 
         shader.setFloatUniform("res", size.width, size.height)
@@ -201,8 +185,8 @@ private class BootKit(private val context: Context) {
         shader.setInputShader("markTex", mark.shader)
         shader.setFloatUniform("markRect", rect[0], rect[1], rect[2], rect[3])
         shader.setFloatUniform("markSize", mark.full.width.toFloat(), mark.full.height.toFloat())
-        shader.setFloatUniform("ink", 0.98f, 0.96f, 0.92f)
-        shader.setFloatUniform("floorCol", 0.0010f, 0.0012f, 0.0018f)
+        shader.setFloatUniform("ink", 0.93f, 0.947f, 1f)
+        shader.setFloatUniform("floorCol", 0.0012f, 0.0014f, 0.002f)
         shader.setFloatUniform("depth", look.depth)
         shader.setFloatUniform("ior", look.ior)
         shader.setFloatUniform("dispersion", f.dispersion)
@@ -244,6 +228,9 @@ private class BootKit(private val context: Context) {
         drawRect(brush)
     }
 }
+
+/** How finely the receding mark's size is followed by the type floor beneath it. */
+private const val RECEDE_STEP = 0.04f
 
 /**
  * A logo for one shot: its picture (white on transparent) at [TEXELS_PER_UNIT], a small copy for
@@ -292,16 +279,18 @@ private class Mark(val full: Bitmap, val rect: FloatArray) {
     companion object {
         const val TEXELS_PER_UNIT = 1400f
 
-        /** Sonara's mark, in white: its own shape, whatever colour the icon pack draws it in. */
+        /** Exhale's mark, in white: its own shape, whatever colour the icon pack draws it in. */
         fun symbol(context: Context, shot: LensFilm.Shot): Mark {
             val px = (TEXELS_PER_UNIT * shot.slotH).roundToInt()
             val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-            val drawable = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.sonara_splash_mark)
-            if (drawable != null) {
-                val canvas = android.graphics.Canvas(bmp)
-                drawable.setBounds(0, 0, px, px)
-                drawable.setTint(android.graphics.Color.WHITE)
-                drawable.draw(canvas)
+            val source = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.splash_logo_gold)
+            if (source != null) {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    colorFilter = android.graphics.PorterDuffColorFilter(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
+                }
+                val side = min(source.width, source.height)
+                val from = android.graphics.Rect((source.width - side) / 2, (source.height - side) / 2, (source.width + side) / 2, (source.height + side) / 2)
+                android.graphics.Canvas(bmp).drawBitmap(source, from, android.graphics.Rect(0, 0, px, px), paint)
             }
             return fit(bmp, shot)
         }
@@ -416,35 +405,41 @@ private class TypeFloor(private val atlas: GlyphAtlas) {
 }
 
 /**
- * The lens film as Exhale's cold-start intro: played over the app, already composed beneath it, and
- * dissolved onto it when it ends (or is tapped away) rather than cut.
+ * The lens film as Exhale's cold-start intro: played over the app, already composed beneath it.
+ * The app dissolves in while the lens drains (from [EXIT_AT]), not after the film, so the last
+ * frames of the film and the first of the app overlap with no cut. [onReveal] reports that
+ * dissolve, 0..1, so the app can settle into place with it.
  */
 @Composable
-fun LensBootSplash(onFinished: () -> Unit) {
-    val exit = remember { Animatable(0f) }
+fun LensBootSplash(onFinished: () -> Unit, onReveal: (Float) -> Unit = {}) {
+    val fade = remember { Animatable(1f) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val ended = remember { booleanArrayOf(false) }
-    LiquidLensBoot(
-        onFinished = {
-            if (!ended[0]) {
-                ended[0] = true
-                scope.launch {
-                    exit.animateTo(
-                        1f,
-                        tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                    )
-                    onFinished()
+    val started = remember { booleanArrayOf(false) }
+    val reveal by rememberUpdatedState(onReveal)
+    val done by rememberUpdatedState(onFinished)
+    // Called at the exit point, at the film's end, on a tap or when the film is skipped; only the
+    // first call starts the dissolve.
+    val dissolve = {
+        if (!started[0]) {
+            started[0] = true
+            scope.launch {
+                fade.animateTo(0f, tween(DISSOLVE_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing)) {
+                    reveal(1f - value)
                 }
+                done()
             }
-        },
-        // Pure GPU zoom-dissolve into the live app beneath, with zero full-screen offscreen copies.
+        }
+    }
+    LiquidLensBoot(
+        onExit = dissolve,
+        onFinished = dissolve,
+        // Alpha applied to the one draw, not an offscreen copy of the whole screen per frame.
         modifier = Modifier.graphicsLayer {
-            val e = exit.value
-            val zoom = 1f + 0.08f * e
-            scaleX = zoom
-            scaleY = zoom
-            alpha = 1f - e
+            alpha = fade.value
             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
         },
     )
 }
+
+/** How long the app takes to dissolve in through the draining lens. */
+private const val DISSOLVE_MS = 560

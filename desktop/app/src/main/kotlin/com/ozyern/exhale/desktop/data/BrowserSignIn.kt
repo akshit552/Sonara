@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.data
@@ -102,7 +101,7 @@ object BrowserSignIn {
     )
 
     private val profileDir: File
-        get() = File(System.getenv("LOCALAPPDATA")?.let(::File) ?: File(System.getProperty("user.home")), "Sonara/sign-in-window")
+        get() = File(System.getenv("LOCALAPPDATA")?.let(::File) ?: File(System.getProperty("user.home")), "Exhale/sign-in-window")
 
     /** The default browser when it's Chromium; otherwise the first Chromium browser installed. */
     fun findBrowser(): SignInBrowserApp? {

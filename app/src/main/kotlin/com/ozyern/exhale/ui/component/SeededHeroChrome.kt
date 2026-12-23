@@ -15,12 +15,10 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -48,6 +46,7 @@ import com.ozyern.exhale.ui.theme.GlassTintTokens
 import com.ozyern.exhale.ui.utils.LocalNavAnimatedVisibilityScope
 import com.ozyern.exhale.ui.utils.Motion
 import com.ozyern.exhale.ui.utils.resize
+import com.ozyern.exhale.ui.utils.ExhaleMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -146,9 +145,8 @@ fun SeededShimmerHero(
 fun pillGlassBackground(shape: androidx.compose.foundation.shape.CornerBasedShape): Modifier {
     // Like GlassCircleButton: the page's own colour, through dark glass. Only old devices fall back.
     if (isGlassAllowed()) {
-        return Modifier
-            .chromeShadow(shape)
-            .pageChromeGlass(shape)
+        // The shared material draws its own shadow.
+        return Modifier.pageChromeGlass(shape)
     }
     val isDark = AppTheme.colorScheme.surface.luminance() <= 0.5f
     return Modifier
@@ -183,8 +181,8 @@ fun GlassPillRow(
         with(scope) {
             Modifier.animateEnterExit(
                 enter = EnterTransition.None,
-                exit = fadeOut(tween(180)) +
-                    scaleOut(tween(180), targetScale = 0.9f, transformOrigin = TransformOrigin(1f, 0.5f)),
+                exit = fadeOut(ExhaleMotion.crisp()) +
+                    scaleOut(ExhaleMotion.crisp(), targetScale = 0.9f, transformOrigin = TransformOrigin(1f, 0.5f)),
             )
         }
     } else {
@@ -210,8 +208,8 @@ fun backExitModifier(): Modifier {
     return with(scope) {
         Modifier.animateEnterExit(
             enter = EnterTransition.None,
-            exit = fadeOut(tween(180)) +
-                scaleOut(tween(180), targetScale = 0.9f, transformOrigin = TransformOrigin(0f, 0.5f)),
+            exit = fadeOut(ExhaleMotion.crisp()) +
+                scaleOut(ExhaleMotion.crisp(), targetScale = 0.9f, transformOrigin = TransformOrigin(0f, 0.5f)),
         )
     }
 }
@@ -278,11 +276,11 @@ fun rememberDetailChromeEntrance(
                 spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
             )
         }
-        launch { backIcon.animateTo(1f, tween(200)) }
+        launch { backIcon.animateTo(1f, ExhaleMotion.crisp()) }
         icons.forEachIndexed { index, state ->
             launch {
                 delay(40L * (index + 1))
-                state.animateTo(1f, tween(200))
+                state.animateTo(1f, ExhaleMotion.crisp())
             }
         }
     }

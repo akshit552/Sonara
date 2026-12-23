@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.integrations
@@ -10,6 +9,7 @@ import com.my.kizzy.rpc.KizzyRPC
 import com.my.kizzy.rpc.RpcImage
 import com.ozyern.exhale.desktop.data.AppSettings
 import com.ozyern.exhale.desktop.data.Settings
+import com.ozyern.exhale.desktop.data.UpdateChecker
 import com.ozyern.exhale.desktop.lyrics.LyricsRepository
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.PlayerState
@@ -34,7 +34,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import kotlin.math.abs
 
-/** Everything that listens to playback from the outside: scrobblers, Discord, lyrics preloading. */
+/** Everything that listens to playback from the outside: scrobblers, Discord, lyrics preloading, update checks. */
 object Integrations {
     fun start(player: DesktopPlayer, scope: CoroutineScope) {
         LastFmAuth.init()
@@ -65,6 +65,12 @@ object Integrations {
             while (true) {
                 delay(15_000)
                 DiscordPresence.update(player.state.value, AppSettings.current, player.position.value)
+            }
+        }
+
+        if (AppSettings.current.checkUpdates) {
+            scope.launch(Dispatchers.IO) {
+                UpdateChecker.latest().onSuccess { if (UpdateChecker.isNewer(it.tag)) UpdateChecker.available.value = it }
             }
         }
     }
@@ -209,11 +215,11 @@ object DiscordPresence {
     val status: StateFlow<String?> = _status.asStateFlow()
 
     /**
-     * Exhale's own mark, as the badge on the artwork — the dark one, which sits in a Discord card
+     * Sonara's own mark, as the badge on the artwork — the dark one, which sits in a Discord card
      * without a yellow tile around it. Discord serves an application's uploaded assets by id, which
      * would need an application registered to this account; an external image is proxied instead.
      */
-    private const val AppIconUrl = "https://raw.githubusercontent.com/ozyern/Exhale/refs/heads/master/assets/icon_dark.png"
+    private const val AppIconUrl = "https://raw.githubusercontent.com/akshit552/Sonara/main/assets/icon_dark.png"
 
     /** Where the mark leads when someone clicks it. */
     private const val WebsiteUrl = "https://github.com/akshit552/Sonara"
@@ -298,6 +304,10 @@ object DiscordPresence {
                     badgeText = if (paused) "Paused" else "Sonara",
                     startMs = if (paused) null else startMs,
                     endMs = if (paused || duration <= 0) null else startMs + duration.toLong(),
+                    buttons = listOf(
+                        "Listen on Sonara" to "https://music.youtube.com/watch?v=${song.id}",
+                        "Visit Sonara" to WebsiteUrl,
+                    ),
                 ),
             )
             if (sent) {
@@ -309,10 +319,14 @@ object DiscordPresence {
                 _status.value = "Showing on your profile through the Discord app on this PC."
                 return
             }
-            // Discord just quit. The next pass, moments away, takes the fallback below.
+            val ipcErr = ipc.lastError
+            if (ipcErr != null && token == null) {
+                _status.value = "Discord refused the activity: $ipcErr"
+            }
+            // Discord refused or just quit. The next pass takes the fallback below.
             shownLocally = false
             shownSong = null
-            return
+            if (token == null) return
         }
 
         if (token == null) {
@@ -341,7 +355,11 @@ object DiscordPresence {
                 largeText = song.album?.name ?: song.title,
                 smallText = if (paused) "Paused" else "Sonara",
                 // The mark leads home. Older clients ignore the field and simply don't make it clickable.
-                smallUrl = null,
+                smallUrl = WebsiteUrl,
+                buttons = listOf(
+                    "Listen on Sonara" to "https://music.youtube.com/watch?v=${song.id}",
+                    "Visit Sonara" to WebsiteUrl,
+                ),
                 startTime = if (paused) null else startMs,
                 endTime = if (paused || duration <= 0) null else startMs + duration.toLong(),
                 type = KizzyRPC.Type.LISTENING,

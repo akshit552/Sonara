@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.integrations
@@ -15,6 +14,7 @@ import com.ozyern.exhale.connect.PlayEntry
 import com.ozyern.exhale.connect.positionAt
 import com.ozyern.exhale.connect.receivedNow
 import com.ozyern.exhale.desktop.data.DesktopPrefs
+import com.ozyern.exhale.desktop.data.ListeningLog
 import com.ozyern.exhale.connect.PairStore
 import com.ozyern.exhale.connect.PairedDevice
 import com.ozyern.exhale.desktop.player.DesktopPlayer
@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * Exhale Connect on Windows: the phone side of the Wi-Fi link lands here. Pair once from Settings →
+ * Sonara Connect on Windows: the phone side of the Wi-Fi link lands here. Pair once from Settings →
  * Connected devices; after that the phone finds this PC and connects by itself whenever both are on
  * the same Wi-Fi. A connected phone sees what is playing here and can control it, and either side
  * can hand what it is playing over to the other.
@@ -65,8 +65,6 @@ object DesktopConnect {
 
     private var host: ConnectHost? = null
     private var library: LibrarySync? = null
-    /** The history's newest song as last seen, so a change at the top reads as a new play. */
-    @Volatile private var historyHead: String? = null
     private var player: DesktopPlayer? = null
     private var scope: CoroutineScope? = null
 
@@ -141,15 +139,14 @@ object DesktopConnect {
                 if (changes.isNotEmpty()) host?.broadcast(ConnectMessage.Library(likes = changes))
             }
         }
-        // Plays: a new song at the top of history is a play here.
+        // Plays: each one this PC's listening log records, with how long it was heard, so the
+        // phone's listening time counts it too. And once, the history from before plays were shared
+        // in full (it goes out with every snapshot from then on).
         scope.launch(Dispatchers.IO) {
-            DesktopPrefs.history.collect { history ->
-                val head = history.firstOrNull() ?: return@collect
-                if (head.id == historyHead) return@collect
-                val first = historyHead == null
-                historyHead = head.id
-                if (first) return@collect // What was there at launch is not a new play.
-                val plays = sync.localPlays(listOf(PlayEntry(head.toTrack(), System.currentTimeMillis())))
+            val seeded = sync.seedPlays { ListeningLog.all().map { PlayEntry(it.song.toTrack(), it.at, it.listenedMs) } }
+            if (seeded.isNotEmpty()) host?.broadcast(ConnectMessage.Library(plays = seeded))
+            ListeningLog.recorded.collect { event ->
+                val plays = sync.localPlays(listOf(PlayEntry(event.song.toTrack(), event.at, event.listenedMs)))
                 if (plays.isNotEmpty()) host?.broadcast(ConnectMessage.Library(plays = plays))
             }
         }
@@ -238,23 +235,22 @@ object DesktopConnect {
         val (peerId, remote) = _phone.value ?: return false
         // Showing the phone's song already: it simply plays on here, from the phone's place.
         if (player.remoteDevice.value != null) {
-            player.endMirror()
             lastPhone = null
             host?.send(peerId, ConnectMessage.Command(ConnectAction.PAUSE))
-            player.togglePlayPause()
+            player.carryOnHere()
             return true
         }
         val songs = remote.queue.ifEmpty { listOfNotNull(remote.track) }.map { it.toSongItem() }
         if (songs.isEmpty()) return false
-        player.play(songs, remote.index.coerceIn(0, songs.lastIndex), remote.positionAt(System.currentTimeMillis()) / 1000.0)
+        player.play(songs, remote.index.coerceIn(0, songs.lastIndex), remote.positionAt(System.currentTimeMillis()) / 1000.0, carryOn = true)
         host?.send(peerId, ConnectMessage.Command(ConnectAction.PAUSE))
         return true
     }
 
     /** "Continue on phone": the phone takes over this queue where it is, and this PC pauses. */
-    fun handOffToPhone(): Boolean {
+    fun handOffToPhone(to: String? = null): Boolean {
         val player = player ?: return false
-        val id = _connected.value.firstOrNull() ?: return false
+        val id = to?.takeIf { it in _connected.value } ?: _connected.value.firstOrNull() ?: return false
         val state = player.state.value
         if (state.current == null) return false
         host?.send(
@@ -279,7 +275,7 @@ object DesktopConnect {
                 // The music is coming here: no longer the phone's song on show, or it would go back.
                 player.endMirror()
                 lastPhone = null
-                player.play(songs, message.index.coerceIn(0, songs.lastIndex), message.positionMs / 1000.0)
+                player.play(songs, message.index.coerceIn(0, songs.lastIndex), message.positionMs / 1000.0, carryOn = true)
                 if (!message.play) scope?.launch { delay(1_500); if (player.state.value.isPlaying) player.togglePlayPause() }
             }
             // On this PC's clock: the phone's may be seconds off, which showed as a jumpy position.
@@ -287,10 +283,27 @@ object DesktopConnect {
                 val received = message.receivedNow()
                 _phone.value = peerId to received
                 updateMirror(player, peerId, received)
+                getReady(player, received)
             }
             is ConnectMessage.Library -> applyLibrary(message)
             is ConnectMessage.Lyrics -> _phoneLyrics.value = message
             else -> Unit
+        }
+    }
+
+    private var preparing: kotlinx.coroutines.Job? = null
+    private var prepared: String? = null
+
+    /** What the phone is listening to, and what comes next there, made ready here: it may be asked for on this PC. */
+    private fun getReady(player: DesktopPlayer, phone: ConnectMessage.NowPlaying) {
+        val track = phone.track ?: return
+        if (!phone.playing || track.id == prepared) return
+        prepared = track.id
+        preparing?.cancel()
+        preparing = scope?.launch(Dispatchers.Main) {
+            // Not for songs skipped past.
+            delay(1_000)
+            listOfNotNull(track, phone.queue.getOrNull(phone.index + 1)).distinctBy { it.id }.forEach { player.prepare(it.toSongItem()) }
         }
     }
 
@@ -333,6 +346,7 @@ object DesktopConnect {
             positionSeconds = phone.positionAt(now) / 1000.0,
             playing = phone.playing,
             jumped = jumped,
+            volume = phone.volume,
         )
         lastPhone = phone
     }
@@ -340,6 +354,9 @@ object DesktopConnect {
     /** Brings this PC's likes and history in line with what the phone sent. */
     private fun applyLibrary(message: ConnectMessage.Library) {
         val sync = library ?: return
+        // Sound Chem counts from everything the phone told: what it already has, from here or from Google
+        // Drive, it knows by itself.
+        SoundChemCloud.receive(message.plays)
         val merge = sync.merge(message)
         if (merge.isEmpty) return
         merge.like.forEach { track -> if (!DesktopPrefs.isFavorite(track.id)) DesktopPrefs.toggleFavorite(track.toSongItem()) }
@@ -358,8 +375,6 @@ object DesktopConnect {
             val rebuilt = (timed + DesktopPrefs.history.value.filterNot { it.id in timedIds })
                 // History entries that lost their artists earlier are mended from the ledger.
                 .map { song -> if (song.artists.isEmpty()) sync.bestTrack(song.id)?.let(song::withArtistsFrom) ?: song else song }
-            // The new top of history came from the phone: not a play to report back.
-            historyHead = rebuilt.firstOrNull()?.id
             DesktopPrefs.replaceHistory(rebuilt)
         }
     }
@@ -404,11 +419,11 @@ object DesktopConnect {
     private data class Snapshot(val id: String?, val playing: Boolean, val seek: Int, val volume: Int, val index: Int, val size: Int)
 
     private fun pcName(): String = System.getenv("COMPUTERNAME")?.takeIf { it.isNotBlank() }
-        ?.let { name -> name.lowercase().replaceFirstChar { it.uppercase() } } ?: "Sonara for Windows"
+        ?.let { name -> name.lowercase().replaceFirstChar { it.uppercase() } } ?: "Exhale for Windows"
 
     private fun dataDir(): File = File(
         System.getenv("APPDATA")?.let(::File) ?: File(System.getProperty("user.home")),
-        "Sonara",
+        "Exhale",
     )
 
     private const val QUEUE_SENT = 50

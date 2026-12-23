@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.integrations
@@ -24,6 +23,7 @@ internal data class DiscordActivity(
     val badgeText: String?,
     val startMs: Long?,
     val endMs: Long?,
+    val buttons: List<Pair<String, String>> = emptyList(),
 )
 
 /**
@@ -36,6 +36,10 @@ internal data class DiscordActivity(
 internal class DiscordIpc(private val applicationId: String) : AutoCloseable {
     private var pipe: RandomAccessFile? = null
     private var input: FileInputStream? = null
+
+    /** Last error message returned by Discord IPC, if any. */
+    @Volatile var lastError: String? = null
+        private set
 
     val isConnected: Boolean get() = pipe != null
 
@@ -56,15 +60,22 @@ internal class DiscordIpc(private val applicationId: String) : AutoCloseable {
         return false
     }
 
-    /** Sets the activity, or clears it when [activity] is null. False means this connection is finished. */
+    /** Sets the activity, or clears it when [activity] is null. False means this connection failed or Discord refused it. */
     fun set(activity: DiscordActivity?): Boolean = runCatching {
+        lastError = null
         val args = JSONObject().put("pid", ProcessHandle.current().pid())
         activity?.let { args.put("activity", activityJson(it)) }
         write(OP_FRAME, JSONObject().put("cmd", "SET_ACTIVITY").put("nonce", System.nanoTime().toString()).put("args", args))
         val reply = read() ?: error("no reply")
-        if (reply.optString("evt") == "ERROR") println("Sonara Discord: refused — ${reply.optJSONObject("data")?.optString("message")}")
+        if (reply.optString("evt") == "ERROR") {
+            val msg = reply.optJSONObject("data")?.optString("message").orEmpty().ifBlank { "Activity refused by Discord" }
+            lastError = msg
+            println("Sonara Discord: refused — $msg")
+            return@runCatching false
+        }
         true
     }.getOrElse {
+        lastError = it.message
         println("Sonara Discord: local connection lost — ${it.message}")
         close()
         false
@@ -149,6 +160,16 @@ internal class DiscordIpc(private val applicationId: String) : AutoCloseable {
                 val times = JSONObject().put("start", start)
                 activity.endMs?.let { times.put("end", it) }
                 put("timestamps", times)
+            }
+            val validButtons = activity.buttons
+                .filter { (label, url) -> label.isNotBlank() && (url.startsWith("https://") || url.startsWith("http://")) }
+                .take(2)
+            if (validButtons.isNotEmpty()) {
+                val array = org.json.JSONArray()
+                validButtons.forEach { (label, url) ->
+                    array.put(JSONObject().put("label", label.trim().take(32)).put("url", url))
+                }
+                put("buttons", array)
             }
         }
 

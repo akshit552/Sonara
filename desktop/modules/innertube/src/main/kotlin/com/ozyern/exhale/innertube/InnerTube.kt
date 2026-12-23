@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.innertube
@@ -205,6 +204,7 @@ class InnerTube {
         client: YouTubeClient,
         setLogin: Boolean = false,
         authState: PlaybackAuthState = currentAuthState(),
+        anonymous: Boolean = false,
     ) {
         val requestOrigin = client.requestOrigin()
         val requestReferer = client.requestReferer()
@@ -217,7 +217,7 @@ class InnerTube {
             append("X-Origin", requestOrigin)
             append("Referer", requestReferer)
             append("Accept-Language", acceptLanguage())
-            authState.visitorData?.let { append("X-Goog-Visitor-Id", it) }
+            authState.visitorData?.takeUnless { anonymous }?.let { append("X-Goog-Visitor-Id", it) }
             if (setLogin && client.loginSupported) {
                 authState.cookie?.let { cookie ->
                     append("cookie", cookie)
@@ -262,17 +262,18 @@ class InnerTube {
         query: String? = null,
         params: String? = null,
         continuation: String? = null,
+        anonymous: Boolean = false,
     ) = withRetry {
         httpClient.post("search") {
         // Never signed in: a search sent with the account's cookie is written to that Google account's
         // YouTube search history, and what someone looks up in Exhale stays in Exhale. (Suggestions
         // were already anonymous.) The results lose nothing but the account's own nudges.
-        ytClient(client, setLogin = false)
+        ytClient(client, setLogin = false, anonymous = anonymous)
         setBody(
             SearchBody(
                 context = client.toContext(
                     locale,
-                    visitorData,
+                    visitorData.takeUnless { anonymous },
                     null,
                 ),
                 query = query,
@@ -536,21 +537,6 @@ class InnerTube {
         videoId: String,
     ) = withRetry {
         httpClient.post("like/removelike") {
-            ytClient(client, setLogin = true)
-            setBody(
-                LikeBody(
-                    context = client.toContext(locale, visitorData, dataSyncId),
-                    target = LikeBody.Target.VideoTarget(videoId)
-                )
-            )
-        }
-    }
-
-    suspend fun dislikeVideo(
-        client: YouTubeClient,
-        videoId: String,
-    ) = withRetry {
-        httpClient.post("like/dislike") {
             ytClient(client, setLogin = true)
             setBody(
                 LikeBody(

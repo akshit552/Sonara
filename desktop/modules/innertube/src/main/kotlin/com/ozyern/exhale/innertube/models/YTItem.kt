@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.innertube.models
@@ -56,6 +55,8 @@ data class SongItem(
     override val explicit: Boolean = false,
     val endpoint: WatchEndpoint? = null,
     val setVideoId: String? = null,
+    /** Plays, or views of a video, where the page said. Rounded to what it shows ("1.7B"). */
+    val playCount: Long? = null,
 ) : YTItem() {
     override val shareLink: String
         get() = "https://music.youtube.com/watch?v=$id"
@@ -104,6 +105,8 @@ data class ArtistItem(
     val radioEndpoint: WatchEndpoint?,
     val subscriberCountText: String? = null,
     val monthlyListenerCountText: String? = null,
+    /** Listeners a month, where the page said. */
+    val monthlyAudience: Long? = null,
 ) : YTItem() {
     override val explicit: Boolean
         get() = false

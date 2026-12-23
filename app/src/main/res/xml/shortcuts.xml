@@ -8,7 +8,7 @@
         <intent
             android:action="com.ozyern.exhale.action.SEARCH"
             android:targetClass="com.ozyern.exhale.MainActivity"
-            android:targetPackage="com.sonara.music" />
+            android:targetPackage="com.ozyern.exhale" />
     </shortcut>
     <shortcut
         android:enabled="true"
@@ -18,6 +18,6 @@
         <intent
             android:action="com.ozyern.exhale.action.LIBRARY"
             android:targetClass="com.ozyern.exhale.MainActivity"
-            android:targetPackage="com.sonara.music" />
+            android:targetPackage="com.ozyern.exhale" />
     </shortcut>
 </shortcuts>

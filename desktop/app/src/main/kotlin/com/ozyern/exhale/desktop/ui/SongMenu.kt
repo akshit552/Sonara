@@ -1,433 +1,223 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import com.ozyern.exhale.desktop.player.Downloads
+import com.ozyern.exhale.desktop.player.DownloadState
+import com.ozyern.exhale.desktop.player.OpenFlacSongs
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ozyern.exhale.desktop.data.AccountSession
-import com.ozyern.exhale.desktop.data.AppSettings
-import com.ozyern.exhale.desktop.data.DesktopPrefs
-import com.ozyern.exhale.desktop.data.Pin
-import com.ozyern.exhale.desktop.player.DesktopPlayer
-import com.ozyern.exhale.desktop.player.SongDownloader
 import com.ozyern.exhale.innertube.YouTube
-import com.ozyern.exhale.innertube.models.Artist
 import com.ozyern.exhale.innertube.models.PlaylistItem
-import com.ozyern.exhale.innertube.models.SongItem
 import com.ozyern.exhale.innertube.utils.completed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import com.ozyern.exhale.desktop.data.DesktopPrefs
+import com.ozyern.exhale.desktop.data.Pin
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import com.ozyern.exhale.desktop.player.DesktopPlayer
+import com.ozyern.exhale.innertube.models.SongItem
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 
 /**
- * Right-click / options context menu for songs and music videos:
- * Like, Dislike, Add to playlist | Download, Start radio, Play next, Add to queue | Sleep timer, Share.
+ * What you can do with a song without opening it, laid out as the Android app's ⋯ menu: the song with
+ * its heart at the head, Play next / Add / Share across the top, then Start radio and Add to queue,
+ * Pin, and the ways to its artist and album. Right-click any song, or use the ⋯ that appears under the
+ * pointer.
  */
 @Composable
-fun SongActionsMenu(
-    song: SongItem,
-    player: DesktopPlayer,
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    offset: DpOffset = DpOffset.Zero,
-) {
-    val scope = rememberCoroutineScope()
-    var submenu by remember(song.id, expanded) { mutableStateOf<String?>(null) }
-    var newPlaylistName by remember(song.id, expanded) { mutableStateOf("") }
-    var isCreatingPlaylist by remember(song.id, expanded) { mutableStateOf(false) }
-
-    LaunchedEffect(expanded) {
-        if (!expanded) {
-            submenu = null
-            isCreatingPlaylist = false
-            newPlaylistName = ""
+fun SongActionsMenu(song: SongItem, player: DesktopPlayer, expanded: Boolean, onDismiss: () -> Unit) {
+    val nav = LocalNavigator.current
+    val artist = song.artists.firstOrNull { it.id != null }
+    var picking by remember(song.id) { mutableStateOf(false) }
+    LaunchedEffect(expanded) { if (!expanded) picking = false }
+    OptionsMenu(expanded = expanded, onDismiss = onDismiss) {
+        var liked by remember(song.id, expanded) { mutableStateOf(DesktopPrefs.isFavorite(song.id)) }
+        if (picking) {
+            PlaylistPicker(song, onBack = { picking = false }, onDone = onDismiss)
+            return@OptionsMenu
         }
-    }
-
-    val favorites by DesktopPrefs.favorites.collectAsState()
-    val dislikes by DesktopPrefs.dislikes.collectAsState()
-    val downloaded by DesktopPrefs.downloaded.collectAsState()
-    val downloading by SongDownloader.downloadingIds.collectAsState()
-    val userPlaylists by DesktopPrefs.playlists.collectAsState()
-    val sleepAt by player.sleepTimerEndsAt.collectAsState()
-    val sleepAtEndOfSong by player.sleepAtEndOfSong.collectAsState()
-
-    val isLiked = favorites.any { it.id == song.id }
-    val isDisliked = song.id in dislikes
-    val isDownloaded = song.id in downloaded
-    val isDownloading = song.id in downloading
-    val sleepTimerActive = sleepAt != null || sleepAtEndOfSong
-
-    MacMenu(expanded = expanded, onDismiss = onDismiss, offset = offset) {
-        when (submenu) {
-            "playlist" -> {
-                MacMenuRow(NavIcons.Back, "Back") {
-                    submenu = null
-                    isCreatingPlaylist = false
-                }
-                MenuDivider()
-                if (isCreatingPlaylist) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        BasicTextField(
-                            value = newPlaylistName,
-                            onValueChange = { newPlaylistName = it },
-                            singleLine = true,
-                            textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier
-                                .weight(1f)
-                                .typingField()
-                                .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            "Save",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable {
-                                    val name = newPlaylistName.trim()
-                                    if (name.isNotEmpty()) {
-                                        val pl = DesktopPrefs.createPlaylist(name)
-                                        DesktopPrefs.addSongToPlaylist(pl.id, song)
-                                        AppToast.show("Added to ${pl.name}")
-                                        if (AccountSession.isSignedIn) {
-                                            scope.launch(Dispatchers.IO) {
-                                                YouTube.createPlaylist(pl.name).onSuccess { id ->
-                                                    YouTube.addToPlaylist(id, song.id)
-                                                }
-                                            }
-                                        }
-                                        onDismiss()
-                                    }
-                                }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                        )
-                    }
-                } else {
-                    MacMenuRow(OptionsIcons.PlaylistAdd, "+ New Playlist") {
-                        isCreatingPlaylist = true
-                    }
-                }
-
-                userPlaylists.forEach { pl ->
-                    MacMenuRow(NavIcons.Library, pl.name) {
-                        DesktopPrefs.addSongToPlaylist(pl.id, song)
-                        AppToast.show("Added to ${pl.name}")
-                        if (AccountSession.isSignedIn && !pl.id.startsWith("local:")) {
-                            scope.launch(Dispatchers.IO) {
-                                YouTube.addToPlaylist(pl.id, song.id)
-                            }
-                        }
-                        onDismiss()
-                    }
-                }
-
-                if (AccountSession.isSignedIn) {
-                    val remotePlaylists by produceState<List<PlaylistItem>?>(null, song.id) {
-                        value = withContext(Dispatchers.IO) {
-                            YouTube.library("FEmusic_liked_playlists").completed().getOrNull()?.items.orEmpty()
-                                .filterIsInstance<PlaylistItem>()
-                                .filter { it.isEditable && it.id.isNotBlank() }
-                        }
-                    }
-                    remotePlaylists?.forEach { pl ->
-                        MacMenuRow(NavIcons.Library, pl.title) {
-                            scope.launch(Dispatchers.IO) {
-                                YouTube.addToPlaylist(pl.id, song.id)
-                            }
-                            AppToast.show("Added to ${pl.title}")
-                            onDismiss()
-                        }
-                    }
-                }
-            }
-
-            "timer" -> {
-                MacMenuRow(NavIcons.Back, "Back") {
-                    submenu = null
-                }
-                MenuDivider()
-                listOf(15, 30, 45, 60).forEach { minutes ->
-                    MacMenuRow(OptionsIcons.Moon, "$minutes minutes") {
-                        player.setSleepTimer(minutes)
-                        AppToast.show("Sleep timer set for $minutes minutes")
-                        onDismiss()
-                    }
-                }
-                MacMenuRow(OptionsIcons.Moon, "End of track") {
-                    player.setSleepTimer(0)
-                    AppToast.show("Playback will stop at end of track")
-                    onDismiss()
-                }
-                if (sleepTimerActive) {
-                    MenuDivider()
-                    MacMenuRow(NavIcons.Delete, "Turn off timer") {
-                        player.setSleepTimer(null)
-                        AppToast.show("Sleep timer turned off")
-                        onDismiss()
-                    }
-                }
-            }
-
-            else -> {
-                MacMenuRow(
-                    icon = if (isLiked) OptionsIcons.HeartFill else OptionsIcons.Heart,
-                    label = if (isLiked) "Liked" else "Like",
-                    iconTint = if (isLiked) Color(0xFFFF453A) else null,
-                ) {
-                    val nextLiked = !isLiked
-                    DesktopPrefs.toggleFavorite(song)
-                    AppToast.show(if (nextLiked) "Added to Liked Songs" else "Removed from Liked Songs")
-                    if (AccountSession.isSignedIn) {
-                        scope.launch(Dispatchers.IO) { YouTube.likeVideo(song.id, nextLiked) }
-                    }
-                    onDismiss()
-                }
-                MacMenuRow(
-                    icon = OptionsIcons.Dislike,
-                    label = if (isDisliked) "Disliked" else "Dislike",
-                    iconTint = if (isDisliked) MaterialTheme.colorScheme.primary else null,
-                ) {
-                    val nextDisliked = !isDisliked
-                    DesktopPrefs.toggleDislike(song)
-                    AppToast.show(if (nextDisliked) "Disliked \"${song.title}\"" else "Removed dislike")
-                    if (AccountSession.isSignedIn) {
-                        scope.launch(Dispatchers.IO) { YouTube.dislikeVideo(song.id, nextDisliked) }
-                    }
-                    onDismiss()
-                }
-                MacMenuRow(OptionsIcons.PlaylistAdd, "Add to playlist") {
-                    submenu = "playlist"
-                }
-
-                MenuDivider()
-
-                when {
-                    isDownloading -> {
-                        MacMenuRow(OptionsIcons.Download, "Cancel download") {
-                            SongDownloader.cancelDownload(song.id)
-                            onDismiss()
-                        }
-                    }
-                    isDownloaded -> {
-                        MacMenuRow(OptionsIcons.Download, "Remove download") {
-                            SongDownloader.removeDownload(song)
-                            onDismiss()
-                        }
-                        MacMenuRow(NavIcons.Folder, "Show in folder") {
-                            SongDownloader.revealSongFile(song)
-                            onDismiss()
-                        }
-                    }
-                    else -> {
-                        MacMenuRow(OptionsIcons.Download, "Download") {
-                            SongDownloader.download(song)
-                            onDismiss()
-                        }
-                    }
-                }
-                MacMenuRow(OptionsIcons.RadioBox, "Start radio") {
-                    player.startRadio(song)
-                    AppToast.show("Started radio for \"${song.title}\"")
-                    onDismiss()
-                }
-                MacMenuRow(OptionsIcons.PlayNextClean, "Play next") {
+        OptionsHeader(liked) {
+            DesktopPrefs.toggleFavorite(song)
+            liked = !liked
+        }
+        OptionsQuickActions(
+            listOf(
+                OptionsAction(OptionsIcons.PlayNext, "Play next") {
                     player.playNext(song)
-                    AppToast.show("\"${song.title}\" will play next")
                     onDismiss()
-                }
-                MacMenuRow(OptionsIcons.Add, "Add to queue") {
+                },
+                // Android's Add puts the song in one of your playlists; that needs an account.
+                OptionsAction(OptionsIcons.Add, "Add to playlist", enabled = AccountSession.isSignedIn) { picking = true },
+                OptionsAction(OptionsIcons.Share, "Share") {
+                    copyToClipboard(com.ozyern.exhale.desktop.data.ShareLinks.song(song.id))
+                    onDismiss()
+                },
+            ),
+        )
+        OptionsGroup(
+            listOf(
+                OptionsItem(OptionsIcons.Radio, "Start radio") {
+                    player.startRadio(song)
+                    onDismiss()
+                },
+                OptionsItem(OptionsIcons.Queue, "Add to queue") {
                     player.addToQueue(song)
-                    AppToast.show("Added \"${song.title}\" to queue")
                     onDismiss()
-                }
-
-                MenuDivider()
-
-                MacMenuRow(
-                    icon = OptionsIcons.Moon,
-                    label = if (sleepTimerActive) "Sleep timer (On)" else "Sleep timer",
-                ) {
-                    submenu = "timer"
-                }
-                MacMenuRow(OptionsIcons.ShareNodes, "Share") {
-                    copyToClipboard("https://music.youtube.com/watch?v=${song.id}")
-                    AppToast.show("Link copied to clipboard")
+                },
+            ),
+        )
+        DownloadRow(listOf(song), onDismiss)
+        val pinned = remember(song.id, expanded) { DesktopPrefs.isPinned(song.id) }
+        OptionsGroup(
+            listOf(
+                OptionsItem(OptionsIcons.Pin, if (pinned) "Unpin" else "Pin") {
+                    DesktopPrefs.togglePin(Pin(Pin.Kind.Song, song.id, song.title, song.artists.joinToString { it.name }.ifBlank { null }, song.thumbnail))
                     onDismiss()
-                }
-            }
+                },
+            ),
+        )
+        val album = song.album
+        if (nav != null) {
+            OptionsGroup(
+                listOfNotNull(
+                    artist?.let {
+                        OptionsItem(OptionsIcons.Artist, "View artist") {
+                            nav.openArtist(it.id!!, it.name, null)
+                            onDismiss()
+                        }
+                    },
+                    album?.let {
+                        OptionsItem(OptionsIcons.Album, "View album") {
+                            nav.openAlbum(it.id, it.name, song.thumbnail)
+                            onDismiss()
+                        }
+                    },
+                ),
+            )
         }
     }
+}
+
+/**
+ * Add, in place: your own playlists listed in the panel, as Android's playlist chooser lists them,
+ * with a way back to the menu at the top.
+ */
+@Composable
+private fun PlaylistPicker(song: SongItem, onBack: () -> Unit, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val playlists by produceState<List<PlaylistItem>?>(null) {
+        value = withContext(Dispatchers.IO) {
+            YouTube.library("FEmusic_liked_playlists").completed().getOrNull()?.items.orEmpty()
+                .filterIsInstance<PlaylistItem>()
+                .filter { it.isEditable && it.id.isNotBlank() }
+        }
+    }
+    var adding by remember { mutableStateOf<String?>(null) }
+    OptionsGroup(
+        buildList {
+            add(OptionsItem(NavIcons.Back, "Back", onClick = onBack))
+            playlists?.forEach { playlist ->
+                add(
+                    OptionsItem(OptionsIcons.Queue, if (adding == playlist.id) "Adding…" else playlist.title) {
+                        if (adding != null) return@OptionsItem
+                        adding = playlist.id
+                        scope.launch {
+                            withContext(Dispatchers.IO) { YouTube.addToPlaylist(playlist.id, song.id) }
+                            adding = null
+                            onDone()
+                        }
+                    },
+                )
+            }
+        },
+    )
+    when {
+        playlists == null -> OptionsNote("Loading your playlists…")
+        playlists!!.isEmpty() -> OptionsNote("You don't have any playlists you can add to.")
+    }
+}
+
+@Composable
+private fun OptionsNote(text: String) {
+    Text(text, fontSize = 12.sp, color = OptionsMenuStyle.SecondaryLabel, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
 }
 
 private fun copyToClipboard(text: String) {
     runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null) }
 }
 
-/**
- * Dark rounded context panel matching Sonara/Nova's desktop menu.
- */
+/** Keep these songs on this PC, or let them go again. */
 @Composable
-internal fun MacMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    offset: DpOffset = DpOffset.Zero,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        offset = offset,
-        shape = RoundedCornerShape(14.dp),
-        containerColor = Color(0xF51E1E20),
-        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.14f)),
-        shadowElevation = 22.dp,
-        modifier = Modifier.widthIn(min = 232.dp, max = 280.dp).padding(horizontal = 4.dp),
-        content = content,
-    )
-}
-
-/** A hairline between groups of a menu, inset from its edges. */
-@Composable
-internal fun MenuDivider() {
-    Box(
-        Modifier
-            .padding(horizontal = 6.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .height(0.5.dp)
-            .background(Color.White.copy(alpha = 0.12f)),
-    )
-}
-
-/** One row of a [MacMenu]: crisp white/muted symbol + 13 sp label, soft highlight under the pointer. */
-@Composable
-internal fun MacMenuRow(
-    icon: ImageVector,
-    label: String,
-    iconTint: Color? = null,
-    onClick: () -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val white = Color.White
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(34.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (hovered) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-            .hoverable(interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = iconTint ?: white.copy(alpha = if (hovered) 1f else 0.88f),
-            modifier = Modifier.size(17.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            label,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.Normal,
-            color = white.copy(alpha = if (hovered) 1f else 0.94f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+internal fun DownloadRow(songs: List<SongItem>, onDismiss: () -> Unit) {
+    val all by Downloads.all.collectAsState()
+    val wanted = songs.filterNot { OpenFlacSongs.isFlacId(it.id) }
+    if (wanted.isEmpty()) return
+    val kept = all.associateBy { it.id }
+    val missing = wanted.filter { kept[it.id].let { d -> d == null || d.state == DownloadState.FAILED } }
+    val coming = wanted.any { kept[it.id]?.state in setOf(DownloadState.WAITING, DownloadState.RUNNING) }
+    val title = when {
+        missing.isNotEmpty() -> "Download"
+        coming -> "Cancel download"
+        else -> "Remove download"
+    }
+    OptionsMenuRow(title, if (missing.isNotEmpty()) NavIcons.Download else NavIcons.Delete) {
+        if (missing.isNotEmpty()) Downloads.add(missing) else wanted.forEach { Downloads.remove(it.id) }
+        onDismiss()
     }
 }
 
-data class CollectionDownloadAction(
-    val isDownloaded: Boolean,
-    val isDownloading: Boolean,
-    val progressText: String? = null,
-    val onClick: () -> Unit,
-)
-
 /**
- * The ⋯ on an album or playlist page: Play next / Shuffle / Share across the top,
- * plus Add to queue, Download, Start Automix, Pin, and its artist.
+ * The ⋯ on an album or playlist page, in the same Android layout as a song's: the collection at the
+ * head, Play next / Shuffle / Share across the top, then Add to queue, Pin, and its artist.
  */
 @Composable
 fun CollectionActionsMenu(
     songs: List<SongItem>,
     pin: Pin?,
-    artist: Artist?,
+    artist: com.ozyern.exhale.innertube.models.Artist?,
     link: String?,
     player: DesktopPlayer,
     expanded: Boolean,
     onDismiss: () -> Unit,
-    download: CollectionDownloadAction? = null,
 ) {
     val nav = LocalNavigator.current
     val canPlay = songs.isNotEmpty()
     OptionsMenu(expanded = expanded, onDismiss = onDismiss) {
-        if (pin != null) {
-            OptionsHeader(
-                image = pin.thumbnail,
-                title = pin.title,
-                subtitle = listOfNotNull(pin.subtitle, if (canPlay) (if (songs.size == 1) "1 song" else "${songs.size} songs") else null).joinToString(" • "),
-                roundImage = pin.kind == Pin.Kind.Artist,
-            )
-        }
         OptionsQuickActions(
             listOf(
                 OptionsAction(OptionsIcons.PlayNext, "Play next", enabled = canPlay) {
@@ -439,10 +229,7 @@ fun CollectionActionsMenu(
                     onDismiss()
                 },
                 OptionsAction(OptionsIcons.Share, "Share", enabled = link != null) {
-                    link?.let {
-                        copyToClipboard(it)
-                        AppToast.show("Link copied to clipboard")
-                    }
+                    link?.let(::copyToClipboard)
                     onDismiss()
                 },
             ),
@@ -450,37 +237,7 @@ fun CollectionActionsMenu(
         OptionsGroup(
             listOfNotNull(
                 if (canPlay) {
-                    OptionsItem(NavIcons.Mix, "Start Automix", "DJ-style beat-matched queue playback") {
-                        AppSettings.update { it.copy(automix = true, autoplay = true) }
-                        player.play(songs.shuffled(), 0)
-                        AppToast.show("Automix started")
-                        onDismiss()
-                    }
-                } else {
-                    null
-                },
-                if (download != null) {
-                    OptionsItem(
-                        OptionsIcons.Download,
-                        when {
-                            download.isDownloading -> download.progressText ?: "Downloading…"
-                            download.isDownloaded -> "Remove download"
-                            else -> "Download"
-                        },
-                        when {
-                            download.isDownloading -> "Tap to cancel download"
-                            download.isDownloaded -> "Remove from Downloads"
-                            else -> "Save songs for offline playback"
-                        },
-                    ) {
-                        download.onClick()
-                        onDismiss()
-                    }
-                } else {
-                    null
-                },
-                if (canPlay) {
-                    OptionsItem(OptionsIcons.Queue, "Add to queue", "Add to the bottom of your queue") {
+                    OptionsItem(OptionsIcons.Queue, "Add to queue") {
                         player.addToQueue(songs)
                         onDismiss()
                     }
@@ -489,18 +246,19 @@ fun CollectionActionsMenu(
                 },
                 pin?.let {
                     val pinned = remember(it.id, expanded) { DesktopPrefs.isPinned(it.id) }
-                    OptionsItem(OptionsIcons.Pin, if (pinned) "Unpin" else "Pin", "Keep it at the top of your Library") {
+                    OptionsItem(OptionsIcons.Pin, if (pinned) "Unpin" else "Pin") {
                         DesktopPrefs.togglePin(it)
                         onDismiss()
                     }
                 },
             ),
         )
+        if (canPlay) DownloadRow(songs, onDismiss)
         val artistId = artist?.id
         if (nav != null && artist != null && artistId != null) {
             OptionsGroup(
                 listOf(
-                    OptionsItem(OptionsIcons.Artist, "View artist", artist.name) {
+                    OptionsItem(OptionsIcons.Artist, "View artist") {
                         nav.openArtist(artistId, artist.name, null)
                         onDismiss()
                     },

@@ -5,9 +5,6 @@
 
 package com.ozyern.exhale.ui.ios.foundation
 
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.dp
-import com.ozyern.exhale.tv.tvFocusHighlight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,7 +37,6 @@ fun Modifier.iosRowPress(
     val highlight = IosTheme.colors.systemFill
 
     this
-        .tvFocusHighlight(RoundedCornerShape(12.dp))
         .then(
             if (onClick != null) {
                 Modifier.clickable(

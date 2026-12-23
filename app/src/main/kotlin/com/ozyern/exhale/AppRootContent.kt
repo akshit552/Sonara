@@ -5,20 +5,7 @@
 
 package com.ozyern.exhale
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import com.ozyern.exhale.constants.LowEndTvModeKey
-import com.ozyern.exhale.constants.LowEndTvPreference
-import com.ozyern.exhale.constants.TvModeKey
-import com.ozyern.exhale.constants.TvModePreference
-import com.ozyern.exhale.tv.LocalLowEndTvMode
-import com.ozyern.exhale.tv.LocalTvMode
-import com.ozyern.exhale.tv.TvRuntimeConfig
-import com.ozyern.exhale.tv.handleTvGlobalKeyEvent
-import com.ozyern.exhale.tv.rememberIsLowEndTvHardware
-import com.ozyern.exhale.tv.rememberIsTelevisionHardware
-import com.ozyern.exhale.tv.resolveLowEndTvMode
-import com.ozyern.exhale.tv.resolveTvMode
+import com.ozyern.exhale.ui.theme.touchTicks
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
@@ -109,7 +96,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ozyern.exhale.constants.AppBackgroundColorKey
 import com.ozyern.exhale.constants.AppBarHeight
-import com.ozyern.exhale.constants.AppleMusicUiKey
+import com.ozyern.exhale.constants.StudioUiKey
 import com.ozyern.exhale.constants.DarkModeKey
 import com.ozyern.exhale.constants.DefaultOpenTabKey
 import com.ozyern.exhale.constants.DockedAccessoryHeight
@@ -147,7 +134,7 @@ import com.ozyern.exhale.ui.component.ListenTogetherOverlay
 import com.ozyern.exhale.ui.component.LocalAppBackdrop
 import com.ozyern.exhale.ui.component.LocalAppBackdropFrozen
 import com.ozyern.exhale.ui.component.LocalAppMotionFrozen
-import com.ozyern.exhale.ui.component.LocalAppleMusicUi
+import com.ozyern.exhale.ui.component.LocalStudioUi
 import com.ozyern.exhale.ui.component.LocalBottomSheetPageState
 import com.ozyern.exhale.ui.component.LocalDownloads
 import com.ozyern.exhale.ui.component.LocalGlassEffectConfig
@@ -157,7 +144,7 @@ import com.ozyern.exhale.ui.component.LocalNavSearchState
 import com.ozyern.exhale.ui.component.LocalPooledGlass
 import com.ozyern.exhale.ui.component.LocalSheetPresentation
 import com.ozyern.exhale.ui.component.NavBarSearchInputBar
-import com.ozyern.exhale.ui.component.OverlayMenu
+import com.ozyern.exhale.ui.component.ExhaleGlassMoreMenu
 import com.ozyern.exhale.ui.component.PooledGlass
 import com.ozyern.exhale.ui.component.QueueConflictDialog
 import com.ozyern.exhale.ui.component.QueueReplacedUndoSnackbar
@@ -170,7 +157,7 @@ import com.ozyern.exhale.ui.component.SideBarContentInset
 import com.ozyern.exhale.ui.component.SideBarMargin
 import com.ozyern.exhale.ui.component.TabletWidthThreshold
 import com.ozyern.exhale.ui.component.backdrop.BackdropEffectScope
-import com.ozyern.exhale.ui.component.backdrop.GlassPoolScale
+import com.ozyern.exhale.ui.component.backdrop.glassPoolScale
 import com.ozyern.exhale.ui.component.backdrop.backdrops.layerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.backdrops.rememberLayerBackdrop
 import com.ozyern.exhale.ui.component.backdrop.effects.blur
@@ -194,7 +181,9 @@ import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.foundation.LocalIosBackdrop
 import com.ozyern.exhale.ui.menu.PlayerMenu
 import com.ozyern.exhale.ui.menu.YouTubeSongMenu
+import com.ozyern.exhale.ui.lyricsflow.immersive.restUnderStage
 import com.ozyern.exhale.ui.player.BottomSheetPlayer
+import com.ozyern.exhale.ui.component.skipWhenCovered
 import com.ozyern.exhale.ui.player.InstallPlayerMorphLayers
 import com.ozyern.exhale.ui.screens.Screens
 import com.ozyern.exhale.ui.screens.SettingDialoge
@@ -251,6 +240,16 @@ internal fun AppRootContent(
 ) {
     AppStartupEffects(activity, playerConnection)
 
+    // Debug builds: Settings > Advanced > Slow animations. Read by the page change and the dock lens.
+    if (BuildConfig.DEBUG) {
+        val slowAnimations by com.ozyern.exhale.utils.rememberPreference(
+            com.ozyern.exhale.constants.DebugSlowAnimationsKey, defaultValue = false,
+        )
+        androidx.compose.runtime.SideEffect {
+            com.ozyern.exhale.ui.player.MotionDebug.slowFactor = if (slowAnimations) 5f else 1f
+        }
+    }
+
     val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
     val playerBackgroundStyle by rememberEnumPreference(
         PlayerBackgroundStyleKey,
@@ -271,30 +270,23 @@ internal fun AppRootContent(
         pureBlackEnabled && useDarkTheme
     }
 
-    val tvModePref by rememberEnumPreference(TvModeKey, defaultValue = TvModePreference.AUTO)
-    val lowEndTvPref by rememberEnumPreference(LowEndTvModeKey, defaultValue = LowEndTvPreference.AUTO)
-    val hardwareTv = rememberIsTelevisionHardware(activity)
-    val hardwareLowEndTv = rememberIsLowEndTvHardware(activity)
-    val isTvMode = remember(tvModePref, hardwareTv) { resolveTvMode(tvModePref, hardwareTv) }
-    val isLowEndTvMode = remember(lowEndTvPref, isTvMode, hardwareLowEndTv) {
-        resolveLowEndTvMode(lowEndTvPref, isTvMode, hardwareLowEndTv)
-    }
-    TvRuntimeConfig.tvActive = isTvMode
-    TvRuntimeConfig.lowEndTvActive = isLowEndTvMode
-
     // Keep artwork tint local so track changes do not recompute the app theme.
     val (selectedThemeColorInt) = rememberPreference(SelectedThemeColorKey, defaultValue = DefaultThemeColor.toArgb())
     val themeColor = Color(selectedThemeColorInt)
+
+    val (appTheme) = rememberPreference(com.ozyern.exhale.constants.AppThemeKey, defaultValue = "")
 
     ExhaleTheme(
         darkTheme = useDarkTheme,
         pureBlack = pureBlack,
         themeColor = themeColor,
+        doomsday = appTheme == com.ozyern.exhale.ui.theme.Doomsday.Id,
     ) {
         val (appBackgroundColorInt) = rememberPreference(AppBackgroundColorKey, defaultValue = 0)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
+                .touchTicks()
                 // Base color visible wherever a screen does not draw its own background.
                 .background(
                     when {
@@ -327,7 +319,7 @@ internal fun AppRootContent(
             val localOnlyMode = navItems.localOnlyMode
             val navigationItems = navItems.navigationItems
             val (slimNav) = rememberPreference(SlimNavBarKey, defaultValue = false)
-            val (appleMusicUi) = rememberPreference(AppleMusicUiKey, defaultValue = true)
+            val (studioUi) = rememberPreference(StudioUiKey, defaultValue = true)
             val floatingNavigationItems = navItems.floatingNavigationItems
             // As on master: fold after a real scroll down, open again after a short scroll up
             // anywhere on the page (or on reaching the top), not only back at the top.
@@ -339,6 +331,8 @@ internal fun AppRootContent(
                 // there (it stayed merged, and the field never came). Its result pages may merge.
                 inlineAllowed = { navBackStackEntry?.destination?.route != Screens.Search.route },
             )
+            // A page arrives with the whole dock; a fold belongs to the scroll that asked for it.
+            LaunchedEffect(navBackStackEntry?.id) { floatingNavBarScrollConnection.expand() }
             val glassConfigState = rememberGlassConfigState(artworkChromeDark)
             val glassEffectConfig = glassConfigState.config
             val darkGlassEffectConfig = rememberGlassConfigState(artworkChromeDark = true).config
@@ -348,9 +342,11 @@ internal fun AppRootContent(
             // Share one blurred backdrop across glass surfaces to avoid duplicate effect passes.
             val glassPoolBackdrop = rememberGlassPool()
             val poolSaturation = glassSaturation(glassEffectConfig.vibrancy)
-            val poolBlurPx = with(LocalDensity.current) {
-                glassEffectConfig.blurRadius.dp.toPx()
-            } * GlassPoolScale
+            val poolBlurFullPx = with(LocalDensity.current) {
+                glassEffectConfig.frostDp.dp.toPx()
+            }
+            val poolScale = glassPoolScale(poolBlurFullPx)
+            val poolBlurPx = poolBlurFullPx * poolScale
             val poolEffects: BackdropEffectScope.() -> Unit =
                 remember(poolSaturation, poolBlurPx) {
                     {
@@ -490,15 +486,15 @@ internal fun AppRootContent(
             // The forced layout toggle lets phone users preview the tablet sidebar.
 
             val (forceTabletLayout) = rememberPreference(ForceTabletLayoutKey, defaultValue = false)
-            // A real tablet or Android TV gets the side bar on its own; the toggle only exists
+            // A real tablet gets the side bar on its own; the toggle only exists
             // to force it onto a device that wouldn't otherwise qualify.
             val isWideScreen = configuration.containerDpSize.width >= TabletWidthThreshold
-            val showRail = isTvMode || forceTabletLayout || isWideScreen
+            val showRail = forceTabletLayout || isWideScreen
             // Settings owns the whole window on tablets too: no side bar, no mini player.
             val isSettingsRoute = currentRoute == Screens.Settings.route || currentRoute?.startsWith("settings/") == true
             val (sideBarCollapsed, onSideBarCollapsedChange) = rememberPreference(SideBarCollapsedKey, defaultValue = false)
-            // The artist page is full-bleed on tablets: on TV keep the persistent sidebar for D-pad reachability.
-            val topNavigation = !isTvMode && showRail && currentRoute?.startsWith("artist/{artistId}?thumb=") == true
+            // The artist page is full-bleed: its navigation moves up into a pill and the page keeps the whole width.
+            val topNavigation = showRail && currentRoute?.startsWith("artist/{artistId}?thumb=") == true
             var topNavMenuOpen by remember { mutableStateOf(false) }
             LaunchedEffect(currentRoute) { topNavMenuOpen = false }
             // A spring overshoots past its target; an inset below zero would be negative padding.
@@ -543,6 +539,20 @@ internal fun AppRootContent(
             val playerAboveBars by remember(playerBottomSheetState) {
                 derivedStateOf { playerBottomSheetState.progress > 0f }
             }
+            // Settings pages have no dock, but a player closing over one still has to be drawn until it is down.
+            val settingsDetail = currentRoute?.startsWith("settings/") == true
+            val playerDrawn = if (showRail) {
+                AppRoutePolicy.showsBottomSheetPlayer(currentRoute) && !isSettingsRoute
+            } else {
+                AppRoutePolicy.showsPlayer(currentRoute) && (!settingsDetail || !playerBottomSheetState.isCollapsed)
+            }
+            // An open player covers the page only where it is drawn: skipping the page without it left a black screen.
+            val pageCoveredState = remember(playerBottomSheetState, playerDrawn) {
+                derivedStateOf {
+                    playerDrawn && playerBottomSheetState.progress >= 1f && !com.ozyern.exhale.ui.player.PlayerMorph.active
+                }
+            }
+            val pageCovered: () -> Boolean = remember(pageCoveredState) { { pageCoveredState.value } }
 
             // Reserve space only while the floating bar and its player accessory are visible.
             // Search keeps the accessory until the keyboard replaces the bar.
@@ -721,9 +731,8 @@ internal fun AppRootContent(
             }
 
             // Song preferences are offered once, over the start page, until they are finished or
-            // skipped; Settings → Content reopens them later. On TV mode, land straight on Home.
-            LaunchedEffect(isTvMode) {
-                if (isTvMode) return@LaunchedEffect
+            // skipped; Settings → Content reopens them later.
+            LaunchedEffect(Unit) {
                 val completed = withContext(Dispatchers.IO) {
                     activity.dataStore[com.ozyern.exhale.constants.SongPreferencesCompletedKey] ?: false
                 }
@@ -798,12 +807,9 @@ internal fun AppRootContent(
             val sheetPresentationState = remember { SheetPresentationState() }
 
             val fullscreenVideo = remember { com.ozyern.exhale.ui.player.FullscreenVideoState() }
-            BackHandler(enabled = isTvMode && playerBottomSheetState.isExpanded) {
-                playerBottomSheetState.collapseSoft()
-            }
+            val immersiveLyrics = remember { com.ozyern.exhale.ui.lyricsflow.immersive.ImmersiveLyricsState() }
             CompositionLocalProvider(
-                LocalTvMode provides isTvMode,
-                LocalLowEndTvMode provides isLowEndTvMode,
+                com.ozyern.exhale.ui.lyricsflow.immersive.LocalImmersiveLyrics provides immersiveLyrics,
                 com.ozyern.exhale.ui.player.LocalFullscreenVideo provides fullscreenVideo,
                 LocalOverscrollFactory provides
                     if (iosOverscroll) iosOverscrollFactory else LocalOverscrollFactory.current,
@@ -823,13 +829,16 @@ internal fun AppRootContent(
                 // Disable Listen Together until ready; current entry points handle a missing manager.
                 LocalListenTogetherManager provides null,
                 LocalGlassEffectConfig provides glassEffectConfig,
+                // Glass off, or the Transparent style: every exhaleGlass surface draws its flat tier.
+                com.ozyern.exhale.ui.component.glass.LocalReduceTransparency provides glassConfigState.reduceTransparency,
                 com.ozyern.exhale.ui.theme.LocalDarkGlassEffectConfig provides darkGlassEffectConfig,
-                LocalAppleMusicUi provides appleMusicUi,
+                LocalStudioUi provides studioUi,
                 LocalTabView provides showRail,
                 LocalAppBackdrop provides appBackdrop,
                 LocalIosBackdrop provides appBackdrop,
                 LocalAppBackdropFrozen provides backdropFrozenProvider,
                 LocalAppMotionFrozen provides appMotionFrozen,
+                com.ozyern.exhale.ui.component.LocalPageCovered provides pageCovered,
                 LocalRingtoneViewModel provides ringtoneViewModel,
                 // Read preferences once for all list rows and grid tiles.
                 LocalItemPrefs provides rememberItemPrefs(),
@@ -879,40 +888,22 @@ internal fun AppRootContent(
 
                 val topBarHazeState = remember { HazeState() }
                 // On API 33+ glass-capable devices, the top bar blurs appBackdrop directly.
-                val topBarBlurStyle by rememberEnumPreference(TopBarBlurStyleKey, TopBarBlurStyle.HAZE_PROGRESSIVE)
+                val topBarBlurStyle by rememberEnumPreference(TopBarBlurStyleKey, TopBarBlurStyle.SINGLE_PASS)
                 val directTopBlur = glassAllowed &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     topBarBlurStyle == TopBarBlurStyle.SINGLE_PASS
                 val showFallbackTopHaze = !shouldShowTopBar &&
                     AppRoutePolicy.showsFallbackTopHaze(currentRoute)
+                val topBlurSamplesPage = directTopBlur && (shouldShowTopBar || showFallbackTopHaze)
                 val menuBackdrop = rememberLayerBackdrop()
                 val playerBackdropHolder = remember { com.ozyern.exhale.ui.player.PlayerBackdropHolder() }
-                val menuSourceBackdrop = (if (playerBottomSheetState.isExpanded) playerBackdropHolder.backdrop else null) ?: menuBackdrop
 
                 // Capture the page and chrome behind the menu. Keep the menu as a sibling
                 // to avoid a RenderNode cycle.
                 Box(
-                    Modifier
-                        .fillMaxSize()
-                        .onPreviewKeyEvent { keyEvent ->
-                            handleTvGlobalKeyEvent(
-                                event = keyEvent,
-                                tvActive = isTvMode,
-                                playerConnection = playerConnection,
-                                onTogglePlayer = {
-                                    if (playerBottomSheetState.isExpanded) {
-                                        playerBottomSheetState.collapseSoft()
-                                    } else if (playerMediaMetadata != null) {
-                                        playerBottomSheetState.expandSoft()
-                                    }
-                                },
-                                onOpenSearch = { enterSearch() },
-                                onOpenSettings = { onAccountClick() },
-                            )
-                        }
-                        .then(
-                            if (AppRoutePolicy.isWebViewRoute(currentRoute) || isLowEndTvMode) Modifier else Modifier.layerBackdrop(menuBackdrop),
-                        ),
+                    Modifier.fillMaxSize().then(
+                        if (AppRoutePolicy.isWebViewRoute(currentRoute)) Modifier else Modifier.layerBackdrop(menuBackdrop),
+                    ),
                 ) {
                     Scaffold(
                         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -924,7 +915,7 @@ internal fun AppRootContent(
                                 startInset = if (showRail) sideBarContentInset +
                                     (if (sideBarCollapsed) 0.dp else 10.dp) else 0.dp,
                                 hazeState = topBarHazeState,
-                                backdrop = if (directTopBlur && shouldShowTopBar) appBackdrop else null,
+                                backdrop = if (topBlurSamplesPage) appBackdrop else null,
                                 cutoutInsets = cutoutInsets,
                                 statusBarTop = statusBarTop,
                                 effectiveRoute = effectiveRoute,
@@ -989,11 +980,12 @@ internal fun AppRootContent(
                             // Keep shared backdrop capture and transitions around navigation content.
                             Box(
                                 modifier = Modifier
+                                    .skipWhenCovered(pageCovered)
                                     // Keep an opaque background under both screens during predictive-back fades.
                                     .background(AppTheme.colorScheme.background)
                                     // Settings pages provide their own Haze source. Nested sources are ignored by Haze.
                                     .then(
-                                        if ((directTopBlur && shouldShowTopBar) || currentRoute == "settings" || currentRoute?.startsWith("settings/") == true) {
+                                        if (topBlurSamplesPage || currentRoute == "settings" || currentRoute?.startsWith("settings/") == true) {
                                             Modifier
                                         } else {
                                             Modifier.hazeSource(topBarHazeState)
@@ -1009,7 +1001,7 @@ internal fun AppRootContent(
                                             // The direct top blur samples it too (instead
                                             // of a separate Haze recording of this subtree).
                                             !((glassEffectConfig.anyComponentEnabled && backdropHasConsumer) ||
-                                                (directTopBlur && shouldShowTopBar))
+                                                topBlurSamplesPage)
                                         ) {
                                             Modifier
                                         } else {
@@ -1218,16 +1210,10 @@ internal fun AppRootContent(
                         .fillMaxSize()
                         .iosSheetPresentation(playerLayerPresentation, statusBarTop)
                 ) {
-                    LaunchedEffect(isSettingsRoute) {
-                        if (isSettingsRoute && playerBottomSheetState.isExpanded) {
-                            playerBottomSheetState.collapseSoft()
-                        }
-                    }
-
-                    if (!showRail && !showSettingDialoge && AppRoutePolicy.showsPlayer(currentRoute)) {
+                    if (!showRail && !showSettingDialoge && playerDrawn) {
                         Box(Modifier.fillMaxSize()) {
-                            // Apple Music-style progressive scrim
-                            if (appleMusicUi && isGlassAllowed()) {
+                            // Studio-style progressive scrim
+                            if (studioUi && isGlassAllowed()) {
                                 val chromeBackground = if (LocalAmbientDarkChrome.current.value) {
                                     LocalAmbientBackgroundColor.current.value
                                 } else baseBg
@@ -1259,13 +1245,13 @@ internal fun AppRootContent(
                                             source = appBackdrop,
                                             pooled = glassPoolBackdrop,
                                             effects = poolEffects,
-                                            scale = GlassPoolScale,
+                                            scale = poolScale,
                                         )
                                 )
                             }
 
                             Box(
-                                modifier = Modifier.zIndex(if (playerAboveBars) 1f else 0f),
+                                modifier = Modifier.zIndex(if (playerAboveBars) 1f else 0f).restUnderStage(immersiveLyrics),
                             ) {
                                 ForcedDarkScope {
                                     CompositionLocalProvider(com.ozyern.exhale.ui.player.LocalPlayerBackdropHolder provides playerBackdropHolder) {
@@ -1278,6 +1264,7 @@ internal fun AppRootContent(
                                 }
                             }
 
+                            if (!settingsDetail) {
                             // Album, artist and playlist routes keep the floating nav bar and its mini player in the dark palette.
                 val darkRouteActive = com.ozyern.exhale.ui.theme.isForcedDarkRoute(currentRoute)
                 // Keep glass chrome outside its captured content to avoid a recursive RenderNode draw.
@@ -1285,6 +1272,7 @@ internal fun AppRootContent(
                             CompositionLocalProvider(LocalPooledGlass provides pooledGlass) {
                                 val menuState = LocalMenuState.current
                                 val bottomSheetPageState = LocalBottomSheetPageState.current
+                                Box(Modifier.fillMaxSize().skipWhenCovered(pageCovered)) {
                                 AppFloatingNavBar(
                                     navigationItems = floatingNavigationItems,
                                     currentRoute = effectiveRoute,
@@ -1306,7 +1294,7 @@ internal fun AppRootContent(
                                     onAccessoryLongClick = {
                                         val metadata = playerConnection?.mediaMetadata?.value
                                         if (metadata != null) {
-                                            menuState.show {
+                                            menuState.show(large = true) {
                                                 PlayerMenu(
                                                     mediaMetadata = metadata,
                                                     navController = navController,
@@ -1337,11 +1325,13 @@ internal fun AppRootContent(
 
                                         }
                                 )
+                                }
+                            }
                             }
                             }
                         }
                     } else {
-                        if (AppRoutePolicy.showsBottomSheetPlayer(currentRoute) && !isSettingsRoute) {
+                        if (playerDrawn) {
                             ForcedDarkScope {
                                 CompositionLocalProvider(com.ozyern.exhale.ui.player.LocalPlayerBackdropHolder provides playerBackdropHolder) {
                                     BottomSheetPlayer(
@@ -1368,17 +1358,25 @@ internal fun AppRootContent(
                 }
             } // Box end
 
+                com.ozyern.exhale.core.updater.FloatingUpdaterHost(
+                    // Threshold flag, not the raw progress: reading progress here recomposed the
+                    // whole root on every frame of the player opening and closing.
+                    visible = currentRoute == "home" && !playerAboveBars &&
+                        !LocalMenuState.current.isVisible && !LocalBottomSheetPageState.current.isVisible,
+                    backdrop = menuBackdrop,
+                    onDetails = { navController.navigate("update") { launchSingleTop = true } },
+                )
+
             // menuBackdrop records the entire preceding Box, including the player.
             // Keep the same glass material over the expanded player as over Home.
                 // Menus on album, artist, playlist and player surfaces use the dark palette too.
                 val menuDark = com.ozyern.exhale.ui.theme.isForcedDarkRoute(currentRoute) || currentRoute?.startsWith("search") == true ||
                     playerAboveBars
                 ForcedDarkScope(enabled = menuDark) {
-                OverlayMenu(
+                com.ozyern.exhale.ui.component.RootOverlayHost(LocalMenuState.current, menuBackdrop)
+                ExhaleGlassMoreMenu(
                     state = LocalMenuState.current,
-                    glass = true,
-                    backdrop = menuSourceBackdrop,
-                    liquid = true,
+                    backdrop = menuBackdrop,
                 )
                 }
 
@@ -1386,9 +1384,15 @@ internal fun AppRootContent(
                 BottomSheetPage(
                     state = LocalBottomSheetPageState.current,
                     modifier = Modifier.align(Alignment.BottomCenter),
-                    liveBackdrop = menuSourceBackdrop,
+                    liveBackdrop = menuBackdrop,
                     liquidGlassPlayerMode = playerBackgroundStyle == PlayerBackgroundStyle.GLASS,
                 )
+                }
+
+                com.ozyern.exhale.ui.component.GlassDialogHost(LocalMenuState.current.dialogs, menuBackdrop)
+
+                CompositionLocalProvider(com.ozyern.exhale.ui.component.LocalAppBackdrop provides menuBackdrop) {
+                    com.ozyern.exhale.ui.component.DacVolumeHud(suppressed = playerBottomSheetState.isExpanded)
                 }
 
                 // Show join requests at the app root; the host may be on another screen.
@@ -1442,6 +1446,7 @@ internal fun AppRootContent(
                         },
                     )
                 }
+                com.ozyern.exhale.ui.lyricsflow.immersive.ImmersiveLyricsOverlay(immersiveLyrics)
                 com.ozyern.exhale.ui.player.FullscreenVideoOverlay(fullscreenVideo)
             }
         }

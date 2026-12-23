@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui
@@ -37,7 +36,6 @@ class AppNavigator(
     val openArtist: (browseId: String, name: String?, thumbnail: String?) -> Unit,
     val openAlbum: (browseId: String, title: String?, thumbnail: String?) -> Unit,
     val openPlaylist: (playlistId: String, title: String?, thumbnail: String?) -> Unit,
-    val openDownloadedPlaylist: (playlistId: String, title: String?, thumbnail: String?) -> Unit = openPlaylist,
     val openArtistItems: (endpoint: BrowseEndpoint, title: String) -> Unit,
     val openSoundChem: () -> Unit = {},
     val openFlac: () -> Unit = {},

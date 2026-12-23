@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.library
@@ -58,7 +57,6 @@ import androidx.compose.ui.unit.dp
 import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.desktop.player.DesktopPlayer
 import com.ozyern.exhale.desktop.player.PlayerState
-import com.ozyern.exhale.desktop.player.SongDownloader
 import com.ozyern.exhale.desktop.ui.ItemCard
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.StationCard
@@ -74,9 +72,7 @@ import com.ozyern.exhale.desktop.ui.home.SectionHeader
 import com.ozyern.exhale.desktop.ui.home.ShelfPlaceholder
 import com.ozyern.exhale.innertube.YouTube
 import com.ozyern.exhale.innertube.models.AlbumItem
-import com.ozyern.exhale.innertube.models.Artist
 import com.ozyern.exhale.innertube.models.ArtistItem
-import com.ozyern.exhale.innertube.models.PlaylistItem
 import com.ozyern.exhale.innertube.models.YTItem
 import com.ozyern.exhale.innertube.pages.BrowseResult
 import com.ozyern.exhale.innertube.pages.MoodAndGenres
@@ -185,7 +181,7 @@ fun BrowseScreen(
     }
 }
 
-private val LibraryTabs = listOf("Recently played", "Artists", "Stations", "Downloaded")
+private val LibraryTabs = listOf("Recently played", "Artists", "Stations")
 
 /** The Library tab: what's been played, the artists picked in Your Music Taste, and their stations. */
 @Composable
@@ -201,27 +197,13 @@ fun LibraryScreen(
 ) {
     val history by DesktopPrefs.history.collectAsState()
     val artists by DesktopPrefs.artists.collectAsState()
-    val downloadedSongs by DesktopPrefs.downloadedSongs.collectAsState()
-    val downloadedPlaylists by DesktopPrefs.downloadedPlaylists.collectAsState()
     val open = rememberItemOpener(player)
     val navigator = LocalNavigator.current
     var tab by remember(initialTab) { mutableIntStateOf(initialTab) }
     val items: List<YTItem> = when (tab) {
         0 -> history
         1 -> artists.map { ArtistItem(id = it.id, title = it.name, thumbnail = it.thumbnail, shuffleEndpoint = null, radioEndpoint = null) }
-        2 -> feed.topPicks.map { it.item }
-        else -> downloadedPlaylists.map { pl ->
-            PlaylistItem(
-                id = pl.id,
-                title = pl.name,
-                author = pl.author?.let { Artist(name = it, id = null) },
-                songCountText = "${pl.songIds.size} ${if (pl.songIds.size == 1) "song" else "songs"}",
-                thumbnail = pl.thumbnail,
-                playEndpoint = null,
-                shuffleEndpoint = null,
-                radioEndpoint = null,
-            )
-        } + downloadedSongs
+        else -> feed.topPicks.map { it.item }
     }
 
     LazyVerticalGrid(
@@ -254,8 +236,7 @@ fun LibraryScreen(
                     when (tab) {
                         0 -> "Songs you play show up here."
                         1 -> "Pick artists in Your Music Taste."
-                        2 -> "Stations appear once Home has loaded."
-                        else -> "Downloaded playlists and songs show up here (${SongDownloader.downloadDir().absolutePath})."
+                        else -> "Stations appear once Home has loaded."
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 24.dp),
@@ -265,17 +246,12 @@ fun LibraryScreen(
         if (tab == 2) {
             // Stations are artist radios: square station cards that play, not artist photos.
             itemsIndexed(feed.topPicks, key = { i, pick -> "stations:$i:${pick.item.id}" }) { _, pick ->
-                StationCard(pick.title, pick.eyebrow, pick.image, onClick = { player.playItem(pick.item) }, artSize = 184.dp)
+                StationCard(pick.title, pick.eyebrow, pick.image, item = pick.item, onClick = { player.playItem(pick.item) }, artSize = 184.dp)
             }
         } else {
             itemsIndexed(items, key = { i, item -> "$tab:$i:${item.id}" }) { _, item ->
                 val active = item.id == state.current?.id || (item is AlbumItem && item.id == state.current?.album?.id)
-                val clickAction: () -> Unit = if (tab == 3 && item is PlaylistItem) {
-                    { navigator?.openDownloadedPlaylist?.invoke(item.id, item.title, item.thumbnail) ?: open(item) }
-                } else {
-                    { open(item) }
-                }
-                ItemCard(item, active, onClick = clickAction, artSize = 184.dp, onPlay = { player.playNow(item) })
+                ItemCard(item, active, onClick = { open(item) }, artSize = 184.dp, onPlay = { player.playNow(item) })
             }
         }
     }

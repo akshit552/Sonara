@@ -5,19 +5,18 @@
 
 package com.ozyern.exhale.ui.screens.settings.integrations
 
+import com.ozyern.exhale.ui.component.SettingsGlyph
+import com.ozyern.exhale.ui.component.settingsGlyph
 import com.ozyern.exhale.ui.component.sf
 import com.ozyern.exhale.ui.component.SymbolIcon
-import com.ozyern.exhale.ui.utils.appTopBarWindowInsets
 import android.widget.Toast
 import androidx.compose.foundation.background
 import com.ozyern.exhale.ui.utils.bounceClick
-import com.ozyern.exhale.ui.utils.combinedBounceClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,19 +35,15 @@ import com.ozyern.exhale.ui.ios.compat.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.ozyern.exhale.ui.ios.compat.HorizontalDivider
-import com.ozyern.exhale.ui.ios.compat.Icon
 import com.ozyern.exhale.ui.ios.compat.AppTheme
 import com.ozyern.exhale.ui.ios.compat.OutlinedTextField
 import com.ozyern.exhale.ui.ios.compat.Surface
 import com.ozyern.exhale.ui.ios.compat.Switch
-import androidx.compose.material3.SwitchDefaults
 import com.ozyern.exhale.ui.ios.compat.Text
 import com.ozyern.exhale.ui.ios.compat.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +55,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -69,7 +62,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
-import com.ozyern.exhale.LocalPlayerAwareWindowInsets
 import com.ozyern.exhale.R
 import com.ozyern.exhale.constants.ListenTogetherAutoAddSuggestionsKey
 import com.ozyern.exhale.constants.ListenTogetherAutoApprovalKey
@@ -87,7 +79,6 @@ import com.ozyern.exhale.ui.component.DefaultDialog
 import com.ozyern.exhale.ui.component.IconButton
 import com.ozyern.exhale.ui.component.IntegrationCard
 import com.ozyern.exhale.ui.component.IntegrationCardItem
-import com.ozyern.exhale.ui.utils.backToMain
 import com.ozyern.exhale.utils.rememberPreference
 import com.ozyern.exhale.viewmodels.ListenTogetherViewModel
 import kotlinx.coroutines.flow.collectLatest
@@ -179,13 +170,12 @@ fun ListenTogetherSettings(
 
         DefaultDialog(
             onDismiss = { showUsernameDialog = false },
-            icon = { SymbolIcon(symbol = sf("person.fill"), contentDescription = null) },
+            icon = { SettingsGlyph(settingsGlyph(R.drawable.glyph_person)) },
             title = { Text(stringResource(R.string.listen_together_username)) },
             buttons = {
                 TextButton(onClick = { username = ""; showUsernameDialog = false }) {
                     Text(stringResource(R.string.reset))
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 Button(onClick = { username = tempUsername.trim(); showUsernameDialog = false }) {
                     Text(stringResource(android.R.string.ok))
                 }
@@ -216,13 +206,12 @@ fun ListenTogetherSettings(
 
         DefaultDialog(
             onDismiss = { showCreateRoomDialog = false },
-            icon = { SymbolIcon(symbol = sf("plus"), contentDescription = null) },
+            icon = { SettingsGlyph(settingsGlyph(R.drawable.glyph_plus_circle)) },
             title = { Text(stringResource(R.string.listen_together_create_room)) },
             buttons = {
                 TextButton(onClick = { showCreateRoomDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 Button(
                     onClick = {
                         val finalUsername = createUsername.trim()
@@ -267,13 +256,12 @@ fun ListenTogetherSettings(
 
         DefaultDialog(
             onDismiss = { showJoinRoomDialog = false },
-            icon = { SymbolIcon(symbol = sf("person.badge.plus"), contentDescription = null) },
+            icon = { SettingsGlyph(settingsGlyph(R.drawable.glyph_person_add)) },
             title = { Text(stringResource(R.string.listen_together_join_room)) },
             buttons = {
                 TextButton(onClick = { showJoinRoomDialog = false }) {
                     Text(stringResource(android.R.string.cancel))
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 Button(
                     onClick = {
                         val finalUsername = joinUsername.trim()
@@ -347,7 +335,7 @@ fun ListenTogetherSettings(
                 title = stringResource(R.string.settings),
                 items = listOf(
                     IntegrationCardItem(
-                        icon = painterResource(R.drawable.person),
+                        icon = settingsGlyph(R.drawable.glyph_person_block),
                         title = { Text(stringResource(R.string.listen_together_blocked_users)) },
                         description = {
                             Text(
@@ -362,7 +350,7 @@ fun ListenTogetherSettings(
                         } else null
                     ),
                     IntegrationCardItem(
-                        icon = painterResource(R.drawable.cloud),
+                        icon = settingsGlyph(R.drawable.glyph_cloud),
                         title = { Text(stringResource(R.string.listen_together_server_url)) },
                         description = {
                             Text(
@@ -376,7 +364,7 @@ fun ListenTogetherSettings(
                         onClick = { showServerUrlDialog = true }
                     ),
                     IntegrationCardItem(
-                        icon = painterResource(R.drawable.person),
+                        icon = settingsGlyph(R.drawable.glyph_person),
                         title = { Text(stringResource(R.string.listen_together_username)) },
                         description = {
                             Text(username.ifEmpty { stringResource(R.string.not_set) })
@@ -388,7 +376,7 @@ fun ListenTogetherSettings(
                         }
                     ),
                     IntegrationCardItem(
-                        icon = painterResource(R.drawable.done),
+                        icon = settingsGlyph(R.drawable.glyph_approve),
                         title = { Text(stringResource(R.string.listen_together_auto_approval)) },
                         description = {
                             Text(stringResource(R.string.listen_together_auto_approval_desc))
@@ -405,7 +393,7 @@ fun ListenTogetherSettings(
                         onClick = { if (roomState == null || role != RoomRole.GUEST) autoApproval = !autoApproval }
                     ),
                     IntegrationCardItem(
-                        icon = painterResource(R.drawable.playlist_add),
+                        icon = settingsGlyph(R.drawable.glyph_add_to),
                         title = { Text(stringResource(R.string.listen_together_auto_add)) },
                         description = {
                             Text(stringResource(R.string.listen_together_auto_add_desc))
@@ -424,7 +412,7 @@ fun ListenTogetherSettings(
                         }
                     ),
                     IntegrationCardItem(
-                        icon = painterResource(R.drawable.volume_up),
+                        icon = settingsGlyph(R.drawable.glyph_volume),
                         title = { Text(stringResource(R.string.listen_together_sync_volume)) },
                         description = {
                             Text(stringResource(R.string.listen_together_sync_volume_desc))
@@ -438,7 +426,7 @@ fun ListenTogetherSettings(
                         onClick = { syncHostVolume = !syncHostVolume }
                     ),
                     IntegrationCardItem(
-                        icon = painterResource(R.drawable.automation_slow_connecttion),
+                        icon = settingsGlyph(R.drawable.glyph_resync),
                         title = { Text(stringResource(R.string.listen_together_smart_resync)) },
                         description = {
                             Text(stringResource(R.string.listen_together_smart_resync_desc))
@@ -452,7 +440,7 @@ fun ListenTogetherSettings(
                         onClick = { smartResync = !smartResync }
                     ),
                     IntegrationCardItem(
-                        icon = painterResource(R.drawable.bug_report),
+                        icon = settingsGlyph(R.drawable.glyph_report),
                         title = { Text(stringResource(R.string.listen_together_view_logs)) },
                         description = {
                             Text(stringResource(R.string.listen_together_view_logs_desc))
@@ -486,7 +474,7 @@ fun LogsDialog(
 
     DefaultDialog(
         onDismiss = onDismiss,
-        icon = { SymbolIcon(symbol = sf("ladybug"), contentDescription = null) },
+        icon = { SettingsGlyph(settingsGlyph(R.drawable.glyph_bug)) },
         title = { Text(stringResource(R.string.listen_together_logs)) },
         buttons = {
             TextButton(
@@ -513,7 +501,6 @@ fun LogsDialog(
             TextButton(onClick = onClear) {
                 Text(stringResource(R.string.clear))
             }
-            Spacer(modifier = Modifier.width(8.dp))
             Button(onClick = onDismiss) {
                 Text(stringResource(android.R.string.ok))
             }
@@ -561,7 +548,7 @@ private fun ServerChooserDialog(
 
     DefaultDialog(
         onDismiss = onDismiss,
-        icon = { SymbolIcon(symbol = sf("cloud.fill"), contentDescription = null) },
+        icon = { SettingsGlyph(settingsGlyph(R.drawable.glyph_cloud)) },
         title = { Text(stringResource(R.string.listen_together_choose_server)) },
         buttons = {
             TextButton(onClick = onDismiss) {
@@ -722,7 +709,7 @@ fun BlockedUsersDialog(
 
     DefaultDialog(
         onDismiss = onDismiss,
-        icon = { SymbolIcon(symbol = sf("person.fill"), contentDescription = null) },
+        icon = { SettingsGlyph(settingsGlyph(R.drawable.glyph_person)) },
         title = { Text(stringResource(R.string.listen_together_blocked_users)) },
         buttons = {
             Button(onClick = onDismiss) {
@@ -765,7 +752,7 @@ fun BlockedUsersDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                SymbolIcon(symbol = sf("person.fill"), contentDescription = null, size = 20.dp, tint = AppTheme.colorScheme.onSurfaceVariant)
+                                SettingsGlyph(settingsGlyph(R.drawable.glyph_person), Modifier.size(22.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = username,

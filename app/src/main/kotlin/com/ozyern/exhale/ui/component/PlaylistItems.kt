@@ -341,8 +341,8 @@ fun PlaylistThumbnail(
             },
             contentDescription = null,
             contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-            placeholder = painterResource(R.drawable.sonara_artwork_fallback),
-            error = painterResource(R.drawable.sonara_artwork_fallback),
+            placeholder = painterResource(R.drawable.thumbnail_fallback),
+            error = painterResource(R.drawable.thumbnail_fallback),
             modifier = Modifier
                 .size(size)
                 .clip(shape)
@@ -371,8 +371,8 @@ fun PlaylistThumbnail(
                     },
                     contentDescription = null,
                     contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                    placeholder = painterResource(R.drawable.sonara_artwork_fallback),
-                    error = painterResource(R.drawable.sonara_artwork_fallback),
+                    placeholder = painterResource(R.drawable.thumbnail_fallback),
+                    error = painterResource(R.drawable.thumbnail_fallback),
                     modifier = Modifier
                         .align(alignment)
                         .size(size / 2)

@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui
@@ -13,7 +12,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
+import com.ozyern.exhale.desktop.ui.glass.GlassDial
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -41,6 +43,9 @@ object Bench {
     @Volatile var homeList: LazyListState? = null
     @Volatile var pageList: LazyListState? = null
 
+    /** What the screens on show let the bench do to them, by name. */
+    internal val actions = java.util.concurrent.ConcurrentHashMap<String, () -> Unit>()
+
     class Phase(val name: String) {
         val frames = ArrayList<Float>()
     }
@@ -59,6 +64,17 @@ fun BenchList(state: LazyListState, home: Boolean) {
     }
 }
 
+/** Lets the bench press a button: a menu, a panel of the player, the window's own. Nothing unless it is running. */
+@Composable
+fun BenchAction(name: String, act: () -> Unit) {
+    if (!Bench.enabled) return
+    val latest by rememberUpdatedState(act)
+    DisposableEffect(name) {
+        Bench.actions[name] = { latest() }
+        onDispose { Bench.actions.remove(name) }
+    }
+}
+
 @Composable
 fun BenchRunner(openArtist: () -> Unit, back: () -> Unit, openPlayer: () -> Unit, closePlayer: () -> Unit, pages: List<Pair<String, () -> Unit>> = emptyList()) {
     if (!Bench.enabled) return
@@ -67,6 +83,7 @@ fun BenchRunner(openArtist: () -> Unit, back: () -> Unit, openPlayer: () -> Unit
 
         suspend fun measure(name: String, block: suspend () -> Unit) {
             val phase = Bench.Phase(name)
+            println("BENCH-PHASE $name ${System.currentTimeMillis()}")
             phases += phase
             coroutineScope {
                 val recorder = launch {
@@ -101,6 +118,74 @@ fun BenchRunner(openArtist: () -> Unit, back: () -> Unit, openPlayer: () -> Unit
             measure("idle, Home on screen") { delay(2_000) }
             repeat(2) { round ->
                 for ((name, open) in pages) measure("$name #${round + 1}") { open(); delay(1_200) }
+            }
+            writeReport(phases)
+        }
+        if (System.getenv("EXHALE_BENCH_MODE") == "record") {
+            // Everything a listener can open, once, at both sizes of the window: what the installer's build
+            // records its classes and shaders from, so that none of it is a first time on their PC.
+            suspend fun press(name: String, wait: Long = 700) = measure(name) { Bench.actions[name]?.invoke(); delay(wait) }
+            suspend fun tour() {
+                repeat(2) { press("more"); press("more"); press("output"); press("output") }
+                for ((name, open) in pages) measure(name) { open(); delay(1_200) }
+                pages.first().second()
+                delay(900)
+                measure("scroll Home") { scroll(Bench.homeList, 3_000f) }
+                measure("artist") { openArtist(); delay(2_500); scroll(Bench.pageList, 2_000f); back(); delay(900) }
+                measure("player") { openPlayer(); delay(1_600) }
+                repeat(2) { press("player output"); press("player output"); press("player more"); press("player more") }
+                for (panel in listOf("player lyrics", "player queue", "player artist", "player artist", "player immersive")) press(panel, 1_500)
+                measure("close the player") { closePlayer(); delay(1_300) }
+            }
+            // A song on, for the covers, the player and its lyrics; and an artist to open, the song's own.
+            press("play", 8_000)
+            tour()
+            // Doomsday's hall and steel are drawn by shaders of their own.
+            press("doomsday", 2_500)
+            tour()
+            press("maximize", 1_500)
+            tour()
+            press("doomsday", 2_500)
+            tour()
+            // Each width of blur is a shader of its own: the whole of the Clear to Tinted slider.
+            val dial = GlassDial.intensity
+            press("more")
+            measure("glass slider") { for (i in 0..40) { GlassDial.preview(i / 40f); delay(70) } }
+            GlassDial.preview(dial)
+            press("more")
+            repeat(2) { press("restore", 1_200); press("maximize", 1_200) }
+            press("restore", 1_200)
+            writeReport(phases)
+        }
+        if (System.getenv("EXHALE_BENCH_MODE") == "immersive") {
+            measure("play") { Bench.actions["play"]?.invoke(); delay(6_000) }
+            measure("open the player") { openPlayer(); delay(1_600) }
+            measure("into the stage") { Bench.actions["player immersive"]?.invoke(); delay(2_000) }
+            repeat(4) { measure("stage #${it + 1}") { delay(10_000) } }
+            measure("out of the stage") { Bench.actions["player immersive"]?.invoke(); delay(2_000) }
+            measure("player after it") { delay(3_000) }
+            writeReport(phases)
+        }
+        if (System.getenv("EXHALE_BENCH_MODE") == "watch") {
+            // A song seen as well as heard: its picture, the controls over it, the small window and back.
+            suspend fun run(name: String, wait: Long, act: () -> Unit) = measure(name) { act(); delay(wait) }
+            fun command(command: Command) { AppShortcuts.run?.invoke(command) }
+            run("play", 7_000) { Bench.actions["play"]?.invoke() }
+            run("to the picture", 14_000) { command(Command.WatchVideo) }
+            run("picture settings", 2_000) { Bench.actions["video sheet"]?.invoke() }
+            run("settings away", 4_500) { Bench.actions["video sheet"]?.invoke() }
+            run("maximize", 3_000) { Bench.actions["maximize"]?.invoke() }
+            run("restore", 2_500) { Bench.actions["restore"]?.invoke() }
+            run("full screen", 4_000) { command(Command.Fullscreen) }
+            run("out of it", 2_500) { command(Command.Fullscreen) }
+            run("small window", 8_000) { com.ozyern.exhale.desktop.ui.player.VideoPip.open = true }
+            run("back from it", 8_000) { com.ozyern.exhale.desktop.ui.player.VideoPip.open = false }
+            run("to the song", 4_000) { command(Command.WatchVideo) }
+            run("close the player", 2_000) { closePlayer() }
+            run("settings", 3_000) { command(Command.OpenSettings) }
+            repeat(3) {
+                run("maximize settings #${it + 1}", 1_200) { Bench.actions["maximize"]?.invoke() }
+                run("restore settings #${it + 1}", 1_200) { Bench.actions["restore"]?.invoke() }
             }
             writeReport(phases)
         }

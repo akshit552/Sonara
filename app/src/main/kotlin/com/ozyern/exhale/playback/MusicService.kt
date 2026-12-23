@@ -182,7 +182,13 @@ import com.ozyern.exhale.db.entities.LyricsEntity
 import com.ozyern.exhale.db.entities.RelatedSongMap
 import com.ozyern.exhale.db.entities.Song
 import com.ozyern.exhale.eq.EqualizerService
-import com.ozyern.exhale.playback.audio.BitPerfectAudio
+import com.ozyern.exhale.playback.audio.bitperfect.AndroidIdleReleaseScheduler
+import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectAudioSink
+import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectMode
+import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectOutput
+import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectRoutingSink
+import com.ozyern.exhale.playback.audio.bitperfect.BitPerfectSettings
+import com.ozyern.exhale.playback.audio.bitperfect.usb.UsbDirectDevices
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import com.ozyern.exhale.eq.audio.CustomEqualizerAudioProcessor
 import com.ozyern.exhale.eq.data.EQProfileRepository
@@ -220,6 +226,7 @@ import com.ozyern.exhale.playback.audio.SilenceDetectorAudioProcessor
 import com.ozyern.exhale.playback.audio.SpatialAudioProcessor
 import com.ozyern.exhale.playback.audio.VocalSuppressionAudioProcessor
 import com.ozyern.exhale.playback.queues.EmptyQueue
+import com.ozyern.exhale.playback.queues.PlaybackSource
 import com.ozyern.exhale.playback.queues.Queue
 import com.ozyern.exhale.playback.queues.YouTubeQueue
 import com.ozyern.exhale.playback.queues.filterExplicit
@@ -253,6 +260,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import androidx.media3.common.MimeTypes
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -317,6 +329,9 @@ private const val STATS_WRITE_INTERVAL_MS = 20_000L
 
 /** How far ahead in play order the queue must run dry before the next page is fetched. */
 private const val LOAD_MORE_LOOKAHEAD = 5
+
+/** An 11-character YouTube video id: what a radio can be seeded from. */
+private val YouTubeVideoId = Regex("^[A-Za-z0-9_-]{11}$")
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -412,12 +427,25 @@ class MusicService :
     private var cachedSkipSilence = false
     private var cachedSkipSilenceInstant = false
     private var cachedBitPerfect = false
+    private val bitPerfectEngaged by lazy {
+        combine(dataStore.data, BitPerfectOutput.ready) { preferences, ready -> ready || preferences[BitPerfectKey] == true }
+            .distinctUntilChanged()
+    }
+    /** 8D as the user set it; it only reaches the processor while Bit Perfect is off. */
+    private var cachedEightD = false
+    /** Whether headphones were the output last time it changed: null until first seen. */
+    private var lastHeadphones: Boolean? = null
     private var cachedOffloadEnabled = false
     private var cachedSpatialAudio = false
     private var cachedVocalSuppression = 0f
 
     private var crossfade: CrossfadeController? = null
     private var trackAnalyzer: TrackAnalyzer? = null
+
+    /** The measured beat of [mediaId], for pictures that move with the song; null until it has been worked out. */
+    fun songBeat(mediaId: String): com.ozyern.exhale.ui.lyricsflow.immersive.SongBeat? =
+        trackAnalyzer?.analysisFor(mediaId)?.takeIf { it.isUsable && it.beatConfidence >= 0.5 && it.beatInterval > 0 }
+            ?.let { com.ozyern.exhale.ui.lyricsflow.immersive.SongBeat(it.downbeats, it.firstBeat, it.beatInterval) }
 
     private var sparePlayer: ExoPlayer? = null
     // Keep sibling service tasks alive if one coroutine fails.
@@ -452,6 +480,7 @@ class MusicService :
     private var currentQueue: Queue = EmptyQueue
     private var queueRequestVersion = 0L
     var queueTitle: String? = null
+    var queueSource: PlaybackSource? = null
 
     val currentMediaMetadata = MutableStateFlow<com.ozyern.exhale.models.MediaMetadata?>(null)
     private val currentSong =
@@ -482,8 +511,8 @@ class MusicService :
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             val deviceInfo = devices.find { it.id == deviceId }
-            player.setPreferredAudioDevice(deviceInfo)
-            preferredDeviceId = deviceId
+            preferredDeviceId = deviceInfo?.id
+            applyOutputRoute()
         }
     }
 
@@ -664,6 +693,83 @@ class MusicService :
         roomPlaybackBridge.invalidateJamTiming()
         val key = currentOutputKey()
         scope.launch { eqProfileRepository.switchOutput(key) }
+        applyOutputRoute()
+        autoEightDForHeadphones()
+    }
+
+    /** The output picked by hand, else an attached USB DAC when those are preferred. */
+    private fun applyOutputRoute() {
+        if (!playerInitialized.value) return
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val chosen = preferredDeviceId?.let { id -> outputs.find { it.id == id } }
+            ?: outputs.takeIf { BitPerfectSettings.preferUsbDac.value }?.find {
+                it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+            }
+        player.setPreferredAudioDevice(chosen)
+        sparePlayer?.setPreferredAudioDevice(chosen)
+    }
+
+    /** The sinks choose an output per stream, so the playing song changes over by being prepared again. */
+    private fun reopenAudioOutput() {
+        if (!playerInitialized.value || player.playbackState == Player.STATE_IDLE || player.mediaItemCount == 0) return
+        val index = player.currentMediaItemIndex
+        val position = player.currentPosition
+        val wasPlaying = player.playWhenReady
+        player.stop()
+        player.seekTo(index, position)
+        player.prepare()
+        player.playWhenReady = wasPlaying
+    }
+
+    private fun observeBitPerfectOutput() {
+        UsbDirectDevices.init(this)
+        BitPerfectOutput.watch(this)
+        UsbDirectDevices.onChanged = {
+            BitPerfectOutput.refreshReady(this)
+            scope.launch {
+                if (BitPerfectSettings.bitPerfectMode.value == BitPerfectMode.USB_DIRECT) {
+                    UsbDirectDevices.requestPermission(this@MusicService)
+                    reopenAudioOutput()
+                }
+            }
+        }
+        dataStore.data.onEach { BitPerfectSettings.read(it) }.launchIn(scope)
+        BitPerfectSettings.preferUsbDac.drop(1).onEach { applyOutputRoute() }.launchIn(scope)
+        BitPerfectSettings.bitPerfectMode.onEach { mode ->
+            BitPerfectOutput.refreshReady(this)
+            if (mode == BitPerfectMode.USB_DIRECT) UsbDirectDevices.requestPermission(this)
+        }.launchIn(scope)
+        combine(
+            BitPerfectSettings.bitPerfectMode,
+            BitPerfectSettings.usbAllowFixedVolume,
+            BitPerfectSettings.convertForLimitedDac,
+        ) { mode, fixedVolume, convert ->
+            // Each choice only matters to the modes it belongs to.
+            Triple(mode, fixedVolume && mode == BitPerfectMode.USB_DIRECT, convert && mode != BitPerfectMode.OFF)
+        }.distinctUntilChanged().drop(1).onEach { reopenAudioOutput() }.launchIn(scope)
+        scope.launch {
+            var available = false
+            com.ozyern.exhale.phoneconnect.OutputVolume.level.collect { level ->
+                val now = level != null
+                com.ozyern.exhale.phoneconnect.PcMirror.outputVolumeChanged(routeChanged = now != available)
+                available = now
+            }
+        }
+    }
+
+    /**
+     * With "Turn on with headphones" set, 8D follows the output: on when headphones (wired, USB-C,
+     * Bluetooth) become the output, off when they go. Only on a change, so a manual switch while
+     * they stay connected holds.
+     */
+    private fun autoEightDForHeadphones() {
+        val headphones = com.ozyern.exhale.playback.audio.HeadphoneRoute.isHeadphones(audioManager)
+        if (headphones == lastHeadphones) return
+        lastHeadphones = headphones
+        scope.launch {
+            if (!dataStore.get(com.ozyern.exhale.constants.EightDAutoHeadphonesKey, false)) return@launch
+            dataStore.edit { it[com.ozyern.exhale.constants.EightDEnabledKey] = headphones }
+        }
     }
 
     /** Identifies the active output device, preferring external devices to the speaker. */
@@ -762,6 +868,7 @@ class MusicService :
         registerReceiver(screenStateReceiver, screenStateFilter)
 
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
+        observeBitPerfectOutput()
         onOutputChanged()
 
         audioQuality = dataStore.get(AudioQualityKey).toEnum(com.ozyern.exhale.constants.AudioQuality.AUTO)
@@ -891,7 +998,7 @@ class MusicService :
             dataStore.data.map { prefs ->
                 val policy = prefs[LyricsProviderOrderKey].orEmpty() + "|" +
                     LyricsProviderRegistry.providerIds.joinToString(",") { id ->
-                        "$id:${prefs[LyricsProviderSettings.enabledKey(id)] ?: true}"
+                        "$id:${prefs[LyricsProviderSettings.enabledKey(id)] ?: LyricsProviderRegistry.enabledByDefault(id)}"
                     }
                 (prefs[DataSaverEnabledKey] != true) to policy
             }.distinctUntilChanged(),
@@ -923,8 +1030,21 @@ class MusicService :
                 }
             }
             val initial = existing?.let { LyricsWithProvider(it.lyrics, it.provider) }
-            val found = lyricsHelper.getLyrics(metadata, initial, ::persistUpgrade)
+            // The player's own length when the metadata has none: half the sources match on it.
+            val playerSeconds = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000)?.toInt() ?: 0
+            val found = lyricsHelper.getLyrics(
+                mediaMetadata = metadata,
+                initialLyrics = initial,
+                onUpgrade = ::persistUpgrade,
+                durationFallbackSec = playerSeconds,
+                // Three seconds and nothing: say so now rather than leave the lyrics loading.
+                onNotFound = { if (lastWritten == null) persistUpgrade(LyricsWithProvider(LyricsEntity.LYRICS_NOT_FOUND, "Unknown")) },
+            )
             if (found.lyrics != LyricsEntity.LYRICS_NOT_FOUND || lastWritten == null || changed) persistUpgrade(found)
+            // The next song in the queue starts with its lyrics already cached.
+            val next = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }
+                ?.let { runCatching { player.getMediaItemAt(it).metadata }.getOrNull() }
+            if (next != null && database.lyrics(next.id).first() == null) lyricsHelper.prefetch(next)
 
         }
     }
@@ -956,12 +1076,15 @@ class MusicService :
                 }
             }
 
-        dataStore.data
-            .map { it[BitPerfectKey] ?: false }
-            .distinctUntilChanged()
+        // Either switch leaves the samples alone: the listener's own, or a DAC waiting for them.
+        bitPerfectEngaged
             .collectLatest(scope) { bitPerfect ->
                 cachedBitPerfect = bitPerfect
                 equalizerService.setBitPerfectBypass(bitPerfect)
+                // 8D and loudness normalisation rewrite every sample too: off with the EQ, and back
+                // as they were when Bit Perfect goes off.
+                EightDAudioProcessor.enabled = cachedEightD && !bitPerfect
+                audioEffects.setupLoudnessEnhancer()
                 // Spatial widening rewrites every sample, so it bypasses under Bit
                 // Perfect for the same reason the EQ does — the toggle's own value is
                 // left alone and restores when Bit Perfect goes back off.
@@ -974,7 +1097,6 @@ class MusicService :
                 } else {
                     player.skipSilenceEnabled = cachedSkipSilence && !roomPlaybackBridge.jamActive.value
                     sparePlayer?.skipSilenceEnabled = cachedSkipSilence && !roomPlaybackBridge.jamActive.value
-                    BitPerfectAudio.clearBitPerfectMixer(this@MusicService)
                 }
             }
 
@@ -989,7 +1111,8 @@ class MusicService :
             }
             .distinctUntilChanged()
             .collectLatest(scope) { (on, rotation, depth) ->
-                EightDAudioProcessor.enabled = on
+                cachedEightD = on
+                EightDAudioProcessor.enabled = on && !cachedBitPerfect
                 EightDAudioProcessor.rotationHz = rotation
                 EightDAudioProcessor.depth = depth
             }
@@ -1021,9 +1144,8 @@ class MusicService :
             audioEffects.setupLoudnessEnhancer()
         }
 
-        dataStore.data.map { preferences ->
-            val transitionsEnabled = (preferences[CrossfadeEnabledKey] ?: false) &&
-                !(preferences[BitPerfectKey] ?: false)
+        combine(dataStore.data, bitPerfectEngaged) { preferences, bitPerfect ->
+            val transitionsEnabled = (preferences[CrossfadeEnabledKey] ?: false) && !bitPerfect
             (preferences[AudioOffload] ?: false) && !transitionsEnabled
         }
             .distinctUntilChanged()
@@ -1035,11 +1157,49 @@ class MusicService :
     }
 
     private fun observeDiscordPreferences() {
-        // Discord Rich Presence removed for Sonara.
-        if (discordRpc?.isRpcRunning() == true) {
-            discordRpc?.closeRPC()
-        }
-        discordRpc = null
+        dataStore.data
+            .map { it[DiscordTokenKey] to (it[EnableDiscordRPCKey] ?: true) }
+            .debounce(300)
+            .distinctUntilChanged()
+            .collect(scope) { (key, enabled) ->
+                if (discordRpc?.isRpcRunning() == true) {
+                    discordRpc?.closeRPC()
+                }
+                discordRpc = null
+                if (key != null && enabled) {
+                    discordRpc = DiscordRPC(this, key)
+                    if (player.playbackState == Player.STATE_READY && player.playWhenReady) {
+                        currentSong.value?.let {
+                            updateDiscordRPC(it, true)
+                        }
+                    }
+                }
+            }
+
+        dataStore.data
+            .map {
+                listOf(
+                    it[DiscordUseDetailsKey],
+                    it[DiscordAdvancedModeKey],
+                    it[DiscordStatusKey],
+                    it[DiscordButton1TextKey],
+                    it[DiscordButton1VisibleKey],
+                    it[DiscordButton2TextKey],
+                    it[DiscordButton2VisibleKey],
+                    it[DiscordActivityTypeKey],
+                    it[DiscordActivityNameKey]
+                )
+            }
+            .debounce(300)
+            .distinctUntilChanged()
+            .collect(scope) {
+                // Not merely ready: a paused song at 0:00 got a running clock from here on every start.
+                if (player.isPlaying) {
+                    currentSong.value?.let { song ->
+                        updateDiscordRPC(song, true)
+                    }
+                }
+            }
     }
 
     private fun observeScrobblingPreferences() {
@@ -1114,8 +1274,8 @@ class MusicService :
     )
 
     private fun observeTransitionPreferences() {
-        dataStore.data.map { prefs ->
-            val enabled = (prefs[CrossfadeEnabledKey] ?: false) && !(prefs[BitPerfectKey] ?: false)
+        combine(dataStore.data, bitPerfectEngaged) { prefs, bitPerfect ->
+            val enabled = (prefs[CrossfadeEnabledKey] ?: false) && !bitPerfect
             val autoMix = enabled && (prefs[AutoDjMixingEnabledKey] ?: false)
             val seconds = (prefs[CrossfadeDurationKey] ?: DEFAULT_CROSSFADE_SECONDS)
                 .takeIf { it.isFinite() } ?: DEFAULT_CROSSFADE_SECONDS
@@ -1496,8 +1656,9 @@ class MusicService :
                         50_000,   // Min buffer: 50s
                         90_000,   // Max buffer: 90s, so a hi-res track rides out a dead patch of network
                         1_000,    // Buffer for playback: 1s -- first audio still starts at once
-                        6_000     // After a stall, hold 6s before resuming: at hi-res bitrates 2s
-                                  // drained before the next read landed, so playback stuttered stall-to-stall
+                        3_000     // After a stall, hold 3s before resuming. It was 6s while lossless pieces
+                                  // arrived whole, 1 MB at a time, and 2s drained before the next landed;
+                                  // they now stream in as they download, so 6s only made every stall longer
                     )
                     // ExoPlayer otherwise caps audio at ~13 MB, which 24-bit/192 kHz FLAC (5-9 Mbit/s)
                     // fills in 12-20 s: the "50 s" buffer quietly stopped loading at a third of that.
@@ -1739,6 +1900,9 @@ class MusicService :
     }
 
     private val audioResources = AudioResourceCoordinator()
+    private val haptics by lazy {
+        com.ozyern.exhale.ui.theme.OHaptics.headless(this) { dataStore.get(com.ozyern.exhale.constants.HapticsEnabledKey, true) }
+    }
 
     enum class FocusRequestResult {
         GRANTED,
@@ -2153,6 +2317,7 @@ class MusicService :
         val playHere = playWhenReady && !onPc
         currentQueue = queue
         queueTitle = null
+        queueSource = queue.source
         val persistShuffleAcrossQueues = dataStore.get(PersistentShuffleAcrossQueuesKey, false)
         if (!persistShuffleAcrossQueues) {
             player.shuffleModeEnabled = false
@@ -2261,6 +2426,7 @@ class MusicService :
                 if (initialStatus.title != null) {
                     queueTitle = initialStatus.title
                 }
+                queueSource = PlaybackSource.RADIO
 
                 val radioItems = initialStatus.items.filterNot { it.mediaId == currentMediaId }
                 replaceUpcomingItems(currentIndex, radioItems)
@@ -2616,7 +2782,8 @@ class MusicService :
                         dataStore.data.map { it[AudioNormalizationKey] ?: true }.first()
                     }
 
-                    if (normalizeAudio && currentMediaId != null) {
+                    // Bit Perfect: no gain change of any kind, normalisation included.
+                    if (normalizeAudio && !cachedBitPerfect && currentMediaId != null) {
                         val format = withContext(Dispatchers.IO) {
                             database.format(currentMediaId).first()
                         }
@@ -2713,6 +2880,9 @@ class MusicService :
         mediaItem: MediaItem?,
         reason: Int,
     ) {
+        if (mediaItem != null && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
+            haptics.playPlayback(com.ozyern.exhale.ui.theme.OHaptic.TrackChange)
+        }
         // A failed transition may need standard audio once. Let a later visit to
         // that track try the preferred lossless source again without restarting.
         forceStandardAudioMediaIds.filter { it != mediaItem?.mediaId }.forEach { departedId ->
@@ -2811,12 +2981,18 @@ class MusicService :
     }
 
     private fun loadMoreQueueIfNeeded(reason: Int) {
-        val shouldLoadMore = cachedAutoLoadMore &&
+        val nearEnd = cachedAutoLoadMore &&
             reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT &&
             remainingInPlayOrder(LOAD_MORE_LOOKAHEAD) <= LOAD_MORE_LOOKAHEAD &&
-            currentQueue.hasNextPage() &&
             !(cachedDisableLoadMoreWhenRepeatAll && player.repeatMode == REPEAT_MODE_ALL)
-        if (!shouldLoadMore) return
+        if (!nearEnd) return
+        if (!currentQueue.hasNextPage()) {
+            // A fixed list (a search result, a Home shelf, an album) has no further page. Keep
+            // playing the way a Top result's radio does: carry on with a radio from the list's
+            // last song. A repeating list loops instead.
+            if (player.repeatMode == Player.REPEAT_MODE_OFF) continueWithRadioFromLast()
+            return
+        }
 
         scope.launch(SilentHandler) {
             val mediaItems = withContext(Dispatchers.IO) {
@@ -2829,6 +3005,53 @@ class MusicService :
                 player.addMediaItems(mediaItems)
             }
         }
+    }
+
+    @Volatile private var continuingWithRadio = false
+
+    /**
+     * Keep playing past the end of a list with no further page: the radio of the last song in play
+     * order becomes the queue's source, its songs (minus any already queued) are appended, and its
+     * own pages carry on from there through [loadMoreQueueIfNeeded].
+     */
+    private fun continueWithRadioFromLast() {
+        if (continuingWithRadio || player.mediaItemCount == 0) return
+        val lastIndex = lastInPlayOrder() ?: return
+        val seedId = player.getMediaItemAt(lastIndex).mediaId
+        // Radio needs a YouTube video id; local files and other sources have none.
+        if (!YouTubeVideoId.matches(seedId)) return
+        val requestVersion = queueRequestVersion
+        continuingWithRadio = true
+        scope.launch(SilentHandler) {
+            try {
+                val radioQueue = YouTubeQueue(endpoint = WatchEndpoint(videoId = seedId))
+                val status = withContext(Dispatchers.IO) {
+                    radioQueue.getInitialStatus()
+                        .filterExplicit(dataStore.get(HideExplicitKey, false))
+                        .filterVideoSongs(dataStore.get(HideVideoSongsKey, false) || dataStore.get(DataSaverEnabledKey, false))
+                }
+                // A new queue was started meanwhile: it owns what comes next.
+                if (requestVersion != queueRequestVersion || player.playbackState == STATE_IDLE) return@launch
+                val queued = (0 until player.mediaItemCount).mapTo(HashSet()) { player.getMediaItemAt(it).mediaId }
+                val fresh = status.items.filter { it.mediaId !in queued }
+                if (fresh.isEmpty()) return@launch
+                currentQueue = radioQueue
+                queueSource = PlaybackSource.RADIO
+                // Appending preserves ExoPlayer's shuffle order (see loadMoreQueueIfNeeded).
+                player.addMediaItems(fresh)
+            } catch (_: Exception) {
+                // Recommendations are optional; the list simply ends.
+            } finally {
+                continuingWithRadio = false
+            }
+        }
+    }
+
+    /** The index of the item that plays last, honouring shuffle. */
+    private fun lastInPlayOrder(): Int? {
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return null
+        return timeline.getLastWindowIndex(player.shuffleModeEnabled).takeIf { it != androidx.media3.common.C.INDEX_UNSET }
     }
 
     override fun onPlaybackStateChanged(
@@ -2879,14 +3102,6 @@ class MusicService :
                 errorRecovery.resetRetryCount(mediaId)
                 Timber.tag(TAG).d("Playback successful for $mediaId, reset retry count")
             }
-
-            // Bit Perfect: re-request the hardware mixer for every track, since a
-            // sample-rate change needs a fresh negotiation with AudioFlinger.
-            if (cachedBitPerfect) {
-                player.audioFormat?.let { format ->
-                    BitPerfectAudio.requestBitPerfectMixer(this, format.sampleRate, format.pcmEncoding)
-                }
-            }
         }
 
         if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) {
@@ -2896,6 +3111,10 @@ class MusicService :
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        // Asked for from a headset, the notification or the watch; on screen the button has been felt already.
+        if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST || reason == Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE) {
+            haptics.playPlayback(if (playWhenReady) com.ozyern.exhale.ui.theme.OHaptic.Resume else com.ozyern.exhale.ui.theme.OHaptic.Pause)
+        }
         // Safety net: if local player tries to start while casting, immediately pause it
         if (playWhenReady && castConnectionHandler?.isCasting?.value == true) {
             player.pause()
@@ -3413,7 +3632,7 @@ class MusicService :
                         .dns(object : Dns {
                             override fun lookup(hostname: String): List<InetAddress> {
                                 val addresses = Dns.SYSTEM.lookup(hostname)
-                                return when (this@MusicService.ipVersion) {
+                                return when (YouTube.ipVersion) {
                                     IpVersion.IPV4 -> addresses.filter { it is Inet4Address }.ifEmpty { addresses }
                                     IpVersion.IPV6 -> addresses.filter { it is Inet6Address }.ifEmpty { addresses }
                                     IpVersion.AUTO -> addresses
@@ -3634,8 +3853,45 @@ class MusicService :
     }
 
     private fun updateDiscordRPC(song: Song, showFeedback: Boolean = false) {
-        // Discord Rich Presence disabled in Sonara.
-        return
+        val useDetails = dataStore.get(DiscordUseDetailsKey, false)
+        val advancedMode = dataStore.get(DiscordAdvancedModeKey, false)
+
+        val status = if (advancedMode) dataStore.get(DiscordStatusKey, "online") else "online"
+        val b1Text = if (advancedMode) dataStore.get(DiscordButton1TextKey, "") else ""
+        val b1Visible = if (advancedMode) dataStore.get(DiscordButton1VisibleKey, true) else true
+        val b2Text = if (advancedMode) dataStore.get(DiscordButton2TextKey, "") else ""
+        val b2Visible = if (advancedMode) dataStore.get(DiscordButton2VisibleKey, true) else true
+        val activityType = if (advancedMode) dataStore.get(DiscordActivityTypeKey, "listening") else "listening"
+        val activityName = if (advancedMode) dataStore.get(DiscordActivityNameKey, "") else ""
+
+        // Discord runs a timer from the start time it is given: only ever send one while the song
+        // is really playing. Every caller goes through here, including ones that looked the song
+        // up first and may land just after a pause.
+        if (!player.isPlaying) return
+        discordUpdateJob?.cancel()
+        discordUpdateJob = scope.launch {
+            if (!player.isPlaying) return@launch
+            discordRpc?.updateSong(
+                song,
+                player.currentPosition,
+                player.playbackParameters.speed,
+                useDetails,
+                status,
+                b1Text,
+                b1Visible,
+                b2Text,
+                b2Visible,
+                activityType,
+                activityName
+            )?.onFailure {
+                // Rate limited or error
+                if (showFeedback) {
+                    Handler(Looper.getMainLooper()).post {
+                        Toast.makeText(this@MusicService, "Discord RPC update failed: ${it.message}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
     }
 
     /** Provider preferences that require resolving the queue again. */
@@ -3661,6 +3917,10 @@ class MusicService :
 
     /** Resolves stream URLs, builds data sources, and prefetches upcoming tracks. */
     inner class StreamResolver {
+
+        /** A signed address is let go well before it lapses, so no song starts on one that dies half way. */
+        private fun usableForMs(expiresInSeconds: Int): Long =
+            (expiresInSeconds * 1000L - 15 * 60_000L).coerceAtLeast(expiresInSeconds * 500L)
 
         /** Reads DataStore synchronously; call from a loader or IO thread. */
         fun effectiveCacheKey(mediaId: String): String {
@@ -3736,6 +3996,9 @@ class MusicService :
             if (effKey != effectiveCacheKey(mediaId)) throw java.io.IOException("Playback source changed during resolution")
 
             val format = playbackData.format
+            if (playerCache.dropForeignPart(effKey, format.contentLength)) {
+                Timber.tag(TAG).i("Dropped a partial copy of $mediaId cached from another stream")
+            }
             val loudnessDb = playbackData.audioConfig?.loudnessDb
             val perceptualLoudnessDb = playbackData.audioConfig?.perceptualLoudnessDb
 
@@ -3778,7 +4041,7 @@ class MusicService :
             }
 
             songUrlCache[effKey] =
-                streamUrl to System.currentTimeMillis() + (playbackData.streamExpiresInSeconds * 1000L)
+                streamUrl to System.currentTimeMillis() + usableForMs(playbackData.streamExpiresInSeconds)
 
             return ResolvedStream(
                 uri = streamUrl.toUri(),
@@ -4099,7 +4362,7 @@ class MusicService :
                     context: Context,
                     enableFloatOutput: Boolean,
                     enableAudioTrackPlaybackParams: Boolean,
-                ) = DefaultAudioSink
+                ): androidx.media3.exoplayer.audio.AudioSink = DefaultAudioSink
                     .Builder(this@MusicService)
                     // The effects chain consumes PCM16, including decoded hi-res.
                     .setEnableFloatOutput(false)
@@ -4127,7 +4390,17 @@ class MusicService :
                             SonicAudioProcessor(),
                         ),
                     ).build().let { sink ->
-                        com.ozyern.exhale.playback.audio.PcmProcessingAudioSink(sink) { cachedOffloadEnabled && !analysisOnly }
+                        val processed =
+                            com.ozyern.exhale.playback.audio.PcmProcessingAudioSink(sink) { cachedOffloadEnabled && !analysisOnly }
+                        // A track the DAC can take as it is skips the effects and Android's mixer altogether.
+                        if (analysisOnly) processed
+                        else BitPerfectRoutingSink(
+                            processed,
+                            BitPerfectAudioSink(
+                                BitPerfectOutput.forContext(context),
+                                idleScheduler = AndroidIdleReleaseScheduler(),
+                            ),
+                        )
                     }
             }.apply {
                 // Platform MediaCodec has no ALAC decoder on most Android devices (no AOSP
@@ -4136,6 +4409,15 @@ class MusicService :
                 // this doesn't change decode for any format a device already handles.
                 setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 setEnableDecoderFallback(true)
+                setMediaCodecSelector { mime, secure, tunneling ->
+                    // Samsung's FLAC decoder loses its place when asked for float, the only form that
+                    // carries 24 bits to a DAC.
+                    val exactFlac = mime == MimeTypes.AUDIO_FLAC && BitPerfectOutput.ready.value
+                    val selector = if (exactFlac) MediaCodecSelector.PREFER_SOFTWARE else MediaCodecSelector.DEFAULT
+                    selector.getDecoderInfos(mime, secure, tunneling).let { decoders ->
+                        if (exactFlac) decoders.filterNot { it.name.contains(".sec.", ignoreCase = true) } else decoders
+                    }
+                }
             }
     }
 
@@ -4186,6 +4468,7 @@ class MusicService :
                                 playTime = playbackStats.totalPlayTimeMs,
                             ),
                         )
+                        com.ozyern.exhale.soundchem.SoundChemCloud.heard()
                     } catch (_: SQLException) {
                         // A track can be removed between playback and event insertion.
                     }
@@ -4280,6 +4563,7 @@ class MusicService :
             // The receiver may already be unregistered during service teardown.
         }
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
+        UsbDirectDevices.onChanged = null
         castConnectionHandler?.release()
         if (dataStore.get(PersistentQueueKey, true)) {
             queueRepository.saveQueueToDisk()

@@ -1,11 +1,12 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui.home
 
+import com.ozyern.exhale.desktop.ui.glass.GlassChip
+import com.ozyern.exhale.desktop.ui.itemMenu
 import com.ozyern.exhale.desktop.ui.pressScale
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -62,11 +63,11 @@ import com.ozyern.exhale.desktop.player.PlayerState
 import com.ozyern.exhale.desktop.ui.EqualizerBars
 import com.ozyern.exhale.desktop.ui.NavIcons
 import com.ozyern.exhale.desktop.ui.SongActionsMenu
-import com.ozyern.exhale.desktop.ui.SongContextMenuBox
 import com.ozyern.exhale.desktop.ui.TransportIcons
 import com.ozyern.exhale.desktop.ui.resizedThumbnail
 import com.ozyern.exhale.desktop.ui.thumbnailSizeFor
 import com.ozyern.exhale.innertube.models.SongItem
+import com.ozyern.exhale.innertube.models.YTItem
 import java.util.Locale
 
 /**
@@ -74,20 +75,23 @@ import java.util.Locale
  * shelf has one ("Similar to"), leads the same line in grey rather than sitting on a line of its own.
  */
 @Composable
-fun MusicShelfTitle(title: String, label: String? = null, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        // Only a label that leads into the title ("Similar to", "More by") belongs on its line;
-        // "Made for you" before "Your Mix" just reads as one muddled phrase.
-        if (label != null && (label.endsWith(" to", ignoreCase = true) || label.endsWith(" by", ignoreCase = true))) {
-            Text("$label ", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+fun MusicShelfTitle(title: String, label: String? = null, modifier: Modifier = Modifier, onPlayAll: (() -> Unit)? = null) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            // Only a label that leads into the title ("Similar to", "More by") belongs on its line;
+            // "Made for you" before "Your Mix" just reads as one muddled phrase.
+            if (label != null && (label.endsWith(" to", ignoreCase = true) || label.endsWith(" by", ignoreCase = true))) {
+                Text("$label ", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Icon(
+                TransportIcons.Collapse,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.padding(start = 2.dp).size(16.dp).graphicsLayer { rotationZ = -90f },
+            )
         }
-        Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Icon(
-            TransportIcons.Collapse,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            modifier = Modifier.padding(start = 2.dp).size(16.dp).graphicsLayer { rotationZ = -90f },
-        )
+        if (onPlayAll != null) GlassChip("Play all", selected = false, icon = TransportIcons.Play, onClick = onPlayAll)
     }
 }
 
@@ -108,6 +112,7 @@ fun FeatureRow(picks: List<Recommendation>, state: PlayerState, player: DesktopP
             val song = pick.song
             val active = song.id == state.current?.id
             FeatureTile(
+                menuFor = pick.song,
                 eyebrow = pick.reason,
                 title = song.title,
                 subtitle = song.artists.joinToString { it.name },
@@ -117,7 +122,6 @@ fun FeatureRow(picks: List<Recommendation>, state: PlayerState, player: DesktopP
                 playing = active && state.isPlaying,
                 onClick = { if (active) player.togglePlayPause() else player.playItem(song) },
                 width = width,
-                song = song,
             )
         }
     }
@@ -145,17 +149,17 @@ fun FeatureTile(
     playing: Boolean,
     onClick: () -> Unit,
     width: Dp = 300.dp,
-    song: SongItem? = null,
+    menuFor: YTItem? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val scale by pressScale(pressed, pressedScale = 0.98f)
     val shape = RoundedCornerShape(10.dp)
-    SongContextMenuBox(song = song) {
     Column(
         Modifier
             .width(width)
+            .itemMenu(menuFor)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
@@ -211,7 +215,6 @@ fun FeatureTile(
             }
         }
     }
-    }
 }
 
 /**
@@ -264,13 +267,13 @@ private fun SongListRow(song: SongItem, active: Boolean, playing: Boolean, divid
     val hovered by interaction.collectIsHoveredAsState()
     val wash by animateFloatAsState(if (hovered) 0.05f else 0f, tween(120), label = "song_row")
     var menu by remember { mutableStateOf(false) }
-    SongContextMenuBox(song = song, player = player) {
     Box(
         Modifier
             .fillMaxWidth()
             .height(54.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = wash))
+            .itemMenu(song)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
@@ -308,6 +311,5 @@ private fun SongListRow(song: SongItem, active: Boolean, playing: Boolean, divid
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
             )
         }
-    }
     }
 }

@@ -196,8 +196,8 @@ internal fun LazyListScope.localHomeContent(
                         model = thumbnailUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        placeholder = painterResource(R.drawable.sonara_artwork_fallback),
-                        error = painterResource(R.drawable.sonara_artwork_fallback),
+                        placeholder = painterResource(R.drawable.thumbnail_fallback),
+                        error = painterResource(R.drawable.thumbnail_fallback),
                         modifier = Modifier
                             .size(ListThumbnailSize)
                             .clip(RoundedCornerShape(AppleTokens.Control))
@@ -283,7 +283,7 @@ internal fun LazyListScope.localSongShelf(
     }
     item(key = key, contentType = "hero_rail") {
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp).plusStart(deps.sideInset),
+            contentPadding = PaddingValues(horizontal = AppPage.Gutter).plusStart(deps.sideInset),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth().animateItem().bleedStart(deps.sideInset),
         ) {

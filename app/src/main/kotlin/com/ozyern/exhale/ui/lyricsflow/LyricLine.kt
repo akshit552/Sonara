@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history and NOTICE for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.ui.lyricsflow
@@ -157,6 +156,11 @@ data class LyricLine(
     val alignment: LyricAlignment = LyricAlignment.Start,
     /** Display-only translation: drive its sweep and bloom from the original vocal. */
     val timingSource: LyricLine? = null,
+    /**
+     * [words] were shared out from the line's start alone rather than stated by the provider,
+     * so [endMs] is a guess at where the singing stops, not a fact.
+     */
+    val wordsEstimated: Boolean = false,
 ) {
     val isGap: Boolean get() = text.isEmpty()
 
@@ -238,7 +242,7 @@ data class LyricLine(
     /**
      * How far the word covering [positionMs] has lifted, 0..1.
      *
-     * Apple Music's words don't only light up, they rise as they land and
+     * The reference design's words don't only light up, they rise as they land and
      * settle back once they are past — the lift travelling along the line is
      * most of what separates singing from a bar sliding across the text.
      *

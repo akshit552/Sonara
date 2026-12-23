@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.data
@@ -88,15 +87,20 @@ object EqualizerPresets {
 /** Every setting, immutable. Changed only through [AppSettings.update]. */
 data class Settings(
     // Appearance
+    /** [ThemeDefault] or [ThemeDoomsday]. */
+    val theme: String = ThemeDefault,
     val accent: String = "default",
     val dynamicTheme: Boolean = false,
     val pureBlack: Boolean = false,
     val uiScale: Float = 1f,
     val artworkCorner: Int = 18,
     val gridSize: String = "BIG",
-    val defaultTab: String = "HOME",
+    val defaultTab: String = "LAST",
     val liquidGlass: Boolean = true,
+    /** Clear (0) to Tinted (1), for every pane of glass at once. */
+    val glassIntensity: Float = 0.35f,
     val ambientGlow: Boolean = true,
+    /** ARTWORK (the cover fills the player), COLOURS (its colours, moving), BLUR, GRADIENT, GLOW or SOLID. */
     val playerBackground: String = "ARTWORK",
     val reducedMotion: Boolean = false,
     val animatedBackground: Boolean = true,
@@ -104,6 +108,8 @@ data class Settings(
     val graphics: String = "AUTO",
     /** Apple Music's moving covers in the player, where a song has one. */
     val motionCovers: Boolean = true,
+    /** Progress lines filled with the cover's colours instead of one. */
+    val gradientProgress: Boolean = true,
     /** Exhale's icon in the notification area, with the song and its controls. */
     val trayIcon: Boolean = true,
     /** Closing the window keeps the music playing from the notification area instead of quitting. */
@@ -111,23 +117,23 @@ data class Settings(
     val cardTilt: Boolean = true,
     // Lyrics
     val lyricsStyle: String = "KARAOKE",
-    val lyricsFont: String = "DEFAULT",
     val lyricsTextSize: Int = 30,
     val lyricsLineSpacing: Int = 6,
     val lyricsAlign: String = "LEFT",
-    val lyricsGlow: Boolean = true,
-    val lyricsBlur: Boolean = true,
-    val lyricsGlowColor: String = "ICE",
-    val lyricsRomanize: Boolean = false,
-    val lyricsRomanizeAsMain: Boolean = false,
-    val lyricsShowTranslation: Boolean = true,
-    val lyricsPreviewStrip: Boolean = false,
     val lyricsClickToSeek: Boolean = true,
     val lyricsAutoScroll: Boolean = true,
     /** Which side of the player the lyrics panel opens on: RIGHT (player left) or LEFT (player right). */
     val lyricsSide: String = "RIGHT",
-    /** How lyrics open from the dock: BESIDE the player, or FULL screen. */
+    /** How lyrics open from the dock: BESIDE the player, FULL screen, or IMMERSIVE. */
     val lyricsView: String = "BESIDE",
+    /** The immersive stage's own switches, from the bar in its corner. */
+    val stageBeams: Boolean = true,
+    /** Doomsday's green in the beams, while that theme is on. */
+    val stageEmerald: Boolean = false,
+    val stageClock: Boolean = true,
+    val stageIcons: Boolean = true,
+    val stageCalm: Boolean = false,
+    val stageFullscreen: Boolean = false,
     /** Positive shows lyrics earlier, negative later — for lyrics that run behind or ahead of the audio. */
     val lyricsOffsetMs: Int = 0,
     val lyricsProviderOrder: List<String> = com.ozyern.exhale.desktop.lyrics.LyricsRepository.defaultOrder,
@@ -135,6 +141,8 @@ data class Settings(
     val preloadLyrics: Boolean = true,
     // Player & audio
     val audioQuality: String = "MAX",
+    /** mpv's name for the output to play to; "auto" follows Windows' default. */
+    val audioOutput: String = "auto",
     /**
      * The ceiling for a video's picture. Not AUTO by default: the client that serves the good
      * renditions serves them strictly in order, so a seek can only land in what has been fetched —
@@ -151,15 +159,35 @@ data class Settings(
     val hqResampler: Boolean = true,
     /** Play a lossless copy from your own sources when one matches what's playing. */
     val preferLossless: Boolean = true,
+    /** A YouTube Music song plays JioSaavn's AAC rendition of it when one matches, as on Android. */
+    val saavnStreaming: Boolean = true,
+    /** The highest JioSaavn bitrate asked for: 320, 160 or 96. */
+    val saavnMaxKbps: Int = 320,
+    /** A song JioSaavn hasn't got plays from YouTube rather than not at all. */
+    val saavnFallbackToYouTube: Boolean = true,
+    /** Where a song is played from, first choice first: [StreamSource] names, comma-separated. */
+    val sourceOrder: String = StreamSource.DefaultOrder,
+    /** Home's sections in their order, a dash before the hidden ones. Empty is the usual order. */
+    val homeLayout: String = "",
+    /** Keys given to commands in place of their own; empty leaves every one as it comes. */
+    val keyMap: String = "",
+    /** Fills the window with the picture, cutting its edges, rather than showing all of it. */
+    val videoFill: Boolean = false,
+    /** The picture's colours, spilling softly into the black around it. */
+    val videoGlow: Boolean = true,
+    /** The words being sung, over the picture. */
+    val videoCaptions: Boolean = true,
+    /** Draws on the chip in the processor rather than the graphics card, where there are both. */
+    val preferIntegrated: Boolean = true,
+    /** Lets go of what is only held for drawing while the window is minimized. */
+    val shedMemory: Boolean = true,
     /** The keyboard's play/pause, next and previous keys reach Exhale from any window. */
     val mediaKeys: Boolean = true,
     val normalization: Boolean = true,
     val skipSilence: Boolean = false,
-    val crossfadeSeconds: Int = 0,
-    val automix: Boolean = false,
-    val automixPerformance: String = "BALANCED",
-    val automixPhraseBars: Int = 0,
-    val autoplay: Boolean = true,
+    /** What happens between songs: OFF, CROSSFADE for a set number of seconds, or AUTOMIX. */
+    val songMix: String = "OFF",
+    val crossfadeSeconds: Int = 5,
     val equalizerEnabled: Boolean = false,
     val equalizerPreset: String = "Flat",
     val equalizerBands: List<Int> = List(10) { 0 },
@@ -200,9 +228,23 @@ data class Settings(
     val discordToken: String? = null,
     val discordUsername: String? = null,
     val discordShowPaused: Boolean = false,
-)
+    // Updates
+    val checkUpdates: Boolean = true,
+) {
+    val doomsday: Boolean get() = theme == ThemeDoomsday
+}
+
+const val ThemeDefault = "default"
+const val ThemeDoomsday = "doomsday"
+
+/** A seasonal theme saved by an older build becomes the theme that took its place. */
+private fun themeFrom(saved: String): String = when (saved.lowercase()) {
+    ThemeDoomsday, "christmas", "xmas" -> ThemeDoomsday
+    else -> ThemeDefault
+}
 
 private fun Settings.toProps(): Map<String, String?> = mapOf(
+    "theme" to theme,
     "accent" to accent,
     "dynamic_theme" to dynamicTheme.toString(),
     "pure_black" to pureBlack.toString(),
@@ -211,12 +253,14 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "grid_size" to gridSize,
     "default_tab" to defaultTab,
     "liquid_glass" to liquidGlass.toString(),
+    "glass_intensity" to glassIntensity.toString(),
     "ambient_glow" to ambientGlow.toString(),
     "player_background" to playerBackground,
     "reduced_motion" to reducedMotion.toString(),
     "animated_background" to animatedBackground.toString(),
     "graphics" to graphics,
     "motion_covers" to motionCovers.toString(),
+    "gradient_progress" to gradientProgress.toString(),
     "tray_icon" to trayIcon.toString(),
     "close_to_tray" to closeToTray.toString(),
     "card_tilt" to cardTilt.toString(),
@@ -225,38 +269,45 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "dolby_passthrough" to dolbyPassthrough.toString(),
     "hq_resampler" to hqResampler.toString(),
     "prefer_lossless" to preferLossless.toString(),
+    "saavn_streaming" to saavnStreaming.toString(),
+    "saavn_max_kbps" to saavnMaxKbps.toString(),
+    "saavn_fallback_youtube" to saavnFallbackToYouTube.toString(),
+    "source_order" to sourceOrder,
+    "home_layout" to homeLayout,
+    "key_map" to keyMap,
+    "video_fill" to videoFill.toString(),
+    "video_glow" to videoGlow.toString(),
+    "video_captions" to videoCaptions.toString(),
+    "prefer_integrated" to preferIntegrated.toString(),
+    "shed_memory" to shedMemory.toString(),
     "media_keys" to mediaKeys.toString(),
     "lyrics_style" to lyricsStyle,
-    "lyrics_font" to lyricsFont,
     "lyrics_text_size" to lyricsTextSize.toString(),
     "lyrics_line_spacing" to lyricsLineSpacing.toString(),
     "lyrics_align" to lyricsAlign,
-    "lyrics_glow" to lyricsGlow.toString(),
-    "lyrics_blur" to lyricsBlur.toString(),
-    "lyrics_glow_color" to lyricsGlowColor,
-    "lyrics_romanize" to lyricsRomanize.toString(),
-    "lyrics_romanize_as_main" to lyricsRomanizeAsMain.toString(),
-    "lyrics_show_translation" to lyricsShowTranslation.toString(),
-    "lyrics_preview_strip" to lyricsPreviewStrip.toString(),
     "lyrics_click_to_seek" to lyricsClickToSeek.toString(),
     "lyrics_auto_scroll" to lyricsAutoScroll.toString(),
     "lyrics_side" to lyricsSide,
     "lyrics_view" to lyricsView,
+    "stage_beams" to stageBeams.toString(),
+    "stage_emerald" to stageEmerald.toString(),
+    "stage_clock" to stageClock.toString(),
+    "stage_icons" to stageIcons.toString(),
+    "stage_calm" to stageCalm.toString(),
+    "stage_fullscreen" to stageFullscreen.toString(),
     "lyrics_offset_ms" to lyricsOffsetMs.toString(),
     "lyrics_provider_order" to lyricsProviderOrder.joinToString(","),
     "lyrics_disabled" to lyricsDisabled.joinToString(","),
     "preload_lyrics" to preloadLyrics.toString(),
     "audio_quality" to audioQuality,
+    "audio_output" to audioOutput,
     "video_quality" to videoQuality,
     "audio_codec" to audioCodec,
     "stream_client" to streamClient,
     "normalization" to normalization.toString(),
     "skip_silence" to skipSilence.toString(),
+    "song_mix" to songMix,
     "crossfade_seconds" to crossfadeSeconds.toString(),
-    "automix" to automix.toString(),
-    "automix_performance" to automixPerformance,
-    "automix_phrase_bars" to automixPhraseBars.toString(),
-    "autoplay" to autoplay.toString(),
     "equalizer_enabled" to equalizerEnabled.toString(),
     "equalizer_preset" to equalizerPreset,
     "equalizer_bands" to equalizerBands.joinToString(","),
@@ -290,6 +341,7 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "discord_token" to discordToken,
     "discord_username" to discordUsername,
     "discord_show_paused" to discordShowPaused.toString(),
+    "check_updates" to checkUpdates.toString(),
 )
 
 /** The lyrics source order saved before the Apple-catalogue and open sources came — never chosen, only kept. */
@@ -322,6 +374,7 @@ private fun settingsFrom(get: (String) -> String?): Settings {
     fun csv(key: String) = get(key)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
 
     return Settings(
+        theme = themeFrom(s("theme", d.theme)),
         accent = s("accent", d.accent),
         dynamicTheme = b("dynamic_theme", d.dynamicTheme),
         pureBlack = b("pure_black", d.pureBlack),
@@ -330,12 +383,14 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         gridSize = s("grid_size", d.gridSize),
         defaultTab = s("default_tab", d.defaultTab),
         liquidGlass = b("liquid_glass", d.liquidGlass),
+        glassIntensity = f("glass_intensity", d.glassIntensity).coerceIn(0f, 1f),
         ambientGlow = b("ambient_glow", d.ambientGlow),
         playerBackground = s("player_background", d.playerBackground),
         reducedMotion = b("reduced_motion", d.reducedMotion),
         animatedBackground = b("animated_background", d.animatedBackground),
         graphics = s("graphics", d.graphics),
         motionCovers = b("motion_covers", d.motionCovers),
+        gradientProgress = b("gradient_progress", d.gradientProgress),
         trayIcon = b("tray_icon", d.trayIcon),
         closeToTray = b("close_to_tray", d.closeToTray),
         cardTilt = b("card_tilt", d.cardTilt),
@@ -344,38 +399,51 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         dolbyPassthrough = b("dolby_passthrough", d.dolbyPassthrough),
         hqResampler = b("hq_resampler", d.hqResampler),
         preferLossless = b("prefer_lossless", d.preferLossless),
+        saavnStreaming = b("saavn_streaming", d.saavnStreaming),
+        saavnMaxKbps = i("saavn_max_kbps", d.saavnMaxKbps).let { kbps -> listOf(320, 160, 96).firstOrNull { it <= kbps } ?: 96 },
+        saavnFallbackToYouTube = b("saavn_fallback_youtube", d.saavnFallbackToYouTube),
+        homeLayout = s("home_layout", d.homeLayout),
+        keyMap = s("key_map", d.keyMap),
+        videoFill = b("video_fill", d.videoFill),
+        videoGlow = b("video_glow", d.videoGlow),
+        videoCaptions = b("video_captions", d.videoCaptions),
+        preferIntegrated = b("prefer_integrated", d.preferIntegrated),
+        shedMemory = b("shed_memory", d.shedMemory),
+        sourceOrder = StreamSource.normalize(s("source_order", d.sourceOrder)),
         mediaKeys = b("media_keys", d.mediaKeys),
         lyricsStyle = s("lyrics_style", d.lyricsStyle),
-        lyricsFont = s("lyrics_font", d.lyricsFont),
         lyricsTextSize = i("lyrics_text_size", d.lyricsTextSize),
         lyricsLineSpacing = i("lyrics_line_spacing", d.lyricsLineSpacing),
         lyricsAlign = s("lyrics_align", d.lyricsAlign),
-        lyricsGlow = b("lyrics_glow", d.lyricsGlow),
-        lyricsBlur = b("lyrics_blur", d.lyricsBlur),
-        lyricsGlowColor = s("lyrics_glow_color", d.lyricsGlowColor),
-        lyricsRomanize = b("lyrics_romanize", d.lyricsRomanize),
-        lyricsRomanizeAsMain = b("lyrics_romanize_as_main", d.lyricsRomanizeAsMain),
-        lyricsShowTranslation = b("lyrics_show_translation", d.lyricsShowTranslation),
-        lyricsPreviewStrip = b("lyrics_preview_strip", d.lyricsPreviewStrip),
         lyricsClickToSeek = b("lyrics_click_to_seek", d.lyricsClickToSeek),
         lyricsAutoScroll = b("lyrics_auto_scroll", d.lyricsAutoScroll),
         lyricsSide = s("lyrics_side", d.lyricsSide),
         lyricsView = s("lyrics_view", d.lyricsView),
+        stageBeams = b("stage_beams", d.stageBeams),
+        stageEmerald = b("stage_emerald", d.stageEmerald),
+        stageClock = b("stage_clock", d.stageClock),
+        stageIcons = b("stage_icons", d.stageIcons),
+        stageCalm = b("stage_calm", d.stageCalm),
+        stageFullscreen = b("stage_fullscreen", d.stageFullscreen),
         lyricsOffsetMs = i("lyrics_offset_ms", d.lyricsOffsetMs).coerceIn(-3_000, 3_000),
-        lyricsProviderOrder = withNewSources(csv("lyrics_provider_order").orEmpty(), d.lyricsProviderOrder),
-        lyricsDisabled = csv("lyrics_disabled")?.toSet() ?: d.lyricsDisabled,
+        // Saved before Windows shared the Android app's lyrics engine: old source names become its ids.
+        lyricsProviderOrder = withNewSources(
+            csv("lyrics_provider_order").orEmpty().map(com.ozyern.exhale.desktop.lyrics.LyricsRepository::idFor)
+                .filter { it in d.lyricsProviderOrder },
+            d.lyricsProviderOrder,
+        ),
+        lyricsDisabled = csv("lyrics_disabled")?.map(com.ozyern.exhale.desktop.lyrics.LyricsRepository::idFor)?.toSet() ?: d.lyricsDisabled,
         preloadLyrics = b("preload_lyrics", d.preloadLyrics),
         audioQuality = s("audio_quality", d.audioQuality),
+        audioOutput = s("audio_output", d.audioOutput),
         videoQuality = s("video_quality", d.videoQuality),
         audioCodec = s("audio_codec", d.audioCodec),
         streamClient = s("stream_client", d.streamClient),
         normalization = b("normalization", d.normalization),
         skipSilence = b("skip_silence", d.skipSilence),
-        crossfadeSeconds = i("crossfade_seconds", d.crossfadeSeconds),
-        automix = b("automix", d.automix),
-        automixPerformance = s("automix_performance", d.automixPerformance),
-        automixPhraseBars = i("automix_phrase_bars", d.automixPhraseBars).let { if (it in listOf(0, 8, 16)) it else 0 },
-        autoplay = b("autoplay", d.autoplay),
+        // Before there was a choice, the seconds alone said whether songs faded.
+        songMix = s("song_mix", if (i("crossfade_seconds", 0) > 0) "CROSSFADE" else d.songMix),
+        crossfadeSeconds = i("crossfade_seconds", d.crossfadeSeconds).takeIf { it > 0 } ?: d.crossfadeSeconds,
         equalizerEnabled = b("equalizer_enabled", d.equalizerEnabled),
         equalizerPreset = s("equalizer_preset", d.equalizerPreset),
         equalizerBands = csv("equalizer_bands")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 10 } ?: d.equalizerBands,
@@ -409,6 +477,7 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         discordToken = n("discord_token"),
         discordUsername = n("discord_username"),
         discordShowPaused = b("discord_show_paused", d.discordShowPaused),
+        checkUpdates = b("check_updates", d.checkUpdates),
     )
 }
 
@@ -451,3 +520,22 @@ object AppSettings {
 
 /** The current settings for the composition; provided at the root. */
 val LocalSettings = staticCompositionLocalOf { Settings() }
+
+/** The places a song can be played from, in the order [Settings.sourceOrder] puts them. */
+enum class StreamSource(val label: String) {
+    LOSSLESS("Lossless"),
+    SAAVN("JioSaavn"),
+    YOUTUBE("YouTube Music");
+
+    companion object {
+        const val DefaultOrder = "LOSSLESS,SAAVN,YOUTUBE"
+
+        fun order(value: String): List<StreamSource> = normalize(value).split(',').map(::valueOf)
+
+        /** Every source exactly once, in the saved order where it names them; unknown names dropped. */
+        fun normalize(value: String): String {
+            val named = value.split(',').mapNotNull { name -> entries.firstOrNull { it.name == name.trim() } }.distinct()
+            return (named + entries.filterNot { it in named }).joinToString(",") { it.name }
+        }
+    }
+}

@@ -5,17 +5,15 @@
  */
 package com.ozyern.exhale.ui.player.controls
 
+import com.ozyern.exhale.ui.component.glass.specularRim
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.unit.isSpecified
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.Crossfade
@@ -26,17 +24,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +40,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.alpha
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Spacer
@@ -59,15 +53,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.CastConnected
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -80,30 +65,23 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -157,6 +135,8 @@ internal fun PlayerScrubber(
     onScrubFinished: () -> Unit,
     /** The right-hand label shows the track's length rather than the time left. */
     showTotalDuration: Boolean = false,
+    /** The artwork's accent for the played part's gradient; null keeps the plain fill. */
+    accent: BarGradient? = null,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -182,6 +162,7 @@ internal fun PlayerScrubber(
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
             markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
+            activeAccent = accent,
         )
         Box(
             modifier = Modifier
@@ -326,7 +307,6 @@ internal fun TransportRow(
             contentDescription = stringResource(Res.string.widget_previous),
             size = skipSize,
             touchSize = PLAYER_SKIP_TOUCH_SIZE,
-            heightScale = PLAYER_SKIP_HEIGHT_SCALE,
             onClick = onPrevious,
             enabled = previousEnabled,
             haptic = Haptic.SkipPrevious,
@@ -359,7 +339,6 @@ internal fun TransportRow(
             contentDescription = stringResource(Res.string.widget_next),
             size = skipSize,
             touchSize = PLAYER_SKIP_TOUCH_SIZE,
-            heightScale = PLAYER_SKIP_HEIGHT_SCALE,
             onClick = onNext,
             enabled = nextEnabled,
             haptic = Haptic.SkipNext,
@@ -381,6 +360,7 @@ internal fun VolumeRow(
     value: () -> Float,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
+    accent: BarGradient? = null,
 ) {
     val chrome = LocalPlayerChrome.current
     Row(
@@ -388,7 +368,7 @@ internal fun VolumeRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.AutoMirrored.Rounded.VolumeDown,
+            PlayerIcons.SpeakerLow,
             contentDescription = null,
             tint = if (chrome) brightRowInk() else chromeWhite(0.5f),
             modifier = Modifier.size(20.dp).brightRowChrome(chrome),
@@ -405,10 +385,11 @@ internal fun VolumeRow(
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
+            activeAccent = accent,
         )
         Spacer(Modifier.width(10.dp))
         Icon(
-            Icons.AutoMirrored.Rounded.VolumeUp,
+            PlayerIcons.SpeakerHigh,
             contentDescription = null,
             tint = if (chrome) brightRowInk() else chromeWhite(0.5f),
             modifier = Modifier.size(20.dp).brightRowChrome(chrome),
@@ -571,7 +552,7 @@ internal fun PlayerActionRow(
                                 symbol = com.ozyern.exhale.ui.component.sf(outputSymbol ?: "airplayaudio"),
                                 contentDescription = stringResource(Res.string.output),
                                 size = 23.dp,
-                                tint = Color.White.copy(alpha = 0.85f),
+                                tint = chromeWhite(0.75f),
                                 bounceOnChange = true,
                             )
                         }
@@ -595,12 +576,6 @@ internal fun PlayerActionRow(
         }
     }
 }
-
-/** How much more of the ink [CircleGlyph]'s disc takes than its plain white — 0.45 at rest, 0.85 lit. */
-private const val CIRCLE_DISC_DODGE_GAIN = 2.5f
-
-/** The star and ⋯ discs' fill at rest. */
-private const val CIRCLE_DISC_ALPHA = 0.18f
 
 /**
  * The lyrics, output and queue glyphs, and the volume bar's speakers, dodged
@@ -679,91 +654,50 @@ private fun sliderInk(): SliderInk? =
     }
 
 /**
- * Translucent circular button used for the track menu and the like control.
- *
- * [active] brightens the disc rather than only the glyph: this sits on album
- * artwork of any colour, and a white icon on a white-ish sleeve has no tint
- * change left to make. The filled star carries the state as a shape too —
- * see [PlayerIcons.StarFilled].
+ * The star and the ⋯ beside the title: bare glyphs, a little under full white. The menu's droplet
+ * swells out of the ⋯, which is why it carries no disc of its own.
  */
 @Composable
-internal fun CircleGlyph(
+internal fun TitleGlyph(
     icon: ImageVector,
     contentDescription: String,
+    size: Dp,
     onClick: () -> Unit,
-    active: Boolean = false,
     haptic: Haptic = Haptic.Tap,
     modifier: Modifier = Modifier,
+    glyphModifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
-    val discAlpha by animateFloatAsState(
-        targetValue = if (active) 0.34f else CIRCLE_DISC_ALPHA,
-        label = "glyphDisc",
-    )
-    val chrome = LocalPlayerChrome.current
     Box(
         modifier = modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .clickable(
+            .size(TITLE_GLYPH_TOUCH_SIZE)
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                onLongClick = onLongClick,
             ) {
                 haptics.play(haptic)
                 onClick()
             },
         contentAlignment = Alignment.Center,
     ) {
-        // The disc carries the blend, dodged as the bottom row's glyphs are, and
-        // the glyph sits on it in plain white. The ink is mixed in at a few times
-        // the plain disc's strength: a dodge laid on this thinly is next to nothing.
-        Box(
-            Modifier
-                .matchParentSize()
-                .vibrantChrome(chrome)
-                .background(discFill(chrome, discAlpha)),
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White.copy(alpha = 0.74f),
+            modifier = glyphModifier.size(size),
         )
-        // Outside the blend: the rim is light catching the edge, not ink.
-        Box(Modifier.matchParentSize().glassRim(CircleShape))
-        Crossfade(
-            targetState = icon,
-            animationSpec = tween(durationMillis = 180),
-            label = "playerMenuGlyph",
-        ) { glyph ->
-            Icon(
-                imageVector = glyph,
-                contentDescription = contentDescription,
-                tint = Color.White,
-                modifier = Modifier.size(19.dp),
-            )
-        }
     }
 }
 
-/**
- * The star and ⋯ discs' fill at [alpha]: under the blend, the ink at a few
- * times that strength, since a dodge laid on this thinly is next to nothing.
- */
-private fun discFill(chrome: Boolean, alpha: Float = CIRCLE_DISC_ALPHA): Color =
-    if (chrome) {
-        VibrantChromeInk.copy(alpha = (alpha * CIRCLE_DISC_DODGE_GAIN).coerceAtMost(1f))
-    } else {
-        Color.White.copy(alpha = alpha)
-    }
+private val TITLE_GLYPH_TOUCH_SIZE = 46.dp
 
 /**
- * Glass's edge: a hairline rim, brighter along the top where the light would
- * catch it. One rim for the Best Part pill and the star and ⋯ discs, so they
+ * Glass's edge. One rim for the Best Part pill and the star and ⋯ discs, so they
  * read as the same material.
  */
-internal fun Modifier.glassRim(shape: Shape): Modifier = border(
-    width = 1.dp,
-    brush = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.42f),
-        1f to Color.White.copy(alpha = 0.14f),
-    ),
-    shape = shape,
-)
+internal fun Modifier.glassRim(shape: Shape): Modifier = specularRim(shape)
 
 /**
  * Transport / bottom glyphs. The circular clip belongs on the touch target,
@@ -779,8 +713,6 @@ private fun TransportGlyph(
     onClick: () -> Unit,
     enabled: Boolean = true,
     haptic: Haptic = Haptic.Tap,
-    /** Vertical squash of the glyph alone; its width and touch box are untouched. */
-    heightScale: Float = 1f,
     skipMotion: PlayerSkipMotion? = null,
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
@@ -806,7 +738,8 @@ private fun TransportGlyph(
                 ) else if (playPauseMotion != null) Modifier.expandedPlayPausePressCircle(
                     motion = playPauseMotion,
                     interactionSource = interactionSource,
-                    tint = Color.White.copy(alpha = alpha),
+                    tint = (if (com.ozyern.exhale.ui.theme.LocalDoomsday.current) com.ozyern.exhale.ui.theme.Doomsday.Emerald else Color.White)
+                        .copy(alpha = alpha),
                     glyphSize = size,
                     diameter = PLAYER_PRESS_CIRCLE_DIAMETER,
                 ) else Modifier,
@@ -829,8 +762,7 @@ private fun TransportGlyph(
                 contentDescription = contentDescription,
                 tint = Color.White.copy(alpha = alpha),
                 modifier = Modifier
-                    .size(size)
-                    .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
+                    .size(size),
                 previous = skipPrevious,
             )
         } else if (playPauseMotion != null) {
@@ -849,8 +781,7 @@ private fun TransportGlyph(
                 contentDescription = contentDescription,
                 tint = Color.White.copy(alpha = alpha),
                 modifier = Modifier
-                    .size(size)
-                    .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
+                    .size(size),
             )
         }
     }
@@ -863,19 +794,13 @@ private val PLAYER_SKIP_TOUCH_SIZE = 53.dp
 /** Draw-only diameter shared by expanded playback controls; hit targets stay unchanged. */
 private val PLAYER_PRESS_CIRCLE_DIAMETER = 60.dp
 
-/**
- * The skip glyphs are drawn a little flatter than they are wide, so the pair
- * reads lower and longer next to the play button without losing any width.
- */
-private const val PLAYER_SKIP_HEIGHT_SCALE = 0.85f
-
 private val BOTTOM_ACTION_SIZE = 44.dp
 
 /** What the lyrics and queue glyphs are drawn at inside [BOTTOM_ACTION_SIZE]. */
 private val BOTTOM_ICON_SIZE = 26.dp
 
 /**
- * The lit lyrics/queue tile, measured off Apple Music's: the glyph fills about
+ * The lit lyrics/queue tile, measured off the reference design's: the glyph fills about
  * three quarters of it, its corners about a fifth, and it is the tint at a
  * little over half strength so the artwork still colours it.
  */
@@ -1239,7 +1164,9 @@ internal fun MarqueeText(
             leading()
             Spacer(Modifier.width(6.dp))
         }
-        BoxWithConstraints(Modifier.weight(1f, fill = false).clipToBounds()) {
+        // The viewport: everything that scrolls is clipped and faded here, to the right of the
+        // fixed leading badge, so the line never passes under it.
+        BoxWithConstraints(Modifier.weight(1f, fill = false)) {
             val maxWidthPx = constraints.maxWidth
             val layout = remember(text, style, maxWidthPx) {
                 textMeasurer.measure(text = text, style = style, maxLines = 1, softWrap = false)
@@ -1273,21 +1200,26 @@ internal fun MarqueeText(
                 }
             }
 
-            Row(
-                // Measured unbounded so the copies actually lay out at their
-                // full width, wider than the clipped box around them — bounded,
-                // the text is truncated during its own measurement and sliding
-                // it sideways just moves an already-cut string.
-                modifier = Modifier
+            Box(
+                Modifier
                     .marqueeFade(overflowing, travelPx) { offsetX.value }
-                    .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                    .offset { IntOffset(offsetX.value.roundToInt(), 0) },
-                verticalAlignment = Alignment.CenterVertically,
+                    .clipToBounds(),
             ) {
-                MarqueeLine(text = text, style = style, color = color)
-                if (crawls) {
-                    Spacer(Modifier.width(MARQUEE_GAP))
+                Row(
+                    // Measured unbounded so the copies actually lay out at their
+                    // full width, wider than the clipped box around them — bounded,
+                    // the text is truncated during its own measurement and sliding
+                    // it sideways just moves an already-cut string.
+                    modifier = Modifier
+                        .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                        .graphicsLayer { translationX = offsetX.value },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     MarqueeLine(text = text, style = style, color = color)
+                    if (crawls) {
+                        Spacer(Modifier.width(MARQUEE_GAP))
+                        MarqueeLine(text = text, style = style, color = color)
+                    }
                 }
             }
         }

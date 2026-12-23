@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Sonara</string>
+    <string name="app_name">Exhale</string>
     <string name="nothing_playing">Nothing playing</string>
-    <string name="open_on_phone">Play something in Sonara on your phone</string>
+    <string name="open_on_phone">Play something in Exhale on your phone</string>
     <string name="phone_unreachable">Can\'t reach your phone</string>
     <string name="no_lyrics">No synced lyrics for this song</string>
     <string name="close">Close</string>
@@ -13,7 +13,7 @@
     <string name="previous">Previous</string>
     <string name="artwork">Album artwork</string>
     <string name="update_channel">Updates</string>
-    <string name="update_ready">Sonara update ready</string>
+    <string name="update_ready">Exhale update ready</string>
     <string name="update_tap">Tap to finish installing</string>
     <string name="on_this_watch">On this watch</string>
     <string name="on_device">On %1$s</string>

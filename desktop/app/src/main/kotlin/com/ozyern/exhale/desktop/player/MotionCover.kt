@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * Moving covers, as the Android app shows them (the :canvas module's Apple Music and Tidal lookups).
  * A bundled FFmpeg is the usual way to decode motion artwork; here the libmpv the player
@@ -97,7 +96,7 @@ object MotionCovers {
             ?: variants.maxByOrNull { it.side })?.uri ?: master
     }
 
-    private const val MinimumSide = 600
+    private const val MinimumSide = 900
 }
 
 @Suppress("FunctionName")
@@ -168,7 +167,9 @@ class MotionCoverRenderer(private val size: Int = 720, logFile: String? = null, 
             "audio" to "no",
             "mute" to "yes",
             "loop-file" to "inf",
-            "hwdec" to "auto-copy",
+            // A square this small costs the processor next to nothing; decoding it on a GPU woke the graphics
+            // card, and its frames had to come back to memory anyway.
+            "hwdec" to "no",
             "ytdl" to "no",
             "idle" to "yes",
             "terminal" to "no",

@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.innertube
@@ -324,8 +323,12 @@ object YouTube {
         )
     }
 
-    suspend fun search(query: String, filter: SearchFilter): Result<SearchResult> = runCatching {
-        val response = innerTube.search(WEB_REMIX, query, filter.value).body<SearchResponse>()
+    /**
+     * [anonymous] leaves the visitor out of the request. YouTube trims results by visitor: the same
+     * search can miss the best-known recording of a song for one and not for another.
+     */
+    suspend fun search(query: String, filter: SearchFilter, anonymous: Boolean = false): Result<SearchResult> = runCatching {
+        val response = innerTube.search(WEB_REMIX, query, filter.value, anonymous = anonymous).body<SearchResponse>()
         val contents =
             response.contents
                 ?.tabbedSearchResultsRenderer
@@ -1252,13 +1255,6 @@ object YouTube {
     suspend fun likeVideo(videoId: String, like: Boolean) = runCatching {
         if (like)
             innerTube.likeVideo(WEB_REMIX, videoId)
-        else
-            innerTube.unlikeVideo(WEB_REMIX, videoId)
-    }
-
-    suspend fun dislikeVideo(videoId: String, dislike: Boolean) = runCatching {
-        if (dislike)
-            innerTube.dislikeVideo(WEB_REMIX, videoId)
         else
             innerTube.unlikeVideo(WEB_REMIX, videoId)
     }

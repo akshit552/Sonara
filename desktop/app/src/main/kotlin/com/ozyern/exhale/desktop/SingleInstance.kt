@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop
@@ -9,6 +8,7 @@ package com.ozyern.exhale.desktop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.RandomAccessFile
 import java.net.InetAddress
@@ -31,12 +31,12 @@ object SingleInstance {
     private var lock: FileLock? = null
 
     private val _showRequests = MutableStateFlow(0)
-    /** Bumped each time another start asked this window to show itself. */
+    /** Bumped each time this window is asked to show itself. */
     val showRequests: StateFlow<Int> = _showRequests.asStateFlow()
 
     /** True when this is the only Exhale running (and now holds the lock). */
     fun acquire(): Boolean {
-        val dir = File(System.getenv("LOCALAPPDATA")?.let(::File) ?: File(System.getProperty("user.home")), "Sonara")
+        val dir = File(System.getenv("LOCALAPPDATA")?.let(::File) ?: File(System.getProperty("user.home")), "Exhale")
         return runCatching {
             dir.mkdirs()
             val opened = RandomAccessFile(File(dir, "instance.lock"), "rw").channel
@@ -52,6 +52,9 @@ object SingleInstance {
             }
         }.getOrDefault(true) // If the lock itself fails, never stop Exhale from starting.
     }
+
+    /** The same request from inside this Exhale: the tray's panel and the mini player. */
+    fun requestShow() = _showRequests.update { it + 1 }
 
     /** Asks the running Exhale to bring its window forward. */
     fun showRunning() {
@@ -72,7 +75,7 @@ object SingleInstance {
                     client.use {
                         it.soTimeout = 1_000
                         val line = it.getInputStream().bufferedReader().readLine()
-                        if (line?.trim() == "show") _showRequests.value++
+                        if (line?.trim() == "show") requestShow()
                     }
                 }
             }

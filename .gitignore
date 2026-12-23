@@ -122,19 +122,18 @@ app/keystore/
 
 # Local-only notes and design references
 *.md
-!**/README.md
 !README.md
 !/AGENT_CONTRIBUTION_GUIDE.md
 !/contributor/skills/**/*.md
 !SECURITY.md
-!docs/**/*.md
+!docs/CODEBASE_REVIEW_2026-10.md
+!docs/NETWORK_STORAGE_PLAYBACK_FIXES.md
 !.github/CONTRIBUTING.md
 !automation/**/*.md
 !.github/pull_request_template.md
 !CODE_OF_CONDUCT.md
 !.github/SUPPORT.md
 !.github/release-notes/*.md
-!app/src/main/assets/changelogs/*.md
 app/src/main/kotlin/com/designRefrence/
 
 # Upstream marketing/store assets — not used by the build
@@ -150,15 +149,7 @@ merge_strings.py
 # Hermes automation scripts (local only)
 .hermes_tmp/
 
-# Codegraph index and local scratch helpers
-node_modules/
-.codegraph/
-hs_err_pid*.log
-replay_pid*.log
-build_helper.bat
-build_desktop_helper.bat
-audit_desktop_strings.ps1
-stage_sonara_assets.ps1
+# Perfetto/systrace captures
 *.trace
 
 # Local design reference/prototype, not app source
@@ -204,11 +195,5 @@ apk-out/
 # Each version's release notes ship inside the app.
 !app/src/main/assets/changelogs/*.md
 
-# Netlify local state
-.netlify/
-
-# Local reference installers (not to be uploaded in git)
-not to be uplaoded in git/
-
-# Website stays local/deployed separately and is excluded from GitHub
-/website/
+# Upstream Exhale website (contains large promo videos)
+website/

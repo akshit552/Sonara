@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.phoneconnect
@@ -13,15 +12,14 @@ import com.ozyern.exhale.connect.ConnectTrack
 import com.ozyern.exhale.connect.LibrarySync
 import com.ozyern.exhale.connect.PlayEntry
 import com.ozyern.exhale.db.MusicDatabase
-import com.ozyern.exhale.db.entities.Event
 import com.ozyern.exhale.models.MediaMetadata
 import com.ozyern.exhale.models.toMediaMetadata
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
-import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -47,9 +45,15 @@ class PhoneLibrarySync(
             }
         }
         scope.launch(Dispatchers.IO) {
+            // Once: the phone's history from before plays were shared in full, so the PC's listening
+            // time includes it. Sent with the next snapshot, and now to a PC already linked.
+            if (sync.needsPlaySeed) {
+                val history = database.recentEvents(SeedPlays).first().map { it.toPlayEntry() }
+                val seeded = sync.seedPlays { history }
+                if (seeded.isNotEmpty()) send(ConnectMessage.Library(plays = seeded))
+            }
             database.latestEvent().filterNotNull().collect { latest ->
-                val at = latest.event.timestamp.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                val plays = sync.localPlays(listOf(PlayEntry(latest.song.toMediaMetadata().toTrack(), at)))
+                val plays = sync.localPlays(listOf(latest.toPlayEntry()))
                 if (plays.isNotEmpty()) send(ConnectMessage.Library(plays = plays))
             }
         }
@@ -59,9 +63,11 @@ class PhoneLibrarySync(
 
     /** Brings the phone's likes and history in line with what the PC sent. */
     fun apply(message: ConnectMessage.Library) {
+        // Plays go by what is in the database already, whichever way it got there: see SoundChemCloud.
+        com.ozyern.exhale.soundchem.SoundChemCloud.receive(message.plays)
         scope.launch(Dispatchers.IO) {
             val merge = sync.merge(message)
-            if (merge.isEmpty) return@launch
+            if (merge.like.isEmpty() && merge.unlike.isEmpty()) return@launch
             database.transaction {
                 merge.like.forEach { track ->
                     insert(track.toMediaMetadata())
@@ -74,22 +80,20 @@ class PhoneLibrarySync(
                         if (song.liked) update(song.copy(liked = false, likedDate = null))
                     }
                 }
-                merge.plays.forEach { play ->
-                    insert(play.track.toMediaMetadata())
-                    insert(
-                        Event(
-                            songId = play.track.id,
-                            // The PC's own time of the play, so it lands in its place in history
-                            // and the sync recognises it if it comes back round.
-                            timestamp = LocalDateTime.ofInstant(Instant.ofEpochMilli(play.atMs), ZoneId.systemDefault()),
-                            playTime = play.track.durationMs,
-                        ),
-                    )
-                }
             }
         }
     }
 }
+
+/** How much of the phone's history is shared once (the ledger's capacity). */
+private const val SeedPlays = 20_000
+
+/** A play on the phone as the PC is told it: when, and how long it was heard. */
+private fun com.ozyern.exhale.db.entities.EventWithSong.toPlayEntry() = PlayEntry(
+    track = song.toMediaMetadata().toTrack(),
+    atMs = event.timestamp.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+    listenedMs = event.playTime.coerceAtLeast(0),
+)
 
 internal fun MediaMetadata.toTrack() = ConnectTrack(
     id = id,

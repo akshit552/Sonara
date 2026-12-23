@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.player
@@ -91,8 +90,12 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
                 put("video", "auto")
                 put("vo", "gpu")
                 put("hwdec", "auto-safe")
+                // Videos on the integrated chip as well, not whichever card Windows lists first.
+                com.ozyern.exhale.desktop.data.Graphics.integratedGpu?.let { put("d3d11-adapter", it) }
                 put("keepaspect", "yes")
                 put("video-unscaled", "no")
+                // The surface is cut to the picture, unless it is to be filled or is the dock's square.
+                put("panscan", "1.0")
             } else {
                 put("vid", "no")
                 put("video", "no")
@@ -155,8 +158,8 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
             "volume-max" to "100",
             // WASAPI, named: shared mode goes through Windows' own processing (Dolby Atmos, Sonic),
             // exclusive mode can bypass it, and the volume mixer shows "Exhale" rather than "mpv".
-            "ao" to "wasapi,auto",
-            "audio-client-name" to "Sonara",
+            "ao" to "wasapi",
+            "audio-client-name" to "Exhale",
         )
 
     /**
@@ -169,14 +172,15 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         lib.mpv_set_property_string(ctx, "start", value)
     }
 
-    fun load(url: String, headers: StreamHeaders, startSeconds: Double? = null, lossless: Boolean = false, paused: Boolean = false) {
+    /** [cued] holds the song ready at [startSeconds], silent and still, until it is told to play: the next deck of a mix. */
+    fun load(url: String, headers: StreamHeaders, startSeconds: Double? = null, lossless: Boolean = false, cued: Boolean = false) {
         setStart(startSeconds)
         // A short cushion, so the song starts as soon as it reasonably can. Most connections never touch
         // it again. One that runs dry gets a bigger one each time: see DesktopPlayer.onBuffering.
         // A hot-swap (same song, picked up at its place) carries straight on: the old stream covered it.
         // A lossless song from the top waits for a real cushion too: started on 0.2 s, a FLAC stream at
         // four to ten times YouTube's bitrate ran dry in its first seconds and stuttered.
-        val hotSwap = startSeconds != null
+        val hotSwap = startSeconds != null && !cued
         lib.mpv_set_property_string(ctx, "cache-pause-initial", if (hotSwap) "no" else "yes")
         lib.mpv_set_property_string(
             ctx,
@@ -198,7 +202,7 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         lib.mpv_set_property_string(ctx, "referrer", headers.referer.orEmpty())
         // http-header-fields is a comma-separated list, so only comma-free values go here.
         lib.mpv_set_property_string(ctx, "http-header-fields", headers.origin?.let { "Origin: $it" }.orEmpty())
-        lib.mpv_set_property_string(ctx, "pause", if (paused) "yes" else "no")
+        lib.mpv_set_property_string(ctx, "pause", if (cued) "yes" else "no")
         loadsPending++
         if (!command("loadfile", url, "replace")) loadsPending--
     }
@@ -267,6 +271,11 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         }
     }
 
+    /** Turns a filter already in the chain, by its label, without the chain being rebuilt. */
+    fun turnFilter(label: String, setting: String, value: String, filter: String) {
+        lib.mpv_command(ctx, arrayOf("af-command", label, setting, value, filter))
+    }
+
     /** Reopens the audio device, so channel layout and exclusive mode changes apply mid-song. */
     fun reloadAudioOutput() {
         lib.mpv_command(ctx, arrayOf("ao-reload"))
@@ -306,7 +315,8 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
                     // mpv_event_end_file { int reason; int error; ... }
                     val data = event.getPointer(16)
                     when (data?.getInt(0)) {
-                        END_REASON_EOF -> listener.onEndOfFile()
+                        // Only the file playing now: an older entry's end would skip the song just loaded.
+                        END_REASON_EOF -> if (loadsPending == 0 && data!!.getLong(8) == startedEntry) listener.onEndOfFile()
                         END_REASON_ERROR -> if (loadsPending == 0 && data!!.getLong(8) == startedEntry) listener.onError("Playback failed: ${lib.mpv_error_string(data!!.getInt(4))}")
                     }
                 }
@@ -360,8 +370,8 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
     }
 
     internal companion object {
-        /** How often a playing song's position is read: 10 Hz, matching Android's lyric playhead polling. */
-        const val PositionPollSeconds = 0.1
+        /** How often a playing song's position is read: often enough for progress, fades and the lyrics clock to steer by. */
+        const val PositionPollSeconds = 0.2
 
         /** Seconds of music in hand before a song starts. Holding out for eight made FLAC take ages to load. */
         const val StartingCushionSeconds = 1.5

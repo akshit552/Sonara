@@ -28,7 +28,6 @@
     <string name="account">Compte</string>
     <string name="quick_picks">Sélection rapide</string>
     <string name="top_picks_for_you">Sélectionnés pour vous</string>
-    <string name="home_sign_in_card_body">Importez votre bibliothèque YouTube Music, vos playlists et vos mix ici.</string>
     <string name="featuring_artist">Avec %1$s</string>
     <string name="new_playlist">Nouvelle playlist</string>
     <string name="new_playlist_ellipsis">Nouvelle playlist…</string>
@@ -385,8 +384,8 @@
     <string name="appearance">Apparence</string>
     <string name="theme">Thème</string>
     <string name="theme_desc">Personnaliser le thème de l\'application</string>
-    <string name="apple_music_ui">Interface Apple Music</string>
-    <string name="apple_music_ui_desc">Style verre liquide iOS 26 : barre de navigation et icônes d\'onglets flottantes</string>
+    <string name="studio_ui">Interface Studio</string>
+    <string name="studio_ui_desc">Style verre liquide iOS 26 : barre de navigation et icônes d\'onglets flottantes</string>
     <string name="theme_colors">Thème &amp; Couleurs</string>
     <string name="theme_mode">Mode du thème</string>
     <string name="color_palette">Palette de couleurs</string>
@@ -407,7 +406,7 @@
     <string name="right">Droite</string>
     <string name="player_slider_style">Style du curseur du lecteur</string>
     <string name="default_">Par défaut</string>
-    <string name="apple_music">Apple Music</string>
+    <string name="player_background_studio">Studio</string>
     <string name="squiggly">Ondulé</string>
     <string name="misc">Divers</string>
     <string name="default_open_tab">Onglet d\'ouverture par défaut</string>
@@ -567,7 +566,7 @@
     <string name="restore_failed">Échec de la restauration de la sauvegarde</string>
 
     <string name="discord_integration">Intégration Discord</string>
-    <string name="discord_information">Sonara utilise la bibliothèque KizzyRPC pour définir le statut de votre compte Discord. Cela implique l\'utilisation d\'une connexion à la passerelle Discord, ce qui peut être considéré comme une violation des conditions d\'utilisation de Discord. Cependant, aucun cas de suspension de compte utilisateur n\'est connu pour cette raison. Utilisez à vos risques et périls.\n\nExhale extrait uniquement votre jeton, tout le reste est stocké localement.</string>
+    <string name="discord_information">Exhale utilise la bibliothèque KizzyRPC pour définir le statut de votre compte Discord. Cela implique l\'utilisation d\'une connexion à la passerelle Discord, ce qui peut être considéré comme une violation des conditions d\'utilisation de Discord. Cependant, aucun cas de suspension de compte utilisateur n\'est connu pour cette raison. Utilisez à vos risques et périls.\n\nExhale extrait uniquement votre jeton, tout le reste est stocké localement.</string>
     <string name="dismiss">Ignorer</string>
     <string name="options">Options</string>
     <string name="preview">Aperçu</string>
@@ -634,7 +633,7 @@
 
     <!-- App icon -->
     <string name="app_icon">Icône de l\'application</string>
-    <string name="app_icon_desc">Choisir l\'icône affichée par Sonara sur votre écran d\'accueil</string>
+    <string name="app_icon_desc">Choisir l\'icône affichée par Exhale sur votre écran d\'accueil</string>
     <string name="app_icon_change_warning">La mise à jour de l\'icône peut prendre quelques secondes, et certains lanceurs suppriment le raccourci de l\'écran d\'accueil jusqu\'à ce que vous le rajoutiez.</string>
     <string name="app_icon_gtavi">GTA VI</string>
     <string name="app_icon_white">Or</string>
@@ -655,7 +654,7 @@
     <string name="preset_imported">Préréglage importé</string>
     <string name="preset_import_failed">Ce fichier n\'est pas un préréglage valide.</string>
     <string name="preset_import_too_large">Ce préréglage est trop volumineux pour être importé.</string>
-    <string name="preset_import_newer_version">Ce préréglage a été créé avec une version plus récente de Sonara.</string>
+    <string name="preset_import_newer_version">Ce préréglage a été créé avec une version plus récente de Exhale.</string>
     <string name="preset_category_colors">Couleurs</string>
     <string name="preset_category_layout">Mise en page et dimensions</string>
     <string name="preset_category_font">Polices</string>
@@ -706,7 +705,7 @@
 
     <string name="media_import_too_large">Ce fichier est trop volumineux.</string>
     <string name="media_import_unsupported">Seules les images PNG, JPEG, WebP et SVG sont prises en charge.</string>
-    <string name="media_import_unsafe_svg">Ce SVG utilise des fonctionnalités que Sonara ne peut pas rendre.</string>
+    <string name="media_import_unsafe_svg">Ce SVG utilise des fonctionnalités que Exhale ne peut pas rendre.</string>
     <string name="media_import_corrupt">Impossible de lire cette image.</string>
     <string name="media_import_too_many_pixels">Cette image est trop grande pour être décodée en toute sécurité.</string>
     <string name="media_import_io">Impossible de lire ce fichier.</string>
@@ -718,8 +717,8 @@
     <string name="diy_rotation">Rotation</string>
     <string name="diy_size">Taille</string>
     <string name="local_permission_title">Autoriser l\'accès à votre musique</string>
-    <string name="local_permission_body">Sonara a besoin d\'une autorisation pour lire les fichiers audio sur cet appareil afin de constituer votre bibliothèque locale. Rien ne quitte votre téléphone.</string>
-    <string name="local_permission_blocked_body">L\'accès a été désactivé pour Sonara. Ouvrez les Paramètres, puis autorisez Musique et audio pour voir la musique sur cet appareil.</string>
+    <string name="local_permission_body">Exhale a besoin d\'une autorisation pour lire les fichiers audio sur cet appareil afin de constituer votre bibliothèque locale. Rien ne quitte votre téléphone.</string>
+    <string name="local_permission_blocked_body">L\'accès a été désactivé pour Exhale. Ouvrez les Paramètres, puis autorisez Musique et audio pour voir la musique sur cet appareil.</string>
     <string name="local_permission_allow">Autoriser l\'accès</string>
     <string name="local_permission_open_settings">Ouvrir les Paramètres</string>
     <string name="local_empty_title">Aucune musique trouvée</string>

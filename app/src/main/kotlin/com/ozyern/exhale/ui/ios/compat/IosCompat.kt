@@ -346,11 +346,15 @@ fun HorizontalDivider(
     modifier: Modifier = Modifier,
     thickness: Dp = 0.33.dp,
     color: Color = Color.Unspecified,
-) = CupertinoHorizontalDivider(
-    modifier = modifier,
-    thickness = thickness,
-    color = if (color.isSpecified) color else IosTheme.colors.separator,
-)
+) {
+    // The floating menu is one flat list on glass; its rows are set apart by space, not lines.
+    if (com.ozyern.exhale.ui.component.LocalInMenuPanel.current) return
+    CupertinoHorizontalDivider(
+        modifier = modifier,
+        thickness = thickness,
+        color = if (color.isSpecified) color else IosTheme.colors.separator,
+    )
+}
 
 @Composable
 fun VerticalDivider(
@@ -499,6 +503,13 @@ private fun CompatCupertinoButton(
     outlined: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val footer = com.ozyern.exhale.ui.component.LocalDialogActions.current
+    if (footer != null) {
+        // A dialog's footer draws its own buttons; only a colour the caller chose carries over.
+        val chosen = contentColor.takeIf { it != IosTheme.tint && it != IosTheme.colors.onAccent } ?: Color.Unspecified
+        com.ozyern.exhale.ui.component.DialogActionButton(footer, onClick, enabled, chosen, content)
+        return
+    }
     CupertinoButton(
         onClick = onClick,
         modifier = modifier.defaultMinSize(minHeight = 34.dp),
@@ -509,7 +520,11 @@ private fun CompatCupertinoButton(
             // real colour, and Transparent is that same nothing.
             containerColor = if (background.isSpecified) background else Color.Transparent,
             contentColor = contentColor,
-            disabledContainerColor = if (background.isSpecified) background else Color.Transparent,
+            disabledContainerColor = when {
+                !background.isSpecified -> Color.Transparent
+                background == IosTheme.tint -> IosTheme.colors.secondarySystemFill
+                else -> background
+            },
             disabledContentColor = IosTheme.colors.tertiaryLabel,
         ),
         border = border ?: if (outlined) {
@@ -526,8 +541,15 @@ private fun CompatCupertinoButton(
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val ink = when {
+                !background.isSpecified -> LocalIosContentColor.current
+                enabled -> contentColor
+                else -> IosTheme.colors.tertiaryLabel
+            }
             CompositionLocalProvider(
                 LocalTextStyle provides IosTheme.typography.body,
+                LocalIosContentColor provides ink,
+                LocalContentColor provides ink,
                 content = { content() },
             )
         }

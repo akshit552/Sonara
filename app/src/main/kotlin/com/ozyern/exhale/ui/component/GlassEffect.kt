@@ -42,8 +42,9 @@ import com.ozyern.exhale.ui.component.backdrop.poolLens
 import com.ozyern.exhale.ui.component.backdrop.highlight.Highlight
 import com.ozyern.exhale.ui.component.backdrop.highlight.HighlightStyle
 import com.ozyern.exhale.ui.component.backdrop.shadow.Shadow
-import com.ozyern.exhale.ui.utils.outerDarkRim
 import com.ozyern.exhale.designsystem.ExhaleDesignTokens
+import com.ozyern.exhale.designsystem.glass.ExhaleGlassTokens
+import com.ozyern.exhale.designsystem.glass.GlassIntensity
 
 /**
  * User-configurable parameters of the liquid glass effect, sourced from DataStore
@@ -95,7 +96,24 @@ data class GlassEffectConfig(
     val sidePanelColor: Color = Color.Unspecified,
     val sidePanelSurfaceOpacity: Float = ExhaleDesignTokens.Glass.SidePanelTintOpacity,
     val sidePanelTextColor: Color = Color.Unspecified,
+    /** True when the user picked [surfaceTintColor] (otherwise it is the theme's resolved default). */
+    val customTint: Boolean = false,
+    /** True when the user picked [highlightColor]. */
+    val customHighlight: Boolean = false,
+    /** True when the user picked [puckColor]. */
+    val customPuck: Boolean = false,
+    /** The theme's own glass, when it has one; a colour the user picked still wins over it. */
+    val metal: GlassMetal? = null,
+    /** Settings › Liquid glass › Clear ↔ Tinted, 0..1. See [ExhaleGlassTokens.intensity]. */
+    val intensity: Float = ExhaleGlassTokens.DefaultIntensity,
 ) {
+    /** The multipliers [intensity] puts on every surface's frost, tint, lens and rim. */
+    val intensityCurve: GlassIntensity get() = ExhaleGlassTokens.intensity(intensity)
+
+    /** The frost of everything that floats over a page: enough to turn the text behind it into soft light. */
+    val frostDp: Float
+        get() = (blurRadius * BarFrost * intensityCurve.blurScale).coerceAtMost(ExhaleGlassTokens.MaxBlurDp)
+
     /** Copies the side panel's effect settings into the shared fields. */
     fun forSidePanel(isDark: Boolean? = null): GlassEffectConfig = copy(
         vibrancy = sidePanelVibrancy,
@@ -123,6 +141,38 @@ data class GlassEffectConfig(
 }
 
 /**
+ * A theme's material for the shared glass: the [film] tinting it and an edge of two colours, [lit]
+ * where the light lands and [shade] on the corner opposite. [taper] is how quickly the edge dies
+ * along the sides. Blur, refraction and how strongly all of it shows stay with the settings.
+ */
+@androidx.compose.runtime.Immutable
+data class GlassMetal(
+    val film: Color,
+    val lit: Color,
+    val shade: Color,
+    val filmAlpha: Float,
+    val taper: Float,
+    /** How much stronger the edge is than clear glass's, to show on a darker body. */
+    val glint: Float,
+    /** The share of the vibrancy slider's extra colour that gets through. */
+    val vibrancy: Float,
+)
+
+/**
+ * Settings › Liquid glass at its defaults: the preferences start here, and the shared material reads
+ * every control relative to these values, so at the defaults each surface keeps its own look.
+ */
+val GlassSettingsDefaults = GlassEffectConfig(
+    vibrancy = 2f,
+    blurRadius = 2f,
+    lensHeight = 0.60f,
+    lensAmount = 0.69f,
+    surfaceOpacity = 0.28f,
+    highlightOpacity = 0.33f,
+    puckOpacity = 0.8f,
+)
+
+/**
  * Rendering modes for glass surfaces, from refractive liquid to a translucent fill.
  */
 enum class GlassStyle {
@@ -145,6 +195,9 @@ enum class GlassComponent {
     NAV_BAR,
     SIDE_PANEL,
 }
+
+/** How far glare behind dark glass, or shade behind light glass, is pulled in for its labels. */
+private const val PoolLegibility = 0.5f
 
 /** Maximum lens height and amount at a preference value of 1. */
 internal const val LENS_MAX_DP = ExhaleDesignTokens.Glass.MaxLensDp
@@ -179,10 +232,9 @@ fun isLowRamDevice(): Boolean {
     }
 }
 
-/** Combines the API-level check, low-RAM check, and low-end TV mode check; use this to gate glass. */
+/** Combines the API-level check with the low-RAM device check; use this to gate glass. */
 @Composable
-fun isGlassAllowed(): Boolean =
-    isGlassSupported() && !isLowRamDevice() && !com.ozyern.exhale.tv.LocalLowEndTvMode.current
+fun isGlassAllowed(): Boolean = isGlassSupported() && !isLowRamDevice()
 
 /** Maps the 0..2 vibrancy preference to a saturation multiplier. */
 fun glassSaturation(vibrancy: Float): Float = 1f + 0.5f * vibrancy.coerceIn(0f, 2f)
@@ -273,8 +325,8 @@ val LocalAppMotionFrozen = staticCompositionLocalOf<State<Boolean>> {
 /** Optional cache key for reusing glass output over looping video backdrops. */
 val LocalBackdropLoopBucket = staticCompositionLocalOf<(() -> Int)?> { null }
 
-/** Whether the Apple Music style is active, used to select its matching icons. */
-val LocalAppleMusicUi = staticCompositionLocalOf { false }
+/** Whether the Studio style is active, used to select its matching icons. */
+val LocalStudioUi = staticCompositionLocalOf { false }
 
 /**
  * Draws a glass surface from [LocalAppBackdrop], applying configured blur,
@@ -299,6 +351,10 @@ fun Modifier.liquidGlass(
     rimTintColor: Color = Color.Unspecified,
     /** Disable for surfaces that draw their own elevation shadow. */
     outerShadow: Boolean = true,
+    /** The shared material's role for this surface; see [GlassRole]. */
+    role: com.ozyern.exhale.designsystem.glass.GlassRole = com.ozyern.exhale.designsystem.glass.GlassRole.Header,
+    /** Names the surface in the debug glass-tier log. */
+    name: String = "liquidGlass/${role.name}",
 ): Modifier {
     if (!isGlassAllowed()) {
         val dark = glassUsesDarkAppearance()
@@ -324,10 +380,13 @@ fun Modifier.liquidGlass(
     // Pixel-sized effect parameters operate on the backdrop layer at its recorded
     // resolution, so they are pre-multiplied by the resolution scale to keep the
     // same visual size.
-    val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
+    val intensity = config.intensityCurve
+    val frost = if (blurRadiusDp == config.blurRadius) config.frostDp
+        else (blurRadiusDp * intensity.blurScale).coerceAtMost(ExhaleGlassTokens.MaxBlurDp)
+    val blurPx = with(density) { frost.dp.toPx() } * resolutionScale
     val saturation = glassSaturation(config.vibrancy)
     val lensHeightPx = with(density) { (config.lensHeight * LENS_MAX_DP).dp.toPx() } * resolutionScale
-    val lensAmountPx = with(density) { (config.lensAmount * LENS_MAX_DP).dp.toPx() } * resolutionScale
+    val lensAmountPx = with(density) { (config.lensAmount * LENS_MAX_DP * intensity.refractionScale).dp.toPx() } * resolutionScale
     val ambientColor = LocalAmbientBackgroundColor.current.value
     val isDark = glassUsesDarkAppearance()
     val baseSurfaceColor = com.ozyern.exhale.ui.theme.GlassTintTokens.glassBaseColor(isDark)
@@ -341,26 +400,37 @@ fun Modifier.liquidGlass(
     }
 
     val isHeroContext = ambientColor.isSpecified && !ambientColor.isHueless()
+    val metal = config.metal
     val tintColor = when {
+        metal != null && !config.customTint -> metal.film
         config.surfaceTintColor.isSpecified -> config.surfaceTintColor
         isHeroContext -> ambientColor
         else -> com.ozyern.exhale.ui.theme.GlassTintTokens.neutralTintColor(isDark)
     }
     val tintOpacity = when {
-        config.surfaceTintColor.isSpecified -> config.surfaceOpacity.coerceIn(0f, 1f)
+        metal != null && !config.customTint ->
+            (metal.filmAlpha * config.surfaceOpacity / GlassSettingsDefaults.surfaceOpacity).coerceIn(0f, 1f)
+        config.customTint -> config.surfaceOpacity.coerceIn(0f, 1f)
+        config.surfaceTintColor.isSpecified -> (config.surfaceOpacity * ClearSurfaceShare).coerceIn(0f, 1f)
         isHeroContext -> com.ozyern.exhale.ui.theme.GlassTintTokens.heroTintOpacity(isDark)
         else -> 1f
     }
     // Neutral tints carry their own spec alpha (0.06/0.05); copy(alpha=1) would
     // make them opaque. Multiply so 1f means "use tint's own alpha".
-    val effectiveTintAlpha = (tintColor.alpha * tintOpacity).coerceIn(0f, 1f)
+    val effectiveTintAlpha = (tintColor.alpha * tintOpacity * intensity.tintScale)
+        .coerceIn(0f, ExhaleGlassTokens.MaxTintAlpha)
+    // Towards the tinted end the glass takes on a darkened tone of what it sits over.
+    val intensityTint = if (intensity.tintDepth > 0f) {
+        val behind = if (isHeroContext) ambientColor else baseSurfaceColor
+        lerp(tintColor, lerp(behind.copy(alpha = 1f), Color.Black, ExhaleGlassTokens.TintedDarken), intensity.tintDepth)
+    } else tintColor
 
     // Glass crossfades between its light and dark look instead of snapping, so entering a
     // dark-forced screen from a light one does not pop. Read in the draw phase, so animating
     // never recomposes or rebuilds the backdrop effects.
     val glassFade = androidx.compose.animation.core.tween<Color>(GlassThemeFadeMillis)
     val animBaseColor = androidx.compose.animation.animateColorAsState(baseSurfaceColor.copy(alpha = baseSurfaceOpacity), glassFade, label = "glassBase")
-    val animTintColor = androidx.compose.animation.animateColorAsState(tintColor.copy(alpha = effectiveTintAlpha), glassFade, label = "glassTint")
+    val animTintColor = androidx.compose.animation.animateColorAsState(intensityTint.copy(alpha = effectiveTintAlpha), glassFade, label = "glassTint")
 
     if (shouldUseTranslucentGlassFallback(config.style, isRenderEffectSupported())) {
         return this
@@ -391,6 +461,7 @@ fun Modifier.liquidGlass(
         config.depthEffect,
         config.chromaticAberration,
         usePool,
+        isDark,
     ) {
         {
             if (!usePool && saturation != 1f) {
@@ -412,6 +483,7 @@ fun Modifier.liquidGlass(
                         refractionHeight = lensHeightPx,
                         refractionAmount = lensAmountPx,
                         depthEffect = config.depthEffect,
+                        legibility = if (isDark) PoolLegibility else -PoolLegibility,
                     )
                 } else lens(
                     refractionHeight = lensHeightPx,
@@ -425,7 +497,9 @@ fun Modifier.liquidGlass(
 
     // The rim color is separate from the surface tint; an explicit highlight wins.
     val isHeroContextForPluck = (ambientColor.isSpecified && !ambientColor.isHueless()) || rimTintColor.isSpecified
+    val metalRim = metal?.takeIf { !config.customHighlight }
     val rimColor = when {
+        metalRim != null -> metalRim.lit
         config.highlightColor.isSpecified -> config.highlightColor
         rimTintColor.isSpecified -> rimTintColor
         else -> com.ozyern.exhale.ui.theme.GlassTintTokens.pluckColor(isDark, ambientColor)
@@ -435,17 +509,20 @@ fun Modifier.liquidGlass(
         else -> com.ozyern.exhale.ui.theme.GlassTintTokens.pluckOpacity(isDark, isHeroContextForPluck)
     }
     // Apply both component-specific and preference opacity.
-    val rimAlpha = (baseHighlightAlpha * (config.highlightOpacity / EdgeHighlightAlpha)).coerceIn(0f, 1f)
+    val rimAlpha = (baseHighlightAlpha * (config.highlightOpacity / EdgeHighlightAlpha) * intensity.rimScale * (metalRim?.glint ?: 1f) * RimGain).coerceIn(0f, 1f)
 
     val animRim = androidx.compose.animation.animateColorAsState(rimColor.copy(alpha = rimAlpha), glassFade, label = "glassRim")
-    val highlightBlock: (() -> Highlight?)? = remember(applyEdgeEffects, plainBlur, rimTintColor, animatedHighlightAngle) {
+    val highlightBlock: (() -> Highlight?)? = remember(applyEdgeEffects, plainBlur, rimTintColor, animatedHighlightAngle, metalRim) {
         if (applyEdgeEffects && !plainBlur) {
             {
                 Highlight(
                     width = EdgeHighlightWidth,
+                    blurRadius = EdgeHighlightWidth * 0.75f,
                     style = HighlightStyle.Default(
                         color = animRim.value,
                         angle = animatedHighlightAngle,
+                        falloff = metalRim?.taper ?: RimTaper,
+                        shade = metalRim?.shade,
                     ),
                 )
             }
@@ -459,9 +536,6 @@ fun Modifier.liquidGlass(
         if (applyEdgeEffects && !usePool && outerShadow) ({ Shadow.Default }) else null
     }
 
-    // The normal-blend dark rim keeps glass edges visible on light or busy surfaces.
-    // A black Plus-blend stroke is invisible.
-    val darkRimAlpha = (DarkRimAlpha * (config.highlightOpacity / EdgeHighlightAlpha)).coerceIn(0f, 1f)
 
     // RenderEffect is guaranteed supported past this point — the unsupported
     // case already returned the translucent-tint fallback above.
@@ -491,27 +565,20 @@ fun Modifier.liquidGlass(
         backdropScale = resolutionScale,
         frozen = frozen,
         loopBucket = loopBucket,
-    ).then(
-        if (applyEdgeEffects && !plainBlur && darkRimAlpha > 0f) {
-            Modifier.outerDarkRim(
-                shape = shape,
-                width = DarkRimWidth,
-                alpha = darkRimAlpha,
-                angle = animatedHighlightAngle,
-                // Pooled surfaces have no shape clip, so draw only the inner rim.
-                insideOnly = usePool,
-            )
-        } else {
-            Modifier
-        }
     )
 }
 
-/** Dark outer outline paired with [EdgeHighlightWidth]'s light rim: wider so
- *  it extends past it as the outermost layer, dimmer so it outlines without
- *  dirtying the glass. */
+/** Turns the blur dial into dp of frost: 9dp at the default. */
+private const val BarFrost = 4.5f
+
+/** Share of the surface-opacity dial the theme's own tint takes: 0.11 at the default, a film and not a fill. */
+private const val ClearSurfaceShare = 0.4f
+
+/** The same light gathered into less of the edge. */
+private const val RimGain = 1.5f
+
+/** How fast the rim's light dies away from the two lit corners. */
+private const val RimTaper = 3f
+
 /** Length of the light-to-dark glass crossfade. */
 private const val GlassThemeFadeMillis = 280
-
-private val DarkRimWidth = 1.6.dp
-private const val DarkRimAlpha = 0.32f

@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.screens.settings
 
+import com.ozyern.exhale.ui.component.settingsGlyph
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,14 +56,14 @@ fun WearOsScreen(navController: NavController) {
 
     SettingsPage(
         navController = navController,
-        title = if (installingNode != null) "Install on your watch" else "Sonara for Wear OS",
+        title = if (installingNode != null) "Install on your watch" else "Exhale for Wear OS",
         onBack = { if (installingNode != null) installingNode = null else navController.navigateUp() },
         horizontalPadding = 16.dp,
     ) {
         if (!available) {
             Explainer(
-                "This build of Sonara doesn't carry the watch app. The watch talks to the phone through " +
-                    "Google Play services, so it comes with the Play services build of Sonara.",
+                "This build of Exhale doesn't carry the watch app. The watch talks to the phone through " +
+                    "Google Play services, so it comes with the Play services build of Exhale.",
             )
             return@SettingsPage
         }
@@ -75,7 +75,7 @@ fun WearOsScreen(navController: NavController) {
         }
 
         Explainer(
-            "Now playing, controls and lyrics on your wrist. Sonara puts its watch app on your watch " +
+            "Now playing, controls and lyrics on your wrist. Exhale puts its watch app on your watch " +
                 "itself, no computer needed, and keeps it up to date from here.",
         )
         Spacer(Modifier.height(12.dp))
@@ -84,11 +84,11 @@ fun WearOsScreen(navController: NavController) {
             title = "Your watches",
             items = when {
                 list == null -> listOf(
-                    IosSettingsItem(icon = painterResource(R.drawable.watch), title = { Text("Looking for watches…") }),
+                    IosSettingsItem(icon = settingsGlyph(R.drawable.glyph_watch), title = { Text("Looking for watches…") }),
                 )
                 list.isEmpty() -> listOf(
                     IosSettingsItem(
-                        icon = painterResource(R.drawable.watch),
+                        icon = settingsGlyph(R.drawable.glyph_watch),
                         title = { Text("No watch connected") },
                         description = { Text("Pair a Wear OS watch with this phone in its companion app first.") },
                     ),
@@ -129,7 +129,7 @@ private fun watchItem(
         mine && update is WatchUpdateState.Failed -> "Couldn't send the update (${update.reason})"
         else -> when (watch.status) {
             WatchAppStatus.CHECKING -> "Checking…"
-            WatchAppStatus.NOT_INSTALLED -> "Sonara isn't on this watch"
+            WatchAppStatus.NOT_INSTALLED -> "Exhale isn't on this watch"
             WatchAppStatus.UP_TO_DATE -> "Up to date" + watch.versionName?.let { " · $it" }.orEmpty()
             WatchAppStatus.UPDATE_AVAILABLE -> "Update available"
         }
@@ -141,7 +141,7 @@ private fun watchItem(
         else -> null
     }
     return IosSettingsItem(
-        icon = painterResource(R.drawable.watch),
+        icon = settingsGlyph(R.drawable.glyph_watch),
         title = { Text(watch.name) },
         description = { Text(subtitle) },
         trailingContent = action?.let { (label, _) -> { Text(label, color = IosTheme.colors.systemBlue) } },
@@ -197,7 +197,7 @@ private fun InstallSteps(nodeId: String, watchName: String, onDone: () -> Unit) 
     IosSettingsGroup(
         items = listOf(
             IosSettingsItem(
-                icon = painterResource(if (installed) R.drawable.check else R.drawable.download),
+                icon = settingsGlyph(if (installed) R.drawable.glyph_check else R.drawable.glyph_import),
                 title = { Text(if (installed) "Done" else if (busy) "Installing…" else "Install") },
                 enabled = ready || installed,
                 onClick = { if (installed) onDone() else WatchInstaller.pairAndInstall(context, nodeId, code) },
@@ -210,7 +210,7 @@ private fun statusText(state: WatchPairingState): String = when (state) {
     WatchPairingState.Idle, WatchPairingState.Searching -> "Looking for your watch on the Wi-Fi…"
     is WatchPairingState.Found -> "Found your watch. Enter the code it shows."
     WatchPairingState.Pairing -> "Pairing…"
-    WatchPairingState.Installing -> "Installing Sonara on your watch…"
+    WatchPairingState.Installing -> "Installing Exhale on your watch…"
     WatchPairingState.Installed -> "Installed. You can turn Wireless debugging off again."
     WatchPairingState.Unsupported -> "Installing on a watch needs Android 11 or later on this phone."
     is WatchPairingState.Failed -> "That didn't work (${state.reason}). Check the code and try again."

@@ -39,6 +39,15 @@ internal class AppIntentRouter(
     private val partyManagerProvider: ValueProvider<com.ozyern.exhale.jam.JamManager>,
 ) {
 
+    companion object {
+        /** A screen to open, for in-app launches (setup's "pair after setup"); only [OpenableRoutes]. */
+        const val EXTRA_OPEN_ROUTE = "open_route"
+        const val ROUTE_CONNECTED_DEVICES = "settings/connected_devices"
+        const val ROUTE_SPOTIFY = "settings/spotify"
+        const val ROUTE_BACKUP = "settings/backup_restore"
+        private val OpenableRoutes = setOf(ROUTE_CONNECTED_DEVICES, ROUTE_SPOTIFY, ROUTE_BACKUP)
+    }
+
     private val allowedIdPattern = Regex("^[A-Za-z0-9_\\-]+$")
 
     // Keep shared IDs from injecting extra route segments.
@@ -56,6 +65,13 @@ internal class AppIntentRouter(
             navController.navigate("update") { launchSingleTop = true }
             return
         }
+        intent.getStringExtra(EXTRA_OPEN_ROUTE)?.let { route ->
+            intent.removeExtra(EXTRA_OPEN_ROUTE)
+            if (route in OpenableRoutes) {
+                navController.navigate(route) { launchSingleTop = true }
+                return
+            }
+        }
         if (handleDebugIntent(intent, navController)) return
 
         val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return
@@ -64,10 +80,11 @@ internal class AppIntentRouter(
         routeSharedLink(uri, navController)
     }
 
-    private fun routeSharedLink(uri: Uri, navController: NavHostController) {
-        if (openPartyInvite(uri, navController)) return
-        if (joinListenRoom(uri)) return
+    private fun routeSharedLink(link: Uri, navController: NavHostController) {
+        if (openPartyInvite(link, navController)) return
+        if (joinListenRoom(link)) return
 
+        val uri = schemeAsPath(link)
         when (uri.pathSegments.firstOrNull()) {
             "playlist" -> openPlaylist(uri, navController)
             "browse", "album" -> cleanId(uri.lastPathSegment)?.let { browseId ->
@@ -81,10 +98,25 @@ internal class AppIntentRouter(
         }
     }
 
+    /**
+     * `exhale://watch?v=ID` puts the route in the host, where the routes below look for it in the
+     * path: read it as `https://github.com/akshit552/Sonara/watch?v=ID`. `exhale://akshit552.github.io/Sonara/watch?...`
+     * (what the website hands over) already has it in the path.
+     */
+    private fun schemeAsPath(uri: Uri): Uri {
+        val host = uri.host
+        if (!uri.scheme.equals("exhale", ignoreCase = true) || host.isNullOrBlank()) return uri
+        if (host.equals(com.ozyern.exhale.utils.ShareUtils.DOMAIN, ignoreCase = true)) return uri
+        return uri.buildUpon()
+            .scheme("https")
+            .authority(com.ozyern.exhale.utils.ShareUtils.DOMAIN)
+            .path("/$host${uri.path.orEmpty()}")
+            .build()
+    }
+
     /** `exhale://party/CODE?server=...` opens the Party screen, which joins the code on arrival. */
     private fun openPartyInvite(uri: Uri, navController: NavHostController): Boolean {
-        val isPartyScheme = uri.scheme.equals("sonara", ignoreCase = true) || uri.scheme.equals("exhale", ignoreCase = true)
-        if (!isPartyScheme || !uri.host.equals("party", ignoreCase = true)) return false
+        if (!uri.scheme.equals("exhale", ignoreCase = true) || !uri.host.equals("party", ignoreCase = true)) return false
         val code = cleanId(uri.pathSegments.firstOrNull(), min = 4, max = 16) ?: return true
         partyManagerProvider.get().offerInvite(code, uri.getQueryParameter("server"))
         navController.navigate("listen_together/party") { launchSingleTop = true }
@@ -134,7 +166,9 @@ internal class AppIntentRouter(
 
     private fun openSearch(uri: Uri, navController: NavHostController) {
         val query = uri.getQueryParameter("q")?.takeIf { it.isNotBlank() }?.take(200) ?: return
-        navController.openSearchResults(query) { launchSingleTop = true }
+        navController.openSearchResults(query) {
+            popUpTo("search/{query}") { inclusive = true }
+        }
     }
 
     private fun openYouTubeLink(uri: Uri) {

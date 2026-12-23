@@ -88,7 +88,7 @@ object DebugLogs {
     fun tree(context: Context): FileLoggingTree = FileLoggingTree(file(context))
 
     private fun deviceHeader(context: Context): String = buildString {
-        appendLine("Sonara Debug Log")
+        appendLine("Exhale Debug Log")
         appendLine("=".repeat(50))
         appendLine("Time: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}")
         appendLine("Manufacturer: ${Build.MANUFACTURER}")
@@ -122,7 +122,7 @@ object DebugLogs {
     }
 
     fun share(context: Context, playbackLogs: List<PlaybackLogEntry> = emptyList()) {
-        val body = buildBody(context, playbackLogs)
+        val body = LogScrubber.scrub(buildBody(context, playbackLogs))
         try {
             val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val shareFile = File(context.cacheDir, "exhale_log_$ts.txt")
@@ -131,7 +131,7 @@ object DebugLogs {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Sonara debug log")
+                putExtra(Intent.EXTRA_SUBJECT, "exhale debug log")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(Intent.createChooser(intent, "Share debug log"))
@@ -139,7 +139,7 @@ object DebugLogs {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, body)
-                putExtra(Intent.EXTRA_SUBJECT, "Sonara debug log")
+                putExtra(Intent.EXTRA_SUBJECT, "exhale debug log")
             }
             context.startActivity(Intent.createChooser(intent, "Share debug log"))
         }

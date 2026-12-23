@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.player
@@ -26,6 +25,15 @@ object OpenFlacSongs {
         artists = listOf(Artist(name = track.artist, id = null)),
         thumbnail = track.artworkUrl.orEmpty(),
         duration = track.durationSeconds,
+    )
+
+    /** A FLAC file in one of the music folders, played straight from the disk. */
+    fun songForFile(track: LosslessTrack) = SongItem(
+        id = Prefix + track.url,
+        title = track.title,
+        artists = listOfNotNull(track.artist?.let { Artist(name = it, id = null) }),
+        thumbnail = "",
+        duration = track.durationSeconds?.toInt(),
     )
 
     /** The file itself, for mpv to open — or null when [id] isn't a FLAC song. */

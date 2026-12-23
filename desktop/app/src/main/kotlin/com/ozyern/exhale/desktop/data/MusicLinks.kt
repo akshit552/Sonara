@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  *
  * The idea — paste a link from any streaming service and get the same music here — follows
  * SpotiFLAC Mobile's link import (github.com/spotiflacapp/SpotiFLAC-Mobile, MIT).
@@ -52,8 +51,8 @@ object MusicLinks {
         val url = raw.toHttpUrlOrNull() ?: return@withContext null
         val host = url.host.lowercase(Locale.ROOT)
 
-        // YouTube needs no lookup: the link carries the id. Legacy exhale.ozyern.me share links keep YouTube's shape.
-        if (host.endsWith("youtube.com") || host == "youtu.be" || host == ShareLinks.DOMAIN || host == "exhale.ozyern.me") {
+        // YouTube needs no lookup: the link carries the id. Exhale's own share links keep YouTube's shape.
+        if (host.endsWith("youtube.com") || host == "youtu.be" || host == ShareLinks.DOMAIN) {
             val id = url.queryParameter("v") ?: url.pathSegments.firstOrNull()?.takeIf { host == "youtu.be" }
             if (id != null) return@withContext YouTube.queue(listOf(id)).getOrNull()?.firstOrNull()
             return@withContext null
@@ -134,7 +133,7 @@ object MusicLinks {
             .header(
                 "User-Agent",
                 if (mobile) "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
-                else "Sonara Music",
+                else "Sonara (https://github.com/akshit552/Sonara)",
             )
             .header("Accept-Language", "en")
             .build()

@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -32,12 +33,9 @@ import com.ozyern.exhale.ui.component.backdrop.drawBackdrop
 import com.ozyern.exhale.ui.component.backdrop.effects.blur
 import com.ozyern.exhale.ui.component.backdrop.effects.colorControls
 import com.ozyern.exhale.ui.component.backdrop.effects.lens
+import com.ozyern.exhale.ui.component.glass.liquidDroplet
 import com.ozyern.exhale.ui.component.backdrop.isRenderEffectSupported
 import com.ozyern.exhale.ui.component.backdrop.shadow.Shadow
-import com.ozyern.exhale.ui.component.backdrop.highlight.Highlight
-import com.ozyern.exhale.ui.component.backdrop.highlight.HighlightStyle
-import androidx.compose.ui.graphics.isSpecified
-import com.ozyern.exhale.ui.theme.isHueless
 import com.ozyern.exhale.ui.component.elasticStretchLayerBlock
 import com.ozyern.exhale.ui.component.shapes.ContinuousRoundedRectangle
 
@@ -61,7 +59,7 @@ object IosMenuMaterial {
     val DarkPanelFill = Color(0xFF1C1C1E)
 
     /** Menu panel corner radius. */
-    val CornerRadius = 32.dp
+    val CornerRadius = 40.dp
 
     /** Smoothed panel silhouette. */
     val PanelShape = ContinuousRoundedRectangle(
@@ -168,9 +166,6 @@ object IosMenuMaterial {
     }
 }
 
-/** Opacity of the glass rim on every menu. */
-private const val MenuRimAlpha = 0.34f
-
 /** How far a menu leans toward the finger, relative to a glass button's lean. */
 private const val MenuStretch = 2.6f
 
@@ -218,44 +213,18 @@ fun Modifier.iosMenuSurface(
         val opaque = if (IosTheme.colors.isDark) IosMenuMaterial.DarkPanelFill else Color(0xFFF2F2F2)
         withStretch.clip(shape).background(opaque)
     } else if (LocalMenuLiquid.current && LocalMenuLongPress.current) {
-        // Freeze the backdrop while open; the transition scales the recorded layer.
-        val density = LocalDensity.current
-        val dark = IosTheme.colors.isDark
-        // Keep a restrained highlight around the menu edge.
-        val rimColor = com.ozyern.exhale.ui.theme.GlassTintTokens.pluckColor(dark, Color.Unspecified)
-        val rimAlpha = MenuRimAlpha
-        // User-set backdrop resolution (settings slider): pixel-sized params are pre-multiplied
-        // by it so the look is the same at any scale.
-        val resolution by com.ozyern.exhale.utils.rememberPreference(
-            com.ozyern.exhale.constants.MenuBackdropResolutionKey, defaultValue = 1f,
-        )
-        val scale = resolution.coerceIn(0.3f, 1f)
-        val blurPx = with(density) { IosMenuMaterial.LongPressBlurRadius.toPx() } * scale
-        val lensHeightPx = with(density) { IosMenuMaterial.LongPressLensHeight.toPx() } * scale
-        val lensAmountPx = with(density) { IosMenuMaterial.LongPressLensAmount.toPx() } * scale
-        withStretch.drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                colorControls(saturation = IosMenuMaterial.Saturation)
-                blur(blurPx)
-                lens(refractionHeight = lensHeightPx, refractionAmount = lensAmountPx)
-            },
-            backdropScale = scale,
-            frozen = { true },
-            highlight = {
-                Highlight(
-                    width = com.ozyern.exhale.ui.component.EdgeHighlightWidth,
-                    style = HighlightStyle.Default(
-                        color = rimColor.copy(alpha = rimAlpha),
-                        angle = com.ozyern.exhale.ui.component.HighlightAngleFrozen,
-                    ),
-                )
-            },
-            shadow = { IosMenuMaterial.PanelShadow },
-            onDrawBehind = { drawOutline(shape.createOutline(size, layoutDirection, this), frostBase) },
-            onDrawSurface = { drawRect(fill) },
-        )
+        val dark = com.ozyern.exhale.ui.component.glassUsesDarkAppearance()
+        val config = com.ozyern.exhale.ui.component.LocalGlassEffectConfig.current
+        val optics = androidx.compose.runtime.remember(config, dark) {
+            com.ozyern.exhale.ui.component.menuOptics(config, dark).copy(shadowAlpha = 0f)
+        }
+        withStretch
+            .shadow(20.dp, shape, ambientColor = Color.Black.copy(alpha = 0.2f), spotColor = Color.Black.copy(alpha = 0.2f))
+            .liquidDroplet(backdrop, optics) { size ->
+                val corner = IosMenuMaterial.CornerRadius.toPx().coerceAtMost(size.minDimension / 2f)
+                com.ozyern.exhale.ui.component.glass.DropletGeometry(size.center, size, corner, size.center, 0f, 1f)
+            }
+            .clip(shape)
     } else if (LocalMenuLiquid.current) {
         // Very low-res sample (blur ~3px there): the blur hides it, and the lens only has
         // to bend a blurred image. The panel's own clip keeps the silhouette crisp.

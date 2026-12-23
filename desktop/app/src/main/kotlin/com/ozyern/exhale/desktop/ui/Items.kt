@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui
@@ -40,12 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
@@ -75,24 +69,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.ozyern.exhale.desktop.data.DesktopPrefs
 import com.ozyern.exhale.desktop.data.LocalSettings
-import com.ozyern.exhale.desktop.data.Pin
-import com.ozyern.exhale.desktop.data.ShareLinks
-import com.ozyern.exhale.desktop.player.SongDownloader
 import com.ozyern.exhale.desktop.ui.glass.glassPlate
-import com.ozyern.exhale.innertube.YouTube
 import com.ozyern.exhale.innertube.models.AlbumItem
 import com.ozyern.exhale.innertube.models.ArtistItem
 import com.ozyern.exhale.innertube.models.PlaylistItem
 import com.ozyern.exhale.innertube.models.SongItem
 import com.ozyern.exhale.innertube.models.YTItem
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.collectAsState
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
 
 /** Seconds for each equalizer bar to rise and fall. */
 private val EqualizerPeriods = floatArrayOf(1.04f, 0.76f, 1.22f)
@@ -105,7 +88,10 @@ fun String.isPlaceholderArtwork(): Boolean = "playlist-empty-state" in this
 
 /** YouTube serves thumbnails at whatever size the URL asks for; the feed asks for tiny ones. */
 fun String.resizedThumbnail(px: Int): String =
-    replace(Regex("=w\\d+-h\\d+"), "=w$px-h$px").replace(Regex("=s\\d+(?=[-&]|$)"), "=s$px")
+    replace(SizeByBox, "=w$px-h$px").replace(SizeBySide, "=s$px")
+
+private val SizeByBox = Regex("=w\\d+-h\\d+")
+private val SizeBySide = Regex("=s\\d+(?=[-&]|$)")
 
 fun YTItem.subtitle(): String? = when (this) {
     is SongItem -> artists.joinToString { it.name }
@@ -113,163 +99,6 @@ fun YTItem.subtitle(): String? = when (this) {
     is PlaylistItem -> listOfNotNull(author?.name, songCountText).joinToString(" · ")
     is ArtistItem -> subscriberCountText ?: monthlyListenerCountText ?: "Artist"
 }.takeIf { !it.isNullOrBlank() }
-
-val LocalDesktopPlayer = staticCompositionLocalOf<DesktopPlayer?> { null }
-
-/** Wraps a card or row with right-click coordinates and toggles [expanded]. */
-@Composable
-private fun SecondaryClickArea(
-    key: Any,
-    modifier: Modifier = Modifier,
-    menuContent: @Composable (expanded: Boolean, offset: DpOffset, onDismiss: () -> Unit) -> Unit,
-    content: @Composable () -> Unit,
-) {
-    var menuOpen by remember(key) { mutableStateOf(false) }
-    var clickOffset by remember(key) { mutableStateOf(DpOffset.Zero) }
-    var boxSize by remember { mutableStateOf(IntSize.Zero) }
-    val density = LocalDensity.current
-    Box(
-        modifier
-            .onSizeChanged { boxSize = it }
-            .pointerInput(key) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                            val pos = event.changes.firstOrNull()?.position
-                            if (pos != null) {
-                                clickOffset = with(density) {
-                                    DpOffset(pos.x.toDp(), (pos.y - boxSize.height).toDp())
-                                }
-                            }
-                            event.changes.forEach { it.consume() }
-                            menuOpen = true
-                        }
-                    }
-                }
-            },
-    ) {
-        content()
-        menuContent(menuOpen, clickOffset) { menuOpen = false }
-    }
-}
-
-/** Wraps a song card or row so right-clicking anywhere on it opens [SongActionsMenu] at the cursor. */
-@Composable
-fun SongContextMenuBox(
-    song: SongItem?,
-    modifier: Modifier = Modifier,
-    player: DesktopPlayer? = LocalDesktopPlayer.current,
-    content: @Composable () -> Unit,
-) {
-    if (song == null || player == null) {
-        Box(modifier) { content() }
-        return
-    }
-    SecondaryClickArea(
-        key = song.id,
-        modifier = modifier,
-        menuContent = { expanded, offset, dismiss ->
-            SongActionsMenu(song, player, expanded = expanded, onDismiss = dismiss, offset = offset)
-        },
-        content = content,
-    )
-}
-
-@Composable
-private fun ItemContextMenuBox(
-    item: YTItem,
-    modifier: Modifier = Modifier,
-    player: DesktopPlayer? = LocalDesktopPlayer.current,
-    content: @Composable () -> Unit,
-) {
-    if (item is SongItem) {
-        SongContextMenuBox(song = item, modifier = modifier, player = player, content = content)
-        return
-    }
-    if (player == null || (item !is PlaylistItem && item !is AlbumItem)) {
-        Box(modifier) { content() }
-        return
-    }
-    val scope = rememberCoroutineScope()
-    val downloadedPlaylists by DesktopPrefs.downloadedPlaylists.collectAsState()
-    val playlistDownloads by SongDownloader.playlistDownloads.collectAsState()
-    val pins by DesktopPrefs.pins.collectAsState()
-
-    SecondaryClickArea(
-        key = item.id,
-        modifier = modifier,
-        menuContent = { expanded, offset, dismiss ->
-            MacMenu(expanded = expanded, onDismiss = dismiss, offset = offset) {
-                MacMenuRow(OptionsIcons.Play, "Play") {
-                    player.playNow(item)
-                    dismiss()
-                }
-                if (item is PlaylistItem) {
-                    val isDownloading = item.id in playlistDownloads
-                    val isDownloaded = downloadedPlaylists.any { it.id == item.id }
-                    MacMenuRow(
-                        OptionsIcons.Download,
-                        when {
-                            isDownloading -> "Cancel download"
-                            isDownloaded -> "Remove download"
-                            else -> "Download playlist"
-                        },
-                    ) {
-                        when {
-                            isDownloading -> SongDownloader.cancelPlaylistDownload(item.id)
-                            isDownloaded -> SongDownloader.removePlaylistDownload(item.id)
-                            else -> SongDownloader.downloadPlaylist(item.id, item.title, item.author?.name, item.thumbnail)
-                        }
-                        dismiss()
-                    }
-                    val pinned = pins.any { it.id == item.id }
-                    MacMenuRow(OptionsIcons.Pin, if (pinned) "Unpin" else "Pin") {
-                        DesktopPrefs.togglePin(Pin(Pin.Kind.Playlist, item.id, item.title, item.author?.name, item.thumbnail))
-                        dismiss()
-                    }
-                    if (!item.id.startsWith("local:")) {
-                        MacMenuRow(OptionsIcons.ShareNodes, "Copy link") {
-                            runCatching {
-                                Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(ShareLinks.playlist(item.id)), null)
-                            }
-                            AppToast.show("Link copied to clipboard")
-                            dismiss()
-                        }
-                    }
-                } else if (item is AlbumItem) {
-                    MacMenuRow(OptionsIcons.Download, "Download album") {
-                        AppToast.show("Loading album \"${item.title}\"...")
-                        scope.launch(Dispatchers.IO) {
-                            val albumSongs = YouTube.album(item.browseId).getOrNull()?.songs.orEmpty()
-                            if (albumSongs.isNotEmpty()) {
-                                SongDownloader.downloadSongs(albumSongs, item.title)
-                            } else {
-                                AppToast.show("Couldn't load tracks for \"${item.title}\"")
-                            }
-                        }
-                        dismiss()
-                    }
-                    val pinned = pins.any { it.id == item.browseId }
-                    MacMenuRow(OptionsIcons.Pin, if (pinned) "Unpin" else "Pin") {
-                        DesktopPrefs.togglePin(Pin(Pin.Kind.Album, item.browseId, item.title, item.artists?.joinToString { it.name }, item.thumbnail))
-                        dismiss()
-                    }
-                    item.playlistId.takeIf { it.isNotBlank() }?.let { pid ->
-                        MacMenuRow(OptionsIcons.ShareNodes, "Copy link") {
-                            runCatching {
-                                Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(ShareLinks.album(pid)), null)
-                            }
-                            AppToast.show("Link copied to clipboard")
-                            dismiss()
-                        }
-                    }
-                }
-            }
-        },
-        content = content,
-    )
-}
 
 /** Press squish + hover lift shared by every card, as springs so an interrupted press never snaps. */
 @Composable
@@ -314,7 +143,6 @@ fun ItemCard(
     // page they open shows first, so the cover in flight is already in memory.
     val artPx = if (flies) 544 else thumbnailSizeFor(cardSize.value * LocalDensity.current.density)
 
-    ItemContextMenuBox(item = item) {
     Column(
         modifier = Modifier
             .width(cardSize)
@@ -322,6 +150,7 @@ fun ItemCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .itemMenu(item)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null) {
                 if (flies) SharedArt.claim(sharedKey)
@@ -427,7 +256,6 @@ fun ItemCard(
             )
         }
     }
-    }
 }
 
 /**
@@ -435,7 +263,7 @@ fun ItemCard(
  * never the round photo, so it can't pass for the artist's profile. Pressing it plays the station.
  */
 @Composable
-fun StationCard(title: String, subtitle: String?, image: String?, onClick: () -> Unit, artSize: Dp? = null) {
+fun StationCard(title: String, subtitle: String?, image: String?, onClick: () -> Unit, artSize: Dp? = null, item: YTItem? = null) {
     val settings = LocalSettings.current
     val cardSize = artSize ?: if (settings.gridSize == "SMALL") 136.dp else 168.dp
     val interaction = remember { MutableInteractionSource() }
@@ -452,6 +280,7 @@ fun StationCard(title: String, subtitle: String?, image: String?, onClick: () ->
                 scaleX = scale
                 scaleY = scale
             }
+            .itemMenu(item)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
@@ -506,7 +335,6 @@ fun HeroCard(song: SongItem, isActive: Boolean, onClick: () -> Unit) {
     val (scale, hovered) = rememberCardMotion(interaction)
     val shape = MaterialTheme.shapes.extraLarge
 
-    SongContextMenuBox(song = song) {
     Box(
         modifier = Modifier
             .width(250.dp)
@@ -518,6 +346,7 @@ fun HeroCard(song: SongItem, isActive: Boolean, onClick: () -> Unit) {
             .shadow(if (hovered) 24.dp else 0.dp, shape, clip = false)
             .clip(shape)
             .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shape)
+            .itemMenu(song)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
@@ -552,7 +381,6 @@ fun HeroCard(song: SongItem, isActive: Boolean, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
     }
 }
 
@@ -594,10 +422,12 @@ fun EqualizerBars(color: Color, modifier: Modifier = Modifier) {
     val reduced = LocalSettings.current.reducedMotion
     val clock = remember { mutableFloatStateOf(0.6f) }
     val focused by androidx.compose.runtime.rememberUpdatedState(androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused)
+    val window = LocalWindowAway.current
     LaunchedEffect(reduced) {
         if (reduced) return@LaunchedEffect
         val start = System.nanoTime()
         while (true) {
+            window.awaitBack()
             clock.floatValue = (System.nanoTime() - start) / 1_000_000_000f
             delay(if (focused) 33 else UnfocusedTickMs)
         }
@@ -624,43 +454,11 @@ fun EqualizerBars(color: Color, modifier: Modifier = Modifier) {
 @Composable
 @OptIn(ExperimentalComposeUiApi::class)
 fun SongRow(song: SongItem, isActive: Boolean, onClick: () -> Unit, player: DesktopPlayer? = null) {
-    val activePlayer = player ?: LocalDesktopPlayer.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val shape = RoundedCornerShape(16.dp)
-    var menuOpen by remember(song.id) { mutableStateOf(false) }
-    var menuOffset by remember(song.id) { mutableStateOf(DpOffset.Zero) }
-    var rowSize by remember { mutableStateOf(IntSize.Zero) }
-    val density = LocalDensity.current
+    var menuOpen by remember { mutableStateOf(false) }
 
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .onSizeChanged { rowSize = it }
-            .then(
-                if (activePlayer == null) {
-                    Modifier
-                } else {
-                    Modifier.pointerInput(song.id) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                    val pos = event.changes.firstOrNull()?.position
-                                    if (pos != null) {
-                                        menuOffset = with(density) {
-                                            DpOffset(pos.x.toDp(), (pos.y - rowSize.height).toDp())
-                                        }
-                                    }
-                                    event.changes.forEach { it.consume() }
-                                    menuOpen = true
-                                }
-                            }
-                        }
-                    }
-                },
-            ),
-    ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -672,6 +470,16 @@ fun SongRow(song: SongItem, isActive: Boolean, onClick: () -> Unit, player: Desk
                 },
             )
             .hoverable(interaction)
+            // Right-click is how a song's actions have always opened; the ⋯ is for finding out they exist.
+            .then(
+                if (player == null) {
+                    Modifier
+                } else {
+                    Modifier.onPointerEvent(PointerEventType.Press) { event ->
+                        if (event.buttons.isSecondaryPressed) menuOpen = true
+                    }
+                },
+            )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -713,26 +521,12 @@ fun SongRow(song: SongItem, isActive: Boolean, onClick: () -> Unit, player: Desk
                 modifier = Modifier.weight(0.6f).padding(horizontal = 16.dp),
             )
         }
-        val downloaded by DesktopPrefs.downloaded.collectAsState()
-        if (song.id in downloaded) {
-            Spacer(Modifier.width(10.dp))
-            Icon(
-                OptionsIcons.Download,
-                contentDescription = "Downloaded",
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                modifier = Modifier.size(13.dp),
-            )
-        }
         song.duration?.let {
-            Spacer(Modifier.width(12.dp))
             Text(formatTime(it.toDouble()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (activePlayer != null) {
+        if (player != null) {
             Box {
-                PressableIcon(onClick = {
-                    menuOffset = DpOffset.Zero
-                    menuOpen = true
-                }, size = 34.dp) {
+                PressableIcon(onClick = { menuOpen = true }, size = 34.dp) {
                     Icon(
                         NavIcons.More,
                         contentDescription = "More",
@@ -740,12 +534,9 @@ fun SongRow(song: SongItem, isActive: Boolean, onClick: () -> Unit, player: Desk
                         modifier = Modifier.size(20.dp),
                     )
                 }
+                SongActionsMenu(song, player, expanded = menuOpen, onDismiss = { menuOpen = false })
             }
         }
-    }
-    if (activePlayer != null) {
-        SongActionsMenu(song, activePlayer, expanded = menuOpen, onDismiss = { menuOpen = false }, offset = menuOffset)
-    }
     }
 }
 

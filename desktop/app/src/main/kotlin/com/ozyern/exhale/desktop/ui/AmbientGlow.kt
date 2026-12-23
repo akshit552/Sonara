@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui
@@ -134,10 +133,12 @@ fun AmbientGlow(colors: List<Color>, modifier: Modifier = Modifier, intensity: F
     val phase = remember { mutableFloatStateOf(0f) }
     val drifting = blobs.isNotEmpty()
     val focused by androidx.compose.runtime.rememberUpdatedState(androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused)
+    val window = LocalWindowAway.current
     LaunchedEffect(drifting) {
         if (!drifting) return@LaunchedEffect
         val start = System.nanoTime()
         while (true) {
+            window.awaitBack()
             if (isPaused) {
                 delay(250L)
                 continue

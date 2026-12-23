@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.ui
@@ -57,6 +56,21 @@ object UiMotion {
     /** Something just moved; count the interface as busy for [millis] more. */
     fun poke(millis: Long = 500) {
         busyUntil = System.nanoTime() + millis * 1_000_000L
+    }
+
+    @Volatile private var touchedAt = System.nanoTime()
+
+    /** The pointer moved, a key went down or the window changed size. */
+    fun touched() {
+        touchedAt = System.nanoTime()
+    }
+
+    /**
+     * Waits for a moment nobody would notice a long frame in: nothing moving, and no hand on the mouse or
+     * the keyboard for [millis].
+     */
+    suspend fun awaitIdle(millis: Long = 4_000) {
+        while (busy || System.nanoTime() - touchedAt < millis * 1_000_000L) kotlinx.coroutines.delay(400)
     }
 }
 

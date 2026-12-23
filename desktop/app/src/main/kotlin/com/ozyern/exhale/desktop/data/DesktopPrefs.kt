@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.data
@@ -28,21 +27,6 @@ data class SavedQueue(val songs: List<SongItem>, val index: Int, val positionSec
 data class Pin(val kind: Kind, val id: String, val title: String, val subtitle: String?, val thumbnail: String?) {
     enum class Kind { Song, Album, Playlist, Artist }
 }
-
-data class UserPlaylist(
-    val id: String,
-    val name: String,
-    val songIds: List<String> = emptyList(),
-    val thumbnail: String? = null,
-)
-
-data class DownloadedPlaylist(
-    val id: String,
-    val name: String,
-    val author: String? = null,
-    val thumbnail: String? = null,
-    val songIds: List<String> = emptyList(),
-)
 
 /**
  * The sidebar as the listener left it. [width] is in dp; [folded] holds the headings whose rows are
@@ -77,10 +61,10 @@ object DesktopPrefs {
 
     private val file: File = File(
         System.getenv("APPDATA")?.let(::File) ?: File(System.getProperty("user.home"), ".config"),
-        "Sonara/settings.properties",
+        "Exhale/settings.properties",
     )
 
-    /** `%APPDATA%\Sonara` — caches and the sign-in browser live beside the settings. */
+    /** `%APPDATA%\Exhale` — caches and the sign-in browser live beside the settings. */
     val dataDir: File get() = file.parentFile
 
     private val props = Properties().apply {
@@ -98,15 +82,37 @@ object DesktopPrefs {
 
     private fun put(key: String, value: String?) = putAll(mapOf(key to value))
 
-    @Synchronized
+    /** One thread, so saves land in order; most of them start on the UI thread, which never waits for the disk. */
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { job ->
+        Thread(job, "exhale-settings").apply { isDaemon = true }
+    }
+    private val unsaved = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    init {
+        // Whatever was changed on the way out is still written.
+        Runtime.getRuntime().addShutdownHook(Thread { flush() })
+    }
+
     private fun save() {
+        if (!unsaved.compareAndSet(false, true)) return
+        // A drag or a burst of changes becomes one write of where it ended.
+        writer.execute {
+            runCatching { Thread.sleep(60) }
+            flush()
+        }
+    }
+
+    /** Writes what hasn't been written yet, before returning. */
+    @Synchronized
+    fun flush() {
+        if (!unsaved.getAndSet(false)) return
         runCatching {
             file.parentFile.mkdirs()
             // Written beside it and swapped in whole: rewriting the file in place left it empty or half
             // written for a moment, and anything reading it then (a second Exhale starting, or a crash
             // mid-save and the next launch) lost every setting.
             val next = File(file.parentFile, file.name + ".tmp")
-            next.outputStream().use { props.store(it, "Sonara desktop") }
+            next.outputStream().use { props.store(it, "Exhale desktop") }
             try {
                 java.nio.file.Files.move(
                     next.toPath(),
@@ -122,6 +128,11 @@ object DesktopPrefs {
             }
         }
     }
+
+    /** First-run setup (sources, audio, look, Connect) has been finished or skipped through once. */
+    var setupCompleted: Boolean
+        get() = props.getProperty("setup_completed") == "true"
+        set(value) = put("setup_completed", value.toString())
 
     var onboardingCompleted: Boolean
         get() = props.getProperty("onboarding_completed") == "true"
@@ -167,7 +178,7 @@ object DesktopPrefs {
         _history.value = updated
     }
 
-    /** History as rebuilt with the phone's plays merged in (Exhale Connect), newest first. */
+    /** History as rebuilt with the phone's plays merged in (Sonara Connect), newest first. */
     fun replaceHistory(songs: List<SongItem>) {
         val updated = songs.distinctBy { it.id }.take(300)
         putRecords("history", encodeSongs(updated))
@@ -191,213 +202,6 @@ object DesktopPrefs {
         val updated = if (isFavorite(song.id)) _favorites.value.filterNot { it.id == song.id } else listOf(song) + _favorites.value
         putRecords("favorites", encodeSongs(updated))
         _favorites.value = updated
-        if (isFavorite(song.id) && isDisliked(song.id)) {
-            toggleDislike(song)
-        }
-    }
-
-    // Dislikes
-
-    private val _dislikes = MutableStateFlow(records("dislikes").flatten().toSet())
-    val dislikes: StateFlow<Set<String>> = _dislikes.asStateFlow()
-
-    fun isDisliked(id: String): Boolean = id in _dislikes.value
-
-    fun toggleDislike(song: SongItem) {
-        val current = _dislikes.value
-        val updated = if (song.id in current) current - song.id else current + song.id
-        put("dislikes", updated.joinToString(RECORD.toString()).ifEmpty { null })
-        _dislikes.value = updated
-        if (song.id in updated && isFavorite(song.id)) {
-            val favUpdated = _favorites.value.filterNot { it.id == song.id }
-            putRecords("favorites", encodeSongs(favUpdated))
-            _favorites.value = favUpdated
-        }
-    }
-
-    // Downloaded songs & playlists
-
-    private val _downloaded = MutableStateFlow(records("downloaded_songs").flatten().toSet())
-    val downloaded: StateFlow<Set<String>> = _downloaded.asStateFlow()
-
-    private val _downloadedPaths = MutableStateFlow(readDownloadedPaths())
-    val downloadedPaths: StateFlow<Map<String, String>> = _downloadedPaths.asStateFlow()
-
-    private val _downloadedSongs = MutableStateFlow(readDownloadedSongs())
-    val downloadedSongs: StateFlow<List<SongItem>> = _downloadedSongs.asStateFlow()
-
-    private val _downloadedPlaylists = MutableStateFlow(readDownloadedPlaylists())
-    val downloadedPlaylists: StateFlow<List<DownloadedPlaylist>> = _downloadedPlaylists.asStateFlow()
-
-    fun isDownloaded(id: String): Boolean = id in _downloaded.value
-
-    fun downloadedFilePath(id: String): String? = _downloadedPaths.value[id]
-
-    fun markDownloaded(id: String) {
-        if (id in _downloaded.value) return
-        val updated = _downloaded.value + id
-        put("downloaded_songs", updated.joinToString(RECORD.toString()).ifEmpty { null })
-        _downloaded.value = updated
-    }
-
-    fun markDownloaded(song: SongItem, filePath: String? = null) {
-        val updatedIds = _downloaded.value + song.id
-        val updatedSongs = listOf(song) + _downloadedSongs.value.filterNot { it.id == song.id }
-        val updatedPaths = if (!filePath.isNullOrBlank()) _downloadedPaths.value + (song.id to filePath) else _downloadedPaths.value
-        val values = buildMap<String, String?> {
-            put("downloaded_songs", updatedIds.joinToString(RECORD.toString()).ifEmpty { null })
-            put("downloaded_song_items", encodeSongs(updatedSongs).joinToString(RECORD.toString()) { it.joinToString(FIELD.toString()) })
-            if (updatedPaths != _downloadedPaths.value) {
-                put("downloaded_paths", encodePaths(updatedPaths))
-            }
-        }
-        putAll(values)
-        _downloaded.value = updatedIds
-        _downloadedSongs.value = updatedSongs
-        _downloadedPaths.value = updatedPaths
-    }
-
-    fun unmarkDownloaded(id: String) {
-        val updatedIds = _downloaded.value - id
-        val updatedSongs = _downloadedSongs.value.filterNot { it.id == id }
-        val updatedPaths = _downloadedPaths.value - id
-        putAll(
-            mapOf(
-                "downloaded_songs" to updatedIds.joinToString(RECORD.toString()).ifEmpty { null },
-                "downloaded_song_items" to encodeSongs(updatedSongs).joinToString(RECORD.toString()) { it.joinToString(FIELD.toString()) }.ifEmpty { null },
-                "downloaded_paths" to encodePaths(updatedPaths),
-            ),
-        )
-        _downloaded.value = updatedIds
-        _downloadedSongs.value = updatedSongs
-        _downloadedPaths.value = updatedPaths
-    }
-
-    fun saveDownloadedPlaylist(
-        id: String,
-        name: String,
-        author: String?,
-        thumbnail: String?,
-        songs: List<SongItem>,
-    ): DownloadedPlaylist {
-        val uniqueSongs = songs.distinctBy { it.id }
-        val entry = DownloadedPlaylist(
-            id = id,
-            name = name.ifBlank { "Playlist" },
-            author = author?.ifBlank { null },
-            thumbnail = thumbnail?.ifBlank { null } ?: uniqueSongs.firstOrNull()?.thumbnail,
-            songIds = uniqueSongs.map { it.id },
-        )
-        val updated = listOf(entry) + _downloadedPlaylists.value.filterNot { it.id == id }
-        putAll(
-            mapOf(
-                "downloaded_playlists" to encodeDownloadedPlaylists(updated),
-                "downloaded_playlist_songs_$id" to encodeSongs(uniqueSongs).joinToString(RECORD.toString()) { it.joinToString(FIELD.toString()) }.ifEmpty { null },
-            ),
-        )
-        _downloadedPlaylists.value = updated
-        return entry
-    }
-
-    fun downloadedPlaylist(id: String): DownloadedPlaylist? = _downloadedPlaylists.value.find { it.id == id }
-
-    fun downloadedPlaylistSongs(id: String): List<SongItem> = decodeSongs(records("downloaded_playlist_songs_$id"))
-
-    fun removeDownloadedPlaylist(id: String) {
-        val updated = _downloadedPlaylists.value.filterNot { it.id == id }
-        putAll(
-            mapOf(
-                "downloaded_playlists" to encodeDownloadedPlaylists(updated),
-                "downloaded_playlist_songs_$id" to null,
-            ),
-        )
-        _downloadedPlaylists.value = updated
-    }
-
-    private fun readDownloadedPaths(): Map<String, String> =
-        records("downloaded_paths").mapNotNull { f ->
-            val id = f.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val path = f.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            id to path
-        }.toMap()
-
-    private fun encodePaths(paths: Map<String, String>): String? =
-        paths.entries
-            .map { listOf(it.key, it.value) }
-            .takeIf { it.isNotEmpty() }
-            ?.joinToString(RECORD.toString()) { it.joinToString(FIELD.toString()) }
-
-    private fun readDownloadedSongs(): List<SongItem> {
-        val stored = decodeSongs(records("downloaded_song_items"))
-        val knownIds = stored.mapTo(HashSet()) { it.id }
-        val ids = _downloaded.value
-        if (ids.all { it in knownIds }) return stored
-        val fallbackById = (_favorites.value + _history.value).associateBy { it.id }
-        val recovered = ids.filterNot { it in knownIds }.mapNotNull { fallbackById[it] }
-        return stored + recovered
-    }
-
-    private fun readDownloadedPlaylists(): List<DownloadedPlaylist> =
-        records("downloaded_playlists").mapNotNull { f ->
-            if (f.size < 2) null
-            else DownloadedPlaylist(
-                id = f[0],
-                name = f[1],
-                author = f.getOrNull(2)?.ifBlank { null },
-                thumbnail = f.getOrNull(3)?.ifBlank { null },
-                songIds = f.getOrNull(4).orEmpty().split(LIST).filter { it.isNotBlank() },
-            )
-        }
-
-    private fun encodeDownloadedPlaylists(list: List<DownloadedPlaylist>): String? =
-        list.takeIf { it.isNotEmpty() }?.joinToString(RECORD.toString()) { pl ->
-            listOf(pl.id, pl.name, pl.author.orEmpty(), pl.thumbnail.orEmpty(), pl.songIds.joinToString(LIST.toString()))
-                .joinToString(FIELD.toString())
-        }
-
-    // User Playlists
-
-    private val _playlists = MutableStateFlow(readPlaylists())
-    val playlists: StateFlow<List<UserPlaylist>> = _playlists.asStateFlow()
-
-    fun createPlaylist(name: String): UserPlaylist {
-        val id = "local:${System.currentTimeMillis()}"
-        val playlist = UserPlaylist(id = id, name = name)
-        val updated = _playlists.value + playlist
-        savePlaylists(updated)
-        return playlist
-    }
-
-    fun addSongToPlaylist(playlistId: String, song: SongItem) {
-        val existing = _playlists.value.find { it.id == playlistId } ?: return
-        if (song.id in existing.songIds) return
-        val updatedPlaylist = existing.copy(
-            songIds = existing.songIds + song.id,
-            thumbnail = existing.thumbnail ?: song.thumbnail,
-        )
-        val updated = _playlists.value.map { if (it.id == playlistId) updatedPlaylist else it }
-        savePlaylists(updated)
-        val currentSongs = decodeSongs(records("playlist_songs_$playlistId"))
-        if (currentSongs.none { it.id == song.id }) {
-            putRecords("playlist_songs_$playlistId", encodeSongs(currentSongs + song))
-        }
-    }
-
-    fun playlistSongs(playlistId: String): List<SongItem> = decodeSongs(records("playlist_songs_$playlistId"))
-
-    private fun savePlaylists(list: List<UserPlaylist>) {
-        putRecords("user_playlists", list.map { listOf(it.id, it.name, it.songIds.joinToString(LIST.toString()), it.thumbnail.orEmpty()) })
-        _playlists.value = list
-    }
-
-    private fun readPlaylists(): List<UserPlaylist> = records("user_playlists").mapNotNull { f ->
-        if (f.size < 2) null
-        else UserPlaylist(
-            id = f[0],
-            name = f[1],
-            songIds = f.getOrNull(2).orEmpty().split(LIST).filter { it.isNotBlank() },
-            thumbnail = f.getOrNull(3)?.ifBlank { null },
-        )
     }
 
     // Pins — the Music app's Pins: songs, albums, playlists and artists kept at the top of the sidebar.
@@ -547,11 +351,6 @@ object DesktopPrefs {
         }
         _artists.value = readArtists()
         _history.value = decodeSongs(records("history"))
-        _downloaded.value = records("downloaded_songs").flatten().toSet()
-        _downloadedPaths.value = readDownloadedPaths()
-        _downloadedSongs.value = readDownloadedSongs()
-        _downloadedPlaylists.value = readDownloadedPlaylists()
-        _playlists.value = readPlaylists()
         _searchHistory.value = readSearchHistory()
         _pins.value = readPins()
         _sidebar.value = readSidebar()
@@ -575,6 +374,7 @@ object DesktopPrefs {
             s.duration?.toString().orEmpty(),
             s.album?.name.orEmpty(),
             s.album?.id.orEmpty(),
+            if (s.explicit) "E" else "",
         )
     }
 
@@ -591,6 +391,7 @@ object DesktopPrefs {
             album = f.getOrNull(5)?.takeIf { it.isNotBlank() }?.let { name ->
                 f.getOrNull(6)?.takeIf { it.isNotBlank() }?.let { Album(name, it) }
             },
+            explicit = f.getOrNull(7) == "E",
         )
     }
 

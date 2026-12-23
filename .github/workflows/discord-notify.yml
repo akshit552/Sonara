@@ -30,7 +30,7 @@ jobs:
 
           # Build the embed with jq to safely escape JSON
           PAYLOAD=$(jq -n \
-            --arg title "Sonara $TAG - $TYPE" \
+            --arg title "Exhale $TAG - $TYPE" \
             --arg desc "${BODY_TRIMMED:-No description provided.}" \
             --arg url "$URL" \
             --argjson color "$COLOR" \

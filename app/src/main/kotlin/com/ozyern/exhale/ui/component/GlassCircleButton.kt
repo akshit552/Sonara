@@ -5,6 +5,7 @@
 
 package com.ozyern.exhale.ui.component
 
+import com.ozyern.exhale.ui.component.glass.specularRim
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -155,7 +156,7 @@ fun GlassCircleButton(
     )
 
     val backgroundModifier = if (useGlass) {
-        Modifier.pageChromeGlass(GlassCircleShape)
+        Modifier.pageChromeGlass(GlassCircleShape, glow = false)
     } else if (!forceFlat && hazeState != null) {
         Modifier
             .clip(GlassCircleShape)
@@ -249,7 +250,7 @@ fun ContrastCircleButton(
             .chromeShadow(GlassCircleShape)
             .clip(GlassCircleShape)
             .background(bg)
-            .then(if (filled) Modifier else Modifier.border(1.dp, onTint.copy(alpha = 0.10f), GlassCircleShape))
+            .then(if (filled) Modifier else Modifier.specularRim(GlassCircleShape, strength = 0.35f))
             .combinedClickable(
                 enabled = enabled,
                 onClick = onClick,

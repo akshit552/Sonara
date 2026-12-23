@@ -1,7 +1,6 @@
 /*
- * Exhale Project Original (2026)
- * ozyern (github.com/ozyern)
- * Licensed Under GPL-3.0 | see git history for contributors
+ * Copyright (C) 2026 ozyern and contributors
+ * Licensed under the GNU GPL v3. See LICENSE and NOTICE.
  */
 
 package com.ozyern.exhale.desktop.data
@@ -53,7 +52,7 @@ object LyricSearch {
     private fun geniusHits(query: String): List<Hit> = runCatching {
         val url = "https://genius.com/api/search/multi".toHttpUrl().newBuilder().addQueryParameter("q", query).build()
         val body = client.newCall(
-            Request.Builder().url(url).header("User-Agent", "Sonara Music").build(),
+            Request.Builder().url(url).header("User-Agent", "Sonara (https://github.com/akshit552/Sonara)").build(),
         ).execute().use { if (it.isSuccessful) it.body?.string() else null } ?: return@runCatching emptyList()
         val sections = JSONObject(body).getJSONObject("response").getJSONArray("sections")
         val found = LinkedHashMap<String, Hit>()
