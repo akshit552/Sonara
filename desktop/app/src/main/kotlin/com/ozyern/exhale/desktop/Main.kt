@@ -37,7 +37,6 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.request.crossfade
-import com.jetbrains.WindowDecorations
 import com.ozyern.exhale.desktop.data.AccountSession
 import com.ozyern.exhale.desktop.data.AppLifecycle
 import com.ozyern.exhale.desktop.data.AppSettings
@@ -292,7 +291,7 @@ fun main(args: Array<String>) {
                 // act on every press twice.
                 if (joined) MediaKeys.stop()
             }
-            var titleBar by remember { mutableStateOf<WindowDecorations.CustomTitleBar?>(null) }
+            var titleBar by remember { mutableStateOf<Any?>(null) }
             // The native caption strip is sized in window units; Interface size scales our dp.
             val barHeight = TitleBarHeight.value * settings.uiScale
             DisposableEffect(barHeight) {

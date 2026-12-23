@@ -32,7 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -57,8 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
-import com.jetbrains.JBR
-import com.jetbrains.WindowDecorations
 import java.awt.Cursor
 import java.awt.Frame
 import java.awt.MouseInfo
@@ -92,7 +89,8 @@ object ChromeNav {
  * double-click to maximise and edge resizing. On any other JDK the window is undecorated instead.
  */
 object WindowChrome {
-    val nativeSupported: Boolean by lazy { runCatching { JBR.isWindowDecorationsSupported() }.getOrDefault(false) }
+    // Disabled to avoid sealing violations between jbr-api and JetBrains Runtime's com.jetbrains package.
+    val nativeSupported: Boolean = false
 
     /**
      * Minimise, maximise or restore [frame] the way Windows' own caption buttons do: by posting the
@@ -119,25 +117,16 @@ object WindowChrome {
         }
     }
 
-    fun install(frame: Frame, heightPx: Float): WindowDecorations.CustomTitleBar? {
-        if (!nativeSupported) return null
-        return runCatching {
-            val decorations = JBR.getWindowDecorations() ?: return null
-            decorations.createCustomTitleBar().apply {
-                height = heightPx
-                putProperty("controls.visible", false)
-            }.also { decorations.setCustomTitleBar(frame, it) }
-        }.getOrNull()
-    }
+    fun install(frame: Frame, heightPx: Float): Any? = null
 }
 
 /**
- * Caption row drawn by Exhale: a back button when there's somewhere to go back to,
+ * Caption row drawn by Sonara: a back button when there's somewhere to go back to,
  * an empty stretch that drags the window, and minimise / maximise / close. Transparent, so the
  * page's colour runs to the top of the window.
  */
 @Composable
-fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?, windowState: WindowState, onClose: () -> Unit) {
+fun FrameWindowScope.ExhaleTitleBar(nativeBar: Any?, windowState: WindowState, onClose: () -> Unit) {
     val focused = LocalWindowInfo.current.isWindowFocused
     val ink = if (ChromeNav.lightCaption) Color.Black else Color.White
     val glyph = ink.copy(alpha = if (focused) 0.9f else 0.42f)
@@ -180,23 +169,35 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             @Composable
             fun DragRegion(modifier: Modifier) {
-                if (nativeBar != null) {
-                    // Every event over the empty stretch is caption: Windows drags, snaps and maximises.
-                    Box(
-                        modifier.pointerInput(nativeBar) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    awaitPointerEvent(PointerEventPass.Main)
-                                    nativeBar.forceHitTest(false)
-                                }
-                            }
+                var dragStartScreen by remember { mutableStateOf<java.awt.Point?>(null) }
+                var windowStart by remember { mutableStateOf<java.awt.Point?>(null) }
+                Box(
+                    modifier
+                        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { toggleMaximize() }) }
+                        .pointerInput(window) {
+                            detectDragGestures(
+                                onDragStart = {
+                                    if (windowState.placement == WindowPlacement.Maximized) return@detectDragGestures
+                                    dragStartScreen = runCatching { MouseInfo.getPointerInfo().location }.getOrNull()
+                                    windowStart = window.location
+                                },
+                                onDragEnd = {
+                                    dragStartScreen = null
+                                    windowStart = null
+                                },
+                                onDragCancel = {
+                                    dragStartScreen = null
+                                    windowStart = null
+                                },
+                                onDrag = { _, _ ->
+                                    val start = dragStartScreen ?: return@detectDragGestures
+                                    val win = windowStart ?: return@detectDragGestures
+                                    val now = runCatching { MouseInfo.getPointerInfo().location }.getOrNull() ?: return@detectDragGestures
+                                    window.setLocation(win.x + (now.x - start.x), win.y + (now.y - start.y))
+                                },
+                            )
                         },
-                    )
-                } else {
-                    WindowDraggableArea(modifier) {
-                        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onDoubleTap = { toggleMaximize() }) })
-                    }
-                }
+                )
             }
 
             // The Music app's sidebar button: at the sidebar's top right while it's out, at the window's
@@ -223,7 +224,7 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: WindowDecorations.CustomTitleBar?
 
 @Composable
 private fun CaptionButton(
-    nativeBar: WindowDecorations.CustomTitleBar?,
+    nativeBar: Any?,
     onClick: () -> Unit,
     width: Dp = 46.dp,
     danger: Boolean = false,
@@ -252,21 +253,6 @@ private fun CaptionButton(
         Modifier
             .width(width)
             .fillMaxHeight()
-            .then(
-                if (nativeBar != null) {
-                    // Controls are client area, or Windows would treat a click on them as a drag.
-                    Modifier.pointerInput(nativeBar) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                awaitPointerEvent(PointerEventPass.Initial)
-                                nativeBar.forceHitTest(true)
-                            }
-                        }
-                    }
-                } else {
-                    Modifier
-                },
-            )
             // A button inside the sidebar is a rounded plate, like the Music app's, not a caption block.
             .then(if (rounded) Modifier.padding(vertical = 5.dp).clip(RoundedCornerShape(8.dp)) else Modifier)
             .then(

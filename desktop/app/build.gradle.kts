@@ -106,9 +106,6 @@ dependencies {
     implementation(libs.jna)
     // Reading GitHub's release list for the updates page.
     implementation(libs.json)
-    // JetBrains Runtime API: a custom title bar that keeps Windows' own drag, snap and resize.
-    // Does nothing on other JDKs, where the window falls back to undecorated.
-    implementation("org.jetbrains.runtime:jbr-api:1.9.0")
     // Chromium for the YouTube Music sign-in window. Natives (~100 MB) download on first sign-in.
     implementation("me.friwi:jcefmaven:146.0.10")
 
@@ -228,11 +225,11 @@ compose.desktop {
             // default that's a full, stop-everything collection — a 75 ms freeze in the middle of a
             // scroll. This makes it an ordinary concurrent cycle instead.
             "-XX:+ExplicitGCInvokesConcurrent",
-            "-Xms96m",
-            "-Xmx1g",
+            "-Xms64m",
+            "-Xmx512m",
             // Direct buffers (network, audio) capped: past this the JDK collects to reclaim them
             // instead of letting native memory grow unchecked.
-            "-XX:MaxDirectMemorySize=256m",
+            "-XX:MaxDirectMemorySize=128m",
             // Hand an emptied heap back to Windows sooner; matters most on PCs with little memory.
             "-XX:MinHeapFreeRatio=10",
             "-XX:MaxHeapFreeRatio=30",
