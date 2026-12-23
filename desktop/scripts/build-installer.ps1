@@ -57,6 +57,7 @@ namespace ExhaleSetup
     {
         public const string Version = "$Version";
         public const string RuntimeVersion = "$RuntimeVersion";
+        public const string MpvVersion = "2.x";
     }
 }
 "@ | Set-Content -Path $VersionCs -Encoding UTF8
