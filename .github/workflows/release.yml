@@ -158,3 +158,67 @@ jobs:
               out/SHA256SUMS.txt \
               out/updater.json
           fi
+
+  windows:
+    name: Build Windows setup installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Resolve tag and verify version.properties
+        id: tag
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          VERSION=$(sed -n 's/^VERSION_MAJOR=//p' version.properties).$(sed -n 's/^VERSION_MINOR=//p' version.properties).$(sed -n 's/^VERSION_PATCH=//p' version.properties)
+          echo "tag=$TAG version=$VERSION"
+          test "${TAG#v}" = "$VERSION"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JetBrains Runtime JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: jetbrains
+          java-version: '21'
+          java-package: jdk
+
+      - name: Set Up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+
+      - name: Fetch libmpv
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./desktop/scripts/fetch-libmpv.ps1
+
+      - name: Build Windows installer
+        shell: pwsh
+        env:
+          EXHALE_PACKAGE_JDK: ${{ env.JAVA_HOME }}
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
+          JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
+        run: ./desktop/scripts/build-installer.ps1
+
+      - name: Attach Windows setup to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          VERSION="${{ steps.tag.outputs.version }}"
+          SETUP="Sonara-Setup-$VERSION.exe"
+          mkdir -p out
+          cp "desktop/build/installer/$SETUP" out/
+          cd out
+          sha256sum -b "$SETUP" > windows.sha256
+          gh release upload "$TAG" --repo "${{ github.repository }}" --clobber "$SETUP" windows.sha256

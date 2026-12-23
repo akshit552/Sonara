@@ -1118,7 +1118,7 @@ namespace ExhaleSetup
 
         FrameworkElement WelcomePage()
         {
-            var panel = Heading("Welcome to Exhale", Product.Tagline + " This puts Exhale " + Product.Version + " on your PC — no admin rights needed, and your settings and library stay where they are.");
+            var panel = Heading("Welcome to Sonara", Product.Tagline + " This puts Sonara " + Product.Version + " on your PC — no admin rights needed, and your settings and library stay where they are.");
 
             var table = new Grid { Margin = new Thickness(0, 0, 0, 22) };
             table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1129,7 +1129,7 @@ namespace ExhaleSetup
             var rows = new[]
             {
                 new[] { "What's included", "Version", "Installed" },
-                new[] { "Exhale", Product.Version, existing ?? "—" },
+                new[] { "Sonara", Product.Version, existing ?? "—" },
                 new[] { "JetBrains Runtime", Product.RuntimeVersion, (installed != null ? Installer.RuntimeVersionIn(installed) : null) ?? "—" },
                 new[] { "libmpv audio engine", Product.MpvVersion, (installed != null ? Installer.MpvVersionIn(installed) : null) ?? "—" },
             };
@@ -1154,7 +1154,7 @@ namespace ExhaleSetup
 
             if (existing != null)
             {
-                panel.Children.Add(Note("Exhale " + existing + " is already installed. It will be replaced with " + Product.Version + "."));
+                panel.Children.Add(Note("Sonara " + existing + " is already installed. It will be replaced with " + Product.Version + "."));
             }
 
             var licence = new TextBlock { FontFamily = Theme.BodyFont, FontSize = 13, Foreground = Theme.Brush(Theme.Faint), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };

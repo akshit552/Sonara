@@ -255,20 +255,20 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
-            packageName = "Exhale"
+            packageName = "Sonara"
             // MSI versions are MAJOR.MINOR.BUILD with MAJOR <= 255.
             packageVersion = appVersion
-            vendor = "ozyern"
+            vendor = "akshit552"
             // Shown as the app's name in Task Manager and Installed apps, so just the name.
-            description = "Exhale"
+            description = "Sonara"
 
             // resources/windows/libmpv-2.dll ships next to the app; see scripts/fetch-libmpv.ps1.
             appResourcesRootDir.set(rootProject.layout.projectDirectory.dir("resources"))
             modules("java.management", "java.naming", "java.sql", "jdk.crypto.ec", "jdk.management", "jdk.unsupported")
 
             windows {
-                iconFile.set(rootProject.layout.projectDirectory.file("icons/exhale.ico"))
-                menuGroup = "Exhale"
+                iconFile.set(rootProject.layout.projectDirectory.file("icons/sonara.ico"))
+                menuGroup = "Sonara"
                 perUserInstall = true
                 dirChooser = true
                 shortcut = true
