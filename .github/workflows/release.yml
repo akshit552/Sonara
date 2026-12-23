@@ -129,7 +129,9 @@ jobs:
             --release-notes ".github/release-notes/$TAG.md" \
             --output out/updater.json \
             "${IMAGE_ARGS[@]}" \
-            "out/Sonara-$VERSION-universal.apk"
+            "out/Sonara-$VERSION-universal.apk" \
+            "out/Sonara-$VERSION-arm64-v8a.apk" \
+            "out/Sonara-$VERSION-armeabi-v7a.apk"
           {
             if [ -f ".github/release-notes/$TAG.md" ]; then
               cat ".github/release-notes/$TAG.md"

@@ -45,17 +45,22 @@ def main():
     for value in args.apks:
         path = Path(value)
         name = path.name
-        match = re.fullmatch(r"exhale-(universal|arm32)-(gms|foss)\.apk", name)
+        match = re.fullmatch(r"(?:exhale-(universal|arm32)-(gms|foss)|Sonara-[0-9.]+-(universal|arm64-v8a|armeabi-v7a))\.apk", name)
         if not match or not path.is_file() or path.stat().st_size == 0:
             parser.error(f"unexpected or empty APK: {path}")
-        abi, variant = match.groups()
+        if match.group(1):
+            abi, variant = match.group(1), match.group(2)
+            abis = ["arm64-v8a", "x86_64"] if abi == "universal" else ["armeabi-v7a"]
+        else:
+            abi, variant = match.group(3), "gms"
+            abis = ["arm64-v8a", "x86_64"] if abi == "universal" else [abi]
         digest = hashlib.sha256()
         with path.open("rb") as apk:
             for block in iter(lambda: apk.read(1024 * 1024), b""):
                 digest.update(block)
         assets.append({"name": name, "size": path.stat().st_size, "sha256": digest.hexdigest(),
                        "versionCode": args.version_code + args.nightly_run,
-                       "variant": variant, "abis": ["arm64-v8a", "x86_64"] if abi == "universal" else ["armeabi-v7a"],
+                       "variant": variant, "abis": abis,
                        "minSdk": 26})
     if not assets:
         parser.error("at least one APK is required")
@@ -76,7 +81,7 @@ def main():
     result = {"schemaVersion": 1, "packageName": "com.ozyern.exhale", "version": args.display_version or args.version,
               "channel": "nightly" if args.nightly_run else "stable",
               "versionCode": args.version_code + args.nightly_run,
-              "description": summary or f"Exhale {args.version}", "changelog": changelog,
+              "description": summary or f"Sonara {args.version}", "changelog": changelog,
               "assets": sorted(assets, key=lambda item: (item["variant"], item["name"]))}
     if args.image:
         if not args.image.startswith("https://") or len(args.image) > 2048:
