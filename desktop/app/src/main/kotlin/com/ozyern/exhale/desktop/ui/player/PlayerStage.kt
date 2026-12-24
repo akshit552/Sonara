@@ -211,7 +211,6 @@ internal fun PlayerStage(
             modifier = Modifier.align(if (lyricsLeft) Alignment.TopStart else Alignment.TopEnd),
         )
 
-        StageClock(metrics, motion, lyricsLeft, Modifier.reveal(0.4f, (-10).dp))
         GrabPill(onClose, Modifier.align(Alignment.TopCenter).padding(top = metrics.bar).then(dismissGesture).reveal(0.4f, (-8).dp))
 
         val foot = Modifier.fillMaxWidth().padding(start = metrics.inset, end = metrics.inset).middleAt(metrics.fromFoot(1028)).reveal(0.6f, 20.dp)

@@ -231,11 +231,11 @@ internal fun UpdatesPage(progress: () -> Float) {
         Column(Modifier.widthIn(max = 780.dp).fillMaxWidth().padding(top = 6.dp)) {
             val progressNow = shownDownload.takeIf { update != null }
             ReleaseHero(
-                title = if (update != null && status == UpdateStatus.Available) "Exhale ${update.version()}" else "Software Update",
+                title = if (update != null && status == UpdateStatus.Available) "Sonara ${update.version()}" else "Software Update",
                 status = when {
                     status == UpdateStatus.Checking -> "Checking for updates"
                     status == UpdateStatus.Failed -> "Couldn't reach GitHub"
-                    status == UpdateStatus.UpToDate -> "Exhale is up to date"
+                    status == UpdateStatus.UpToDate -> "Sonara is up to date"
                     progressNow is UpdateDownload.Downloading -> "Downloading, ${percent(progressNow)}%"
                     progressNow is UpdateDownload.Verifying -> "Checking the download"
                     progressNow is UpdateDownload.Ready -> "Ready to install"
@@ -268,13 +268,13 @@ internal fun UpdatesPage(progress: () -> Float) {
                     onNotes = { notesFor = it },
                 )
             }
-            Footnote("Exhale checks github.com/ozyern/exhale for Windows releases. Updates install to your user folder, so no administrator password is needed, and your library and settings stay as they are.")
+            Footnote("Sonara checks github.com/akshit552/Sonara for Windows releases. Updates install to your user folder, so no administrator password is needed, and your library and settings stay as they are.")
 
             Spacer(Modifier.height(22.dp))
             UpdateGroup(Modifier.feedIntro(1.2f, progress)) {
                 UpdateRow(
                     title = "Check for updates automatically",
-                    subtitle = "Look for a new version each time Exhale opens.",
+                    subtitle = "Look for a new version each time Sonara opens.",
                     trailing = { GlassSwitch(settings.checkUpdates, { value -> AppSettings.update { it.copy(checkUpdates = value) } }, look.accent) },
                 )
                 UpdateSeparator()
@@ -367,8 +367,8 @@ private fun StatusBlock(
                         Text("Checking for updates…", style = updateText(14f), color = look.label)
                     }
                     UpdateStatus.UpToDate -> {
-                        Text("Exhale is up to date", style = updateText(15f, FontWeight.SemiBold), color = look.label)
-                        Text("Exhale ${AppInfo.VERSION} (${AppInfo.commit})", style = updateText(12.5f), color = look.secondary)
+                        Text("Sonara is up to date", style = updateText(15f, FontWeight.SemiBold), color = look.label)
+                        Text("Sonara ${AppInfo.VERSION} (${AppInfo.commit})", style = updateText(12.5f), color = look.secondary)
                         installed?.let { UpdateLink("What's new") { onNotes(it) } }
                     }
                     UpdateStatus.Failed -> {
