@@ -36,7 +36,7 @@ object SingleInstance {
 
     /** True when this is the only Exhale running (and now holds the lock). */
     fun acquire(): Boolean {
-        val dir = File(System.getenv("LOCALAPPDATA")?.let(::File) ?: File(System.getProperty("user.home")), "Exhale")
+        val dir = File(System.getenv("LOCALAPPDATA")?.let(::File) ?: File(System.getProperty("user.home")), "Sonara")
         return runCatching {
             dir.mkdirs()
             val opened = RandomAccessFile(File(dir, "instance.lock"), "rw").channel

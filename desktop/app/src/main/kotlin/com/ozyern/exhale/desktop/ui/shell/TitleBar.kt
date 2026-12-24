@@ -90,8 +90,23 @@ object ChromeNav {
  * double-click to maximise and edge resizing. On any other JDK the window is undecorated instead.
  */
 object WindowChrome {
-    // Disabled to avoid sealing violations between jbr-api and JetBrains Runtime's com.jetbrains package.
-    val nativeSupported: Boolean = false
+    private val jbrClass: Class<*>? by lazy { runCatching { Class.forName("com.jetbrains.JBR") }.getOrNull() }
+
+    // Use reflection against JBR's built-in com.jetbrains.JBR so there is no jbr-api jar sealing conflict.
+    val nativeSupported: Boolean by lazy {
+        runCatching {
+            jbrClass?.getMethod("isWindowDecorationsSupported")?.invoke(null) as? Boolean ?: false
+        }.getOrDefault(false)
+    }
+
+    class CustomTitleBarHandle(
+        private val instance: Any,
+        private val forceHitTestMethod: java.lang.reflect.Method,
+    ) {
+        fun forceHitTest(client: Boolean) {
+            runCatching { forceHitTestMethod.invoke(instance, client) }
+        }
+    }
 
     /**
      * Minimise, maximise or restore [frame] the way Windows' own caption buttons do: by posting the
@@ -110,15 +125,56 @@ object WindowChrome {
     const val ScRestore = 0xF120
     private const val WmSysCommand = 0x0112
 
+    private const val GwlStyle = -16
+    private const val WsSysMenu = 0x00080000L
+    private const val WsMinimizeBox = 0x00020000L
+    private const val WsMaximizeBox = 0x00010000L
+    private const val SwpNoMove = 0x0002
+    private const val SwpNoSize = 0x0001
+    private const val SwpNoZOrder = 0x0004
+    private const val SwpFrameChanged = 0x0020
+
+    /** Grants an undecorated AWT window the Win32 style bits needed for taskbar/syscommand minimize & maximize animations. */
+    fun enableWindowAnimations(frame: Frame) {
+        runCatching {
+            val hwnd = com.sun.jna.Native.getComponentID(frame)
+            if (hwnd == 0L) return
+            val ptr = com.sun.jna.Pointer(hwnd)
+            val lib = User32.lib ?: return
+            val style = lib.GetWindowLongPtrW(ptr, GwlStyle)
+            val wanted = style or WsSysMenu or WsMinimizeBox or WsMaximizeBox
+            if (wanted != style) {
+                lib.SetWindowLongPtrW(ptr, GwlStyle, wanted)
+                lib.SetWindowPos(ptr, null, 0, 0, 0, 0, SwpNoMove or SwpNoSize or SwpNoZOrder or SwpFrameChanged)
+            }
+        }
+    }
+
     private interface User32 : com.sun.jna.Library {
         fun PostMessageW(hWnd: com.sun.jna.Pointer, msg: Int, wParam: com.sun.jna.Pointer, lParam: com.sun.jna.Pointer?): Boolean
+        fun GetWindowLongPtrW(hWnd: com.sun.jna.Pointer, nIndex: Int): Long
+        fun SetWindowLongPtrW(hWnd: com.sun.jna.Pointer, nIndex: Int, dwNewLong: Long): Long
+        fun SetWindowPos(hWnd: com.sun.jna.Pointer, hWndInsertAfter: com.sun.jna.Pointer?, x: Int, y: Int, cx: Int, cy: Int, uFlags: Int): Boolean
 
         companion object {
             val lib: User32? by lazy { runCatching { com.sun.jna.Native.load("user32", User32::class.java) }.getOrNull() }
         }
     }
 
-    fun install(frame: Frame, heightPx: Float): Any? = null
+    fun install(frame: Frame, heightPx: Float): Any? {
+        if (!nativeSupported) return null
+        return runCatching {
+            val jbr = jbrClass ?: return null
+            val decorations = jbr.getMethod("getWindowDecorations").invoke(null) ?: return null
+            val bar = decorations.javaClass.getMethod("createCustomTitleBar").invoke(decorations) ?: return null
+            bar.javaClass.getMethod("setHeight", Float::class.javaPrimitiveType).invoke(bar, heightPx)
+            bar.javaClass.getMethod("putProperty", String::class.java, Any::class.java).invoke(bar, "controls.visible", false)
+            val barInterface = Class.forName("com.jetbrains.WindowDecorations\$CustomTitleBar")
+            decorations.javaClass.getMethod("setCustomTitleBar", Frame::class.java, barInterface).invoke(decorations, frame, bar)
+            val forceHitTest = bar.javaClass.getMethod("forceHitTest", Boolean::class.javaPrimitiveType)
+            CustomTitleBarHandle(bar, forceHitTest)
+        }.getOrNull()
+    }
 }
 
 /**
@@ -170,35 +226,49 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: Any?, windowState: WindowState, o
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             @Composable
             fun DragRegion(modifier: Modifier) {
-                var dragStartScreen by remember { mutableStateOf<java.awt.Point?>(null) }
-                var windowStart by remember { mutableStateOf<java.awt.Point?>(null) }
-                Box(
-                    modifier
-                        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { toggleMaximize() }) }
-                        .pointerInput(window) {
-                            detectDragGestures(
-                                onDragStart = {
-                                    if (windowState.placement == WindowPlacement.Maximized) return@detectDragGestures
-                                    dragStartScreen = runCatching { MouseInfo.getPointerInfo().location }.getOrNull()
-                                    windowStart = window.location
-                                },
-                                onDragEnd = {
-                                    dragStartScreen = null
-                                    windowStart = null
-                                },
-                                onDragCancel = {
-                                    dragStartScreen = null
-                                    windowStart = null
-                                },
-                                onDrag = { _, _ ->
-                                    val start = dragStartScreen ?: return@detectDragGestures
-                                    val win = windowStart ?: return@detectDragGestures
-                                    val now = runCatching { MouseInfo.getPointerInfo().location }.getOrNull() ?: return@detectDragGestures
-                                    window.setLocation(win.x + (now.x - start.x), win.y + (now.y - start.y))
-                                },
-                            )
+                val handle = nativeBar as? WindowChrome.CustomTitleBarHandle
+                if (handle != null) {
+                    Box(
+                        modifier.pointerInput(handle) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Main)
+                                    handle.forceHitTest(false)
+                                }
+                            }
                         },
-                )
+                    )
+                } else {
+                    var dragStartScreen by remember { mutableStateOf<java.awt.Point?>(null) }
+                    var windowStart by remember { mutableStateOf<java.awt.Point?>(null) }
+                    Box(
+                        modifier
+                            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { toggleMaximize() }) }
+                            .pointerInput(window) {
+                                detectDragGestures(
+                                    onDragStart = {
+                                        if (windowState.placement == WindowPlacement.Maximized) return@detectDragGestures
+                                        dragStartScreen = runCatching { MouseInfo.getPointerInfo().location }.getOrNull()
+                                        windowStart = window.location
+                                    },
+                                    onDragEnd = {
+                                        dragStartScreen = null
+                                        windowStart = null
+                                    },
+                                    onDragCancel = {
+                                        dragStartScreen = null
+                                        windowStart = null
+                                    },
+                                    onDrag = { _, _ ->
+                                        val start = dragStartScreen ?: return@detectDragGestures
+                                        val win = windowStart ?: return@detectDragGestures
+                                        val now = runCatching { MouseInfo.getPointerInfo().location }.getOrNull() ?: return@detectDragGestures
+                                        window.setLocation(win.x + (now.x - start.x), win.y + (now.y - start.y))
+                                    },
+                                )
+                            },
+                    )
+                }
             }
 
             // The Music app's sidebar button: at the sidebar's top right while it's out, at the window's
@@ -250,10 +320,25 @@ private fun CaptionButton(
         label = "caption_button",
     )
     val tint = if (danger && hovered) Color.White else glyphColor
+    val handle = nativeBar as? WindowChrome.CustomTitleBarHandle
     Box(
         Modifier
             .width(width)
             .fillMaxHeight()
+            .then(
+                if (handle != null) {
+                    Modifier.pointerInput(handle) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial)
+                                handle.forceHitTest(true)
+                            }
+                        }
+                    }
+                } else {
+                    Modifier
+                },
+            )
             // A button inside the sidebar is a rounded plate, like the Music app's, not a caption block.
             .then(if (rounded) Modifier.padding(vertical = 5.dp).clip(RoundedCornerShape(8.dp)) else Modifier)
             .then(

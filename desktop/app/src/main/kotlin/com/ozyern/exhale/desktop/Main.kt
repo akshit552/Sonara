@@ -82,17 +82,9 @@ internal val appIcon: BitmapPainter by lazy {
 
 fun main(args: Array<String>) {
     StartupTrace.mark("main entered")
-    // One Exhale at a time: a second start brings the open window forward and says so, then quits.
+    // One Sonara at a time: a second start brings the open window forward, then quits.
     if (!SingleInstance.acquire()) {
         SingleInstance.showRunning()
-        runCatching {
-            javax.swing.JOptionPane.showMessageDialog(
-                null,
-                "Exhale is already open in another window.",
-                "Exhale",
-                javax.swing.JOptionPane.INFORMATION_MESSAGE,
-            )
-        }
         return
     }
     // Direct3D 12 on Windows: the glass, the moving artwork shader and the blurred lyric lines all
@@ -300,6 +292,7 @@ fun main(args: Array<String>) {
                 } else {
                     // An undecorated window maximises over the taskbar unless told where to stop.
                     window.maximizedBounds = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+                    WindowChrome.enableWindowAnimations(window)
                 }
                 onDispose { }
             }
