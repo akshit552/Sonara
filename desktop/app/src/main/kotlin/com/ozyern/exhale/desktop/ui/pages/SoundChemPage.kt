@@ -226,7 +226,7 @@ private fun summaryText(capsule: MonthCapsule, monthName: String): String = buil
     appendLine("Plays: ${formatCount(capsule.plays.toLong())}")
     capsule.artists.firstOrNull()?.let { appendLine("Top artist: ${it.name}") }
     capsule.songs.firstOrNull()?.let { appendLine("Top song: ${it.song.title} — ${it.song.artists.joinToString { a -> a.name }}") }
-    append("Made with Exhale")
+    append("Made with Sonara")
 }
 
 /** Artists' faces, found once per artist and remembered for the session. */

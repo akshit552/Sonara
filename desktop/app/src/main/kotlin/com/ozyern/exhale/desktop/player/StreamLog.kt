@@ -31,7 +31,7 @@ object StreamLog {
     /** The whole log with the build it came from, ready for the clipboard. */
     fun text(): String {
         val kept = synchronized(lines) { lines.toList() }
-        return (listOf("Exhale for Windows ${AppInfo.VERSION} (${AppInfo.commit})", "") + kept).joinToString("\n")
+        return (listOf("Sonara for Windows ${AppInfo.VERSION} (${AppInfo.commit})", "") + kept).joinToString("\n")
     }
 
     internal fun scrub(text: String): String = text

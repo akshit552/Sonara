@@ -102,7 +102,7 @@ fun ExhaleTray(player: DesktopPlayer?, onShow: () -> Unit, onQuit: () -> Unit) {
 
     val icon = remember {
         val scale = GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration.defaultTransform.scaleX.toFloat()
-        TrayIcon(appIcon.toAwtImage(Density(scale), LayoutDirection.Ltr, Size(16f * scale, 16f * scale)), "Exhale").apply {
+        TrayIcon(appIcon.toAwtImage(Density(scale), LayoutDirection.Ltr, Size(16f * scale, 16f * scale)), "Sonara").apply {
             addMouseListener(
                 object : MouseAdapter() {
                     override fun mouseReleased(e: MouseEvent) {
@@ -127,7 +127,7 @@ fun ExhaleTray(player: DesktopPlayer?, onShow: () -> Unit, onQuit: () -> Unit) {
         val song = state.current
         // Windows cuts a tooltip off at 127 characters.
         LaunchedEffect(song?.id) {
-            icon.toolTip = (song?.let { "${it.title} — ${it.artists.joinToString { a -> a.name }}" } ?: "Exhale").take(127)
+            icon.toolTip = (song?.let { "${it.title} — ${it.artists.joinToString { a -> a.name }}" } ?: "Sonara").take(127)
         }
     }
     anchor?.let { at ->
@@ -212,7 +212,7 @@ private fun TrayPanel(player: DesktopPlayer?, onClose: () -> Unit, onShow: () ->
                     onClose()
                 }
             }
-            OptionsMenuRow("Open Exhale", NavIcons.OpenInNew, onClick = onShow)
+            OptionsMenuRow("Open Sonara", NavIcons.OpenInNew, onClick = onShow)
             OptionsMenuRow("Quit", NavIcons.Logout, onClick = onQuit)
         }
     }

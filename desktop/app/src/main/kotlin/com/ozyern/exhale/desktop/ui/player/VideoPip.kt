@@ -129,6 +129,6 @@ private fun PipStrip(player: DesktopPlayer, onExpand: () -> Unit) {
         )
         PanelButton(TransportIcons.Next, "Next", diameter = 30.dp, iconSize = 18.dp, enabled = state.hasNext, onClick = player::next)
         Spacer(Modifier.width(6.dp))
-        PanelButton(NavIcons.OpenInNew, "Back to Exhale", diameter = 28.dp, iconSize = 15.dp, onClick = onExpand)
+        PanelButton(NavIcons.OpenInNew, "Back to Sonara", diameter = 28.dp, iconSize = 15.dp, onClick = onExpand)
     }
 }

@@ -157,7 +157,6 @@ internal fun StageHud(
             HudGap()
             HudToggle(BeamIcon, "Edge beams", settings.stageBeams, set { copy(stageBeams = !stageBeams) })
             if (settings.doomsday && settings.stageBeams) HudToggle(TintIcon, "Emerald beams", settings.stageEmerald, set { copy(stageEmerald = !stageEmerald) })
-            HudToggle(ClockIcon, "Clock", settings.stageClock, set { copy(stageClock = !stageClock) })
             HudToggle(HeartIcon, "Word icons", settings.stageIcons, set { copy(stageIcons = !stageIcons) })
             HudToggle(CalmIcon, "Reduced motion", settings.stageCalm || settings.reducedMotion, set { copy(stageCalm = !stageCalm) }, enabled = !settings.reducedMotion)
             HudGap()
@@ -218,7 +217,6 @@ internal fun StageHint(text: String, content: @Composable () -> Unit) = TooltipA
 
 /** Two opposite corners of a screen, lit. */
 private val BeamIcon by lazy { fillIcon("Stage.Beams", "M3,14V6c0,-1.66 1.34,-3 3,-3h9v2H6C5.45,5 5,5.45 5,6v8H3zM21,10v8c0,1.66 -1.34,3 -3,3H9v-2h9c0.55,0 1,-0.45 1,-1v-8H21z") }
-private val ClockIcon by lazy { fillIcon("Stage.Clock", "M12,2C6.5,2 2,6.5 2,12s4.5,10 10,10 10,-4.5 10,-10S17.5,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM12.5,7H11v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z") }
 private val HeartIcon by lazy { fillIcon("Stage.Heart", "M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54L12,21.35z") }
 private val CalmIcon by lazy { fillIcon("Stage.Calm", "M3,7h18v2H3zM6,11.5h12v2H6zM9,16h6v2H9z") }
 private val TintIcon by lazy { fillIcon("Stage.Tint", "M12,2c-5.33,4.55 -8,8.48 -8,11.8 0,4.98 3.8,8.2 8,8.2s8,-3.22 8,-8.2c0,-3.32 -2.67,-7.25 -8,-11.8z") }

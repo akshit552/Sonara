@@ -32,8 +32,8 @@ object GpuPreference {
     fun save() {
         if (System.getProperty("skiko.directx.gpu.priority") != "integrated") return
         runCatching {
-            // The packaged app only: run from an IDE this would be java.exe's line, not Exhale's.
-            val exe = ProcessHandle.current().info().command().orElse(null)?.takeIf { it.endsWith("\\Exhale.exe", ignoreCase = true) } ?: return
+            // The packaged app only: run from an IDE this would be java.exe's line, not Sonara's.
+            val exe = ProcessHandle.current().info().command().orElse(null)?.takeIf { it.endsWith("\\Sonara.exe", ignoreCase = true) } ?: return
             val api = Native.load("Advapi32", Advapi32::class.java)
             val user = Pointer(0x80000001L.toInt().toLong())
             if (api.RegGetValueW(user, WString(Key), WString(exe), RrfRtRegSz, null, null, null) == 0) return

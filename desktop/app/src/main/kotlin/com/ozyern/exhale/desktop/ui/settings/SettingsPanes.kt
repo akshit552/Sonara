@@ -171,7 +171,6 @@ internal fun arrange(all: List<Category>, s: Settings): List<PaneSection> {
                 listOf(
                     SwitchItem("Edge beams", "Arcs of light round the window, moving with the music.", s.stageBeams) { v -> AppSettings.update { it.copy(stageBeams = v) } }.withIcon(NavIcons.Sparkles, "stage_beams"),
                     SwitchItem("Emerald beams", "With the Doomsday theme.", s.stageEmerald) { v -> AppSettings.update { it.copy(stageEmerald = v) } }.withIcon(NavIcons.Palette, "stage_emerald"),
-                    SwitchItem("Clock", "The date and time at the top.", s.stageClock) { v -> AppSettings.update { it.copy(stageClock = v) } }.withIcon(NavIcons.Timer, "stage_clock"),
                     SwitchItem("Word icons", "A heart beside love, a moon beside night.", s.stageIcons) { v -> AppSettings.update { it.copy(stageIcons = v) } }.withIcon(NavIcons.Taste, "stage_icons"),
                     SwitchItem("Open in full screen", null, s.stageFullscreen) { v -> AppSettings.update { it.copy(stageFullscreen = v) } }.withIcon(NavIcons.Fullscreen, "stage_fullscreen"),
                     SwitchItem("Gentle motion", "Words cross-fade instead of flying past.", s.stageCalm) { v -> AppSettings.update { it.copy(stageCalm = v) } }.withIcon(NavIcons.Speed, "stage_calm"),
@@ -216,7 +215,7 @@ internal fun arrange(all: List<Category>, s: Settings): List<PaneSection> {
             Group(
                 "Graphics",
                 listOf(
-                    SwitchItem("Prefer integrated GPU", "Leaves the graphics card asleep. Applies after restarting Exhale.", s.preferIntegrated) { v ->
+                    SwitchItem("Prefer integrated GPU", "Leaves the graphics card asleep. Applies after restarting Sonara.", s.preferIntegrated) { v ->
                         AppSettings.update { it.copy(preferIntegrated = v) }
                     }.withIcon(NavIcons.Chip, "prefer_integrated"),
                 ) + graphics,
@@ -237,7 +236,7 @@ internal fun arrange(all: List<Category>, s: Settings): List<PaneSection> {
             Group(scope.title, Command.entries.filter { it.scope == scope }.map { command -> CustomItem(command.label, keywords = "keys hotkeys shortcut ${command.name}") { KeyRow(command) } })
         } + Group("All shortcuts", listOf(ActionItem("Put every shortcut back", null, "Reset") { KeyMap.resetAll() }.withIcon(NavIcons.Reset))),
     )
-    val about = Category("about", "About & Software Update", "Exhale ${com.ozyern.exhale.desktop.data.AppInfo.VERSION}", NavIcons.Info, { it.onSurfaceVariant }, page("about").groups)
+    val about = Category("about", "About & Software Update", "Sonara ${com.ozyern.exhale.desktop.data.AppInfo.VERSION}", NavIcons.Info, { it.onSurfaceVariant }, page("about").groups)
     return listOf(
         PaneSection(listOf(appearance, audio, lyrics)),
         PaneSection(listOf(sources, connect)),
@@ -266,7 +265,7 @@ internal fun GlassSample(doomsday: Boolean) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp).height(128.dp).clip(RoundedCornerShape(12.dp))) {
         Box(Modifier.fillMaxSize().layerBackdrop(picture)) {
             if (doomsday) DoomsdayBackdrop(pureBlack = false, modifier = Modifier.fillMaxSize(), dim = 0.1f) else DefaultGround()
-            Text("Exhale", fontSize = 54.sp, lineHeight = 60.sp, fontWeight = FontWeight.Black, letterSpacing = (-2).sp, color = Color.White, modifier = Modifier.align(Alignment.Center))
+            Text("Sonara", fontSize = 54.sp, lineHeight = 60.sp, fontWeight = FontWeight.Black, letterSpacing = (-2).sp, color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
         Row(
             Modifier.align(Alignment.Center).width(250.dp).height(56.dp).liquidGlass(CircleShape, picture, tintAlpha = 0.34f, blurRadius = 64.dp).padding(horizontal = 18.dp),
@@ -294,7 +293,7 @@ private fun PipelineCard(s: Settings) {
     val exact = s.exclusiveAudio && touched.isEmpty()
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Stop("Exhale", if (touched.isEmpty()) "Sound left as it is" else touched.joinToString(", "), Modifier.weight(1f))
+            Stop("Sonara", if (touched.isEmpty()) "Sound left as it is" else touched.joinToString(", "), Modifier.weight(1f))
             Arrow()
             Stop(if (s.exclusiveAudio) "Exclusive" else "Windows", if (s.exclusiveAudio) "Straight to the device" else "Shared with other apps", Modifier.weight(1f))
             Arrow()

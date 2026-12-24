@@ -419,7 +419,7 @@ object DesktopConnect {
     private data class Snapshot(val id: String?, val playing: Boolean, val seek: Int, val volume: Int, val index: Int, val size: Int)
 
     private fun pcName(): String = System.getenv("COMPUTERNAME")?.takeIf { it.isNotBlank() }
-        ?.let { name -> name.lowercase().replaceFirstChar { it.uppercase() } } ?: "Exhale for Windows"
+        ?.let { name -> name.lowercase().replaceFirstChar { it.uppercase() } } ?: "Sonara for Windows"
 
     private fun dataDir(): File = File(
         System.getenv("APPDATA")?.let(::File) ?: File(System.getProperty("user.home")),

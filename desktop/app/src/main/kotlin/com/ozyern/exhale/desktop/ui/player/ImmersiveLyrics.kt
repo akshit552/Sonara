@@ -194,7 +194,6 @@ internal fun ImmersiveLyrics(
             if (!lite && !still) Canvas(Modifier.fillMaxSize()) { specks.forEach { speck(it, pulse.flight, pulse.energy) } }
         }
 
-        AnimatedVisibility(settings.stageClock, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) { StageTimepiece(metrics) }
 
         if (tunnel != null && tunnel.words.isNotEmpty()) {
             // Stopped, or waiting for the song, a word caught on its way is simply there: nothing is moving to smear.
@@ -216,19 +215,6 @@ internal fun ImmersiveLyrics(
             }
         }
 
-        val tile = maxOf(metrics.u(52), 44.dp)
-        val shape = RoundedCornerShape(tile * 0.2f)
-        AsyncImage(
-            song.thumbnail.resizedThumbnail(226),
-            contentDescription = "Back to the player",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .offset(x = metrics.width * 0.80f - tile / 2, y = metrics.height * 0.78f - tile / 2)
-                .size(tile)
-                .shadow(12.dp, shape)
-                .clip(shape)
-                .clickable(onClick = onExit),
-        )
         AnimatedVisibility(
             visible = !quiet.awake,
             enter = fadeIn(tween(420, delayMillis = 120)),

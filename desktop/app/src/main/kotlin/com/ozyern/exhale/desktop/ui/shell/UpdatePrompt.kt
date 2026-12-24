@@ -85,7 +85,7 @@ fun UpdatePrompt(modifier: Modifier = Modifier) {
                 .padding(16.dp),
         ) {
             val version = release.tag.trimStart('v', 'V')
-            Text("Exhale $version is available", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink)
+            Text("Sonara $version is available", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink)
             Spacer(Modifier.height(3.dp))
             Text(
                 when (state) {
@@ -94,9 +94,9 @@ fun UpdatePrompt(modifier: Modifier = Modifier) {
                         "Downloading… $percent%"
                     }
                     is UpdateDownload.Verifying -> "Checking the download…"
-                    is UpdateDownload.Ready -> "Ready to install. Exhale will close while the installer runs."
+                    is UpdateDownload.Ready -> "Ready to install. Sonara will close while the installer runs."
                     is UpdateDownload.Failed -> state.message
-                    UpdateDownload.Idle -> "A new version of Exhale for Windows. Your library and settings stay as they are."
+                    UpdateDownload.Idle -> "A new version of Sonara for Windows. Your library and settings stay as they are."
                 },
                 fontSize = 12.sp,
                 lineHeight = 16.sp,

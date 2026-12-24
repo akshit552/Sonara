@@ -293,7 +293,7 @@ internal fun categories(
     Category(
         "appearance", "Appearance", "Theme, glass and motion", NavIcons.Palette, { it.primary },
         listOf(
-            Group("Preview", listOf(CustomItem("Live preview", "How Exhale looks with these settings", keywords = "preview look") { AppearancePreview(s) })),
+            Group("Preview", listOf(CustomItem("Live preview", "How Sonara looks with these settings", keywords = "preview look") { AppearancePreview(s) })),
             Group(
                 "Theme",
                 listOf(
@@ -312,7 +312,7 @@ internal fun categories(
                 "Layout",
                 listOf(
                     ChoiceItem(
-                        "Open on", "The page Exhale starts on.",
+                        "Open on", "The page Sonara starts on.",
                         listOf("LAST" to "Where you were", "HOME" to "Home", "MOOD" to "Mood & Genres", "LIBRARY" to "Library", "SEARCH" to "Search"),
                         s.defaultTab,
                     ) { v -> update { it.copy(defaultTab = v) } }.withIcon(NavIcons.Home, "default_tab"),
@@ -435,8 +435,8 @@ internal fun categories(
                 "Sound",
                 listOf(
                     SwitchItem(
-                        "Media keys control Exhale",
-                        "Play, pause, next and previous on the keyboard reach Exhale even when another window is in front. Off leaves them to whatever else is playing.",
+                        "Media keys control Sonara",
+                        "Play, pause, next and previous on the keyboard reach Sonara even when another window is in front. Off leaves them to whatever else is playing.",
                         s.mediaKeys,
                     ) { v -> update { it.copy(mediaKeys = v) } }.withIcon(TransportIcons.Play, "media_keys"),
                     SwitchItem("Audio normalization", "Even out loudness between songs, using YouTube's loudness data.", s.normalization) { v -> update { it.copy(normalization = v) } }.withIcon(TransportIcons.VolumeDown, "normalization"),
@@ -480,7 +480,7 @@ internal fun categories(
             Group(
                 "Queue",
                 listOf(
-                    SwitchItem("Resume where you left off", "Bring the queue back when Exhale opens.", s.persistentQueue) { v ->
+                    SwitchItem("Resume where you left off", "Bring the queue back when Sonara opens.", s.persistentQueue) { v ->
                         update { it.copy(persistentQueue = v) }
                         if (!v) DesktopPrefs.clearSavedQueue()
                     }.withIcon(TransportIcons.Queue, "persistent_queue"),
@@ -680,15 +680,15 @@ internal fun categories(
             Group(
                 "Updates",
                 listOf(
-                    SwitchItem("Check for updates when Exhale opens", null, s.checkUpdates) { v -> update { it.copy(checkUpdates = v) } }.withIcon(NavIcons.Update, "check_updates"),
+                    SwitchItem("Check for updates when Sonara opens", null, s.checkUpdates) { v -> update { it.copy(checkUpdates = v) } }.withIcon(NavIcons.Update, "check_updates"),
                     CustomItem("Latest release", keywords = "version github") { UpdatesCard() },
                 ),
             ),
         ),
     ),
     Category(
-        "about", "About", "Exhale for Windows", NavIcons.Info, { it.onSurfaceVariant },
-        listOf(Group("Exhale", listOf(CustomItem("About Exhale", keywords = "version licence github") { }))),
+        "about", "About", "Sonara for Windows", NavIcons.Info, { it.onSurfaceVariant },
+        listOf(Group("Sonara", listOf(CustomItem("About Sonara", keywords = "version licence github") { }))),
     ),
 )
 
@@ -1334,9 +1334,9 @@ private fun SpatialAudioCard(s: Settings) {
         s.spatialAudio != "OFF" && s.exclusiveAudio ->
             "Exclusive mode bypasses Windows audio processing, Dolby Atmos included. Turn one of them off."
         s.spatialAudio != "OFF" && current != null && !current.isSurround ->
-            "Windows is only taking stereo from Exhale, so there's nothing to place. In Dolby Access, turn on Dolby Atmos for Headphones (or Windows Sonic) for this device, then play a song again."
+            "Windows is only taking stereo from Sonara, so there's nothing to place. In Dolby Access, turn on Dolby Atmos for Headphones (or Windows Sonic) for this device, then play a song again."
         s.spatialAudio == "OFF" && installed ->
-            "Dolby Atmos already processes Exhale's stereo. Spatial audio gives it a 5.1 or 7.1 upmix to place around you instead."
+            "Dolby Atmos already processes Sonara's stereo. Spatial audio gives it a 5.1 or 7.1 upmix to place around you instead."
         else -> null
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = SettingsStyle.RowPadding, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1346,7 +1346,7 @@ private fun SpatialAudioCard(s: Settings) {
             Column(Modifier.weight(1f)) {
                 Text(if (installed) "Dolby Access" else "Dolby Access isn't installed", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 Text(
-                    current?.let { "Output: ${it.describe()}" } ?: "Play a song to see what Windows opens for Exhale.",
+                    current?.let { "Output: ${it.describe()}" } ?: "Play a song to see what Windows opens for Sonara.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1580,7 +1580,7 @@ private fun StorageRows() {
         RowShell(
             "Sign-in browser",
             "${AppStorage.format(browserSize)} · Chromium for YouTube Music and Discord sign-in. " +
-                if (SignInBrowser.isRunning) "Restart Exhale to remove it." else "Downloads again next time it's needed.",
+                if (SignInBrowser.isRunning) "Restart Sonara to remove it." else "Downloads again next time it's needed.",
             NavIcons.Storage,
         ) {
             OutlinedButton(
@@ -1606,7 +1606,7 @@ private fun SoundChemRows() {
                 !cloud.isConfigured -> "This build was made without a Google client ID, so it can't sign in. Export and Import work without one."
                 signingIn != null -> "Finish signing in in your browser."
                 !status.signedIn && status.problem != null -> "Google ended the last sign-in. Sign in again to keep syncing."
-                !status.signedIn -> "Keeps every month of Your Sound Chem in a private folder of your Google Drive, the same on your phone and PC. Uninstalling Exhale doesn't touch it."
+                !status.signedIn -> "Keeps every month of Your Sound Chem in a private folder of your Google Drive, the same on your phone and PC. Uninstalling Sonara doesn't touch it."
                 else -> listOfNotNull(status.account, soundChemStatus(status)).joinToString(" · ")
             },
             NavIcons.Backup,
@@ -1634,7 +1634,7 @@ private fun SoundChemRows() {
         }
         if (status.signedIn) {
             RowDivider(SettingsStyle.TextStart)
-            RowShell("Sync automatically", "A few minutes after you've listened, and when Exhale opens and closes.", NavIcons.Update, onClick = { cloud.setAuto(!status.auto) }) {
+            RowShell("Sync automatically", "A few minutes after you've listened, and when Sonara opens and closes.", NavIcons.Update, onClick = { cloud.setAuto(!status.auto) }) {
                 GlassSwitch(
                     checked = status.auto,
                     onCheckedChange = cloud::setAuto,
@@ -1742,7 +1742,7 @@ private fun DiscordCard(s: Settings, onDiscordLogin: () -> Unit) {
             Button(onClick = onDiscordLogin) { Text("Log in with Discord") }
         }
     } else {
-        RowShell("Logged in as ${s.discordUsername ?: "Discord user"}", status ?: "Exhale keeps your Discord token on this PC, like the Android app. Log out to remove it.", NavIcons.Link) {
+        RowShell("Logged in as ${s.discordUsername ?: "Discord user"}", status ?: "Sonara keeps your Discord token on this PC, like the Android app. Log out to remove it.", NavIcons.Link) {
             OutlinedButton(onClick = { update { it.copy(discordEnabled = false, discordToken = null, discordUsername = null) } }) { Text("Log out") }
         }
     }

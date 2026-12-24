@@ -159,7 +159,7 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
             // WASAPI, named: shared mode goes through Windows' own processing (Dolby Atmos, Sonic),
             // exclusive mode can bypass it, and the volume mixer shows "Exhale" rather than "mpv".
             "ao" to "wasapi",
-            "audio-client-name" to "Exhale",
+            "audio-client-name" to "Sonara",
         )
 
     /**

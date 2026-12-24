@@ -1089,7 +1089,7 @@ private fun SignInExpiredNotice(onSignIn: () -> Unit, modifier: Modifier = Modif
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Your YouTube sign-in expired, so Exhale is playing signed out.",
+            "Your YouTube sign-in expired, so Sonara is playing signed out.",
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
         )

@@ -150,7 +150,7 @@ private fun MiniPlayerPane(player: DesktopPlayer, onExpand: () -> Unit) {
                         modifier = Modifier.weight(1f),
                     )
                     if (hovered) {
-                        PanelButton(NavIcons.OpenInNew, "Open Exhale", diameter = 22.dp, iconSize = 13.dp, onClick = onExpand)
+                        PanelButton(NavIcons.OpenInNew, "Open Sonara", diameter = 22.dp, iconSize = 13.dp, onClick = onExpand)
                         PanelButton(TransportIcons.Collapse, "Close mini player", diameter = 22.dp, iconSize = 14.dp, onClick = MiniPlayer::close)
                     }
                 }

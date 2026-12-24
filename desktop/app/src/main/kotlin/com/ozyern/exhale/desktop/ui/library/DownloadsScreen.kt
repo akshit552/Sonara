@@ -73,7 +73,7 @@ internal fun DownloadsScreen(player: DesktopPlayer, state: PlayerState, insets: 
             }
             if (all.isEmpty()) {
                 Text(
-                    "Choose Download from a song's, album's or playlist's ⋯ menu. Songs are saved in Music\\Exhale with their covers, and play without a connection.",
+                    "Choose Download from a song's, album's or playlist's ⋯ menu. Songs are saved in Music\\Sonara with their covers, and play without a connection.",
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.widthIn(max = 560.dp).padding(vertical = 12.dp),

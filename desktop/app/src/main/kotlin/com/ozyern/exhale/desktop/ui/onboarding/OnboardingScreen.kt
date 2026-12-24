@@ -176,7 +176,7 @@ fun OnboardingScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(appIcon, contentDescription = null, modifier = Modifier.size(36.dp))
                 Spacer(Modifier.width(12.dp))
-                Text("Exhale", style = MaterialTheme.typography.titleLarge)
+                Text("Sonara", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.weight(1f))
                 if (onCancel != null) TextButton(onClick = onCancel) { Text("Cancel") }
             }

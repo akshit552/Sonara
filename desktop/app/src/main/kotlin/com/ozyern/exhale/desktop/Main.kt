@@ -286,15 +286,16 @@ fun main(args: Array<String>) {
             var titleBar by remember { mutableStateOf<Any?>(null) }
             // The native caption strip is sized in window units; Interface size scales our dp.
             val barHeight = TitleBarHeight.value * settings.uiScale
-            DisposableEffect(barHeight) {
+            LaunchedEffect(window, barHeight) {
+                WindowChrome.updateCaptionScale(window, settings.uiScale)
                 if (WindowChrome.nativeSupported) {
                     titleBar = WindowChrome.install(window, barHeight)
                 } else {
                     // An undecorated window maximises over the taskbar unless told where to stop.
                     window.maximizedBounds = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+                    androidx.compose.runtime.withFrameNanos { }
                     WindowChrome.enableWindowAnimations(window)
                 }
-                onDispose { }
             }
 
             com.ozyern.exhale.desktop.ui.BenchAction("maximize") { WindowChrome.sysCommand(window, WindowChrome.ScMaximize) }

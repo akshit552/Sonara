@@ -30,7 +30,7 @@ enum class PlaybackQuality(val title: String, val detail: String) {
 /** The glass to pick from: three stops along the Clear to Tinted slider, and none at all. */
 enum class GlassChoice(val title: String, val detail: String, val intensity: Float?) {
     Clear("Clear", "Almost nothing but the bend", 0f),
-    Liquid("Liquid", "Exhale's own: soft and bright", ExhaleGlassTokens.DefaultIntensity),
+    Liquid("Liquid", "Sonara's own: soft and bright", ExhaleGlassTokens.DefaultIntensity),
     Tinted("Tinted", "Deep frost, easiest to read", 1f),
     Solid("Solid", "Still panels, lightest to draw", null),
 }

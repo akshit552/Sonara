@@ -120,7 +120,7 @@ fun GlassIconButton(
 @Composable
 fun HomeHeader(onOpenSettings: () -> Unit, onSignIn: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Image(appIcon, contentDescription = "Exhale", modifier = Modifier.size(44.dp).clip(CircleShape))
+        Image(appIcon, contentDescription = "Sonara", modifier = Modifier.size(44.dp).clip(CircleShape))
         Spacer(Modifier.weight(1f))
         AccountButton(onOpenSettings, onSignIn)
     }
@@ -267,7 +267,7 @@ private fun AccountMenu(onOpenSettings: () -> Unit, onOpenSoundChem: () -> Unit,
                     )
                     Text(
                         if (expired) {
-                            "YouTube ended the session Exhale had saved, so it's playing signed out. Sign in again for your library and likes."
+                            "YouTube ended the session Sonara had saved, so it's playing signed out. Sign in again for your library and likes."
                         } else {
                             "Sign in for your library, your likes and a Home built from your account instead of your location."
                         },
@@ -275,7 +275,7 @@ private fun AccountMenu(onOpenSettings: () -> Unit, onOpenSoundChem: () -> Unit,
                         color = scheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(14.dp))
-                    Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(44.dp)) { Text("Sign in to Exhale") }
+                    Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth().height(44.dp)) { Text("Sign in to Sonara") }
                 }
             }
         }
@@ -289,7 +289,7 @@ private fun AccountMenu(onOpenSettings: () -> Unit, onOpenSoundChem: () -> Unit,
             }
         }
         Text(
-            "Exhale ${AppInfo.VERSION} for Windows",
+            "Sonara ${AppInfo.VERSION} for Windows",
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp, bottom = 12.dp),

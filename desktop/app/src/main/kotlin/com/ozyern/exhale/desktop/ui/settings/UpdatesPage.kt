@@ -407,7 +407,7 @@ private fun StatusBlock(
                 UpdateSeparator(inset = 0.dp)
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
                     val fraction = if (state.total > 0) (state.bytes.toFloat() / state.total).coerceIn(0f, 1f) else 0f
-                    Text("Downloading Exhale ${state.release.version()}…", style = updateText(13.5f), color = look.label)
+                    Text("Downloading Sonara ${state.release.version()}…", style = updateText(13.5f), color = look.label)
                     Spacer(Modifier.height(9.dp))
                     UpdateProgressBar(fraction)
                     Spacer(Modifier.height(8.dp))
@@ -444,7 +444,7 @@ private fun StatusBlock(
                         Icon(NavIcons.Check, contentDescription = null, tint = look.green, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (state.verified) "Downloaded and verified. Exhale will close while the installer runs." else "Downloaded. Exhale will close while the installer runs.",
+                            if (state.verified) "Downloaded and verified. Sonara will close while the installer runs." else "Downloaded. Sonara will close while the installer runs.",
                             style = updateText(13.5f),
                             color = look.label,
                         )
@@ -496,7 +496,7 @@ private fun HistoryRows(releases: List<ReleaseInfo>?, onOpen: (ReleaseInfo) -> U
 private fun AppIconTile(size: Dp) {
     val shape = RoundedCornerShape(size * 0.23f)
     Box(Modifier.size(size).shadow(size * 0.09f, shape).clip(shape).background(Color(0xFF141116)), contentAlignment = Alignment.Center) {
-        Image(appIcon, contentDescription = "Exhale", modifier = Modifier.size(size * 0.86f).clip(CircleShape))
+        Image(appIcon, contentDescription = "Sonara", modifier = Modifier.size(size * 0.86f).clip(CircleShape))
     }
 }
 

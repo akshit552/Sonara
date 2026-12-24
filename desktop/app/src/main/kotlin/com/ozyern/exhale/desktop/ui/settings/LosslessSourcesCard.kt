@@ -91,7 +91,7 @@ internal fun LosslessSourcesCard() {
         if (sources.isEmpty()) {
             Spacer(Modifier.height(12.dp))
             Text(
-                "Nothing here yet. Exhale already looked in your Music folder — if your music lives somewhere else, add that folder; if you run a music server at home, add its address. " +
+                "Nothing here yet. Sonara already looked in your Music folder — if your music lives somewhere else, add that folder; if you run a music server at home, add its address. " +
                     "YouTube itself has no lossless, so until then everything plays at YouTube's own quality.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -131,7 +131,7 @@ internal fun LosslessSourcesCard() {
 
         Spacer(Modifier.height(12.dp))
         Text(
-            "Point Exhale at music you own or a server you're entitled to use. It never sends your library anywhere, and a source's password stays on this PC.",
+            "Point Sonara at music you own or a server you're entitled to use. It never sends your library anywhere, and a source's password stays on this PC.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -259,7 +259,7 @@ private fun AddSourceForm(onAdded: () -> Unit, modifier: Modifier = Modifier) {
             when (kind) {
                 LosslessKind.FOLDER -> "Your own files. FLAC keeps its tags, sample rate and bit depth; other formats are matched on their file and folder names."
                 LosslessKind.SUBSONIC -> "Navidrome, Airsonic, Gonic, or anything else speaking the Subsonic API. Files are sent as they are, with no transcoding."
-                LosslessKind.ADDON -> "A server offering /manifest.json, /search and /stream. Exhale asks it for the song that's playing and nothing else."
+                LosslessKind.ADDON -> "A server offering /manifest.json, /search and /stream. Sonara asks it for the song that's playing and nothing else."
                 LosslessKind.ARCHIVE -> "archive.org: concerts taped with the band's blessing, and public-domain recordings, much of it FLAC. Free, no account, on by default."
                 LosslessKind.WIKIMEDIA -> "Wikimedia Commons: public-domain and Creative Commons recordings, much of it FLAC or WAV. Free, no account, on by default."
                 LosslessKind.JAMENDO -> "Jamendo's Creative Commons catalogue in FLAC. Needs a free client ID from developer.jamendo.com."
@@ -396,7 +396,7 @@ private fun AddSourceForm(onAdded: () -> Unit, modifier: Modifier = Modifier) {
                 when (kind) {
                     LosslessKind.FOLDER -> "A big library takes a moment to read the first time."
                     LosslessKind.ARCHIVE, LosslessKind.WIKIMEDIA -> "Free and open to everyone — live and public-domain music, not the current charts."
-                    LosslessKind.DLNA -> "Exhale asks the network who's listening; this takes a couple of seconds."
+                    LosslessKind.DLNA -> "Sonara asks the network who's listening; this takes a couple of seconds."
                     else -> "Nothing is saved until it answers."
                 },
                 style = MaterialTheme.typography.bodySmall,

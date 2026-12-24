@@ -176,7 +176,7 @@ fun SignInWindow(onClose: () -> Unit, onSignedIn: () -> Unit) {
                                 }
                                 is SignInStatus.Waiting -> {
                                     Headline("Continue in ${shown.browser.name}")
-                                    Body("Sign in with Google in the ${shown.browser.name} window that just opened. Exhale picks up your account the moment YouTube Music loads, and closes the window for you.")
+                                    Body("Sign in with Google in the ${shown.browser.name} window that just opened. Sonara picks up your account the moment YouTube Music loads, and closes the window for you.")
                                     shown.browser.fallbackFrom?.let {
                                         Note("$it can't hand a sign-in back to apps, so this opens in ${shown.browser.name}.")
                                     }

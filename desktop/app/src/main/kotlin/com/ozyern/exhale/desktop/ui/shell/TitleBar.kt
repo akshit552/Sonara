@@ -138,16 +138,42 @@ object WindowChrome {
     private const val SwpNoZOrder = 0x0004
     private const val SwpFrameChanged = 0x0020
     private const val WmNcCalcSize = 0x0083
+    private const val WmNcHitTest = 0x0084
+    private const val WmNcMouseMove = 0x00A0
+    private const val WmNcLButtonDown = 0x00A1
+    private const val WmNcLButtonUp = 0x00A2
+    private const val WmNcMouseLeave = 0x02A2
+    private const val WmMouseMove = 0x0200
+    private const val HtMinButton = 8
+    private const val HtMaxButton = 9
+    private const val HtLeft = 10
+    private const val HtRight = 11
+    private const val HtTop = 12
+    private const val HtTopLeft = 13
+    private const val HtTopRight = 14
+    private const val HtBottom = 15
+    private const val HtBottomLeft = 16
+    private const val HtBottomRight = 17
     private const val SmCxSizeFrame = 32
     private const val SmCxPaddedBorder = 92
+    private const val DwmwaWindowCornerPreference = 33
+    private const val DwmwaBorderColor = 34
+    private const val DwmwcpRound = 2
 
     private val wndProcs = java.util.Collections.synchronizedMap(java.util.WeakHashMap<Frame, Any>())
+    private val captionScales = java.util.Collections.synchronizedMap(java.util.WeakHashMap<Frame, Float>())
+    internal var ncHoverHit by mutableStateOf(0)
+
+    fun updateCaptionScale(frame: Frame, uiScale: Float) {
+        captionScales[frame] = uiScale
+    }
 
     /**
      * Converts an undecorated AWT window into a true borderless Win32 application window
      * (`WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU`) with
-     * `WM_NCCALCSIZE` returning 0 so Windows DWM plays native minimize, maximize, and restore
-     * animations while keeping our custom Compose title bar.
+     * `WM_NCCALCSIZE` returning 0 and `WM_NCHITTEST` handling resize edges and `HTMINBUTTON` /
+     * `HTMAXBUTTON` so Windows 11 plays native minimize/maximize animations and shows Snap Layouts
+     * when hovering the Maximize button.
      */
     fun enableWindowAnimations(frame: Frame) {
         if (!System.getProperty("os.name", "").contains("Windows", ignoreCase = true)) return
@@ -166,16 +192,100 @@ object WindowChrome {
                         wParam: com.sun.jna.Pointer?,
                         lParam: com.sun.jna.Pointer?,
                     ): com.sun.jna.Pointer {
-                        if (uMsg == WmNcCalcSize && wParam != null && com.sun.jna.Pointer.nativeValue(wParam) != 0L && lParam != null) {
-                            if (lib.IsZoomed(hWnd)) {
-                                // When maximized, inset the client rect by the hidden frame thickness so content doesn't clip off-screen.
-                                val pad = lib.GetSystemMetrics(SmCxSizeFrame) + lib.GetSystemMetrics(SmCxPaddedBorder)
-                                lParam.setInt(0, lParam.getInt(0) + pad)
-                                lParam.setInt(4, lParam.getInt(4) + pad)
-                                lParam.setInt(8, lParam.getInt(8) - pad)
-                                lParam.setInt(12, lParam.getInt(12) - pad)
+                        when (uMsg) {
+                            WmNcCalcSize -> {
+                                if (wParam != null && com.sun.jna.Pointer.nativeValue(wParam) != 0L && lParam != null) {
+                                    if (lib.IsZoomed(hWnd)) {
+                                        // When maximized, inset the client rect by the hidden frame thickness so content doesn't clip off-screen.
+                                        val pad = lib.GetSystemMetrics(SmCxSizeFrame) + lib.GetSystemMetrics(SmCxPaddedBorder)
+                                        lParam.setInt(0, lParam.getInt(0) + pad)
+                                        lParam.setInt(4, lParam.getInt(4) + pad)
+                                        lParam.setInt(8, lParam.getInt(8) - pad)
+                                        lParam.setInt(12, lParam.getInt(12) - pad)
+                                    }
+                                    return com.sun.jna.Pointer.NULL
+                                }
                             }
-                            return com.sun.jna.Pointer.NULL
+                            WmNcHitTest -> {
+                                if (lParam != null) {
+                                    val packed = com.sun.jna.Pointer.nativeValue(lParam).toInt()
+                                    val sx = (packed and 0xFFFF).toShort().toInt()
+                                    val sy = ((packed shr 16) and 0xFFFF).toShort().toInt()
+                                    val rect = User32.Rect()
+                                    if (lib.GetWindowRect(hWnd, rect)) {
+                                        val zoomed = lib.IsZoomed(hWnd)
+                                        val dpi = runCatching { lib.GetDpiForWindow(hWnd) / 96f }.getOrElse { 1f }.coerceAtLeast(1f)
+                                        val uiScale = captionScales[frame] ?: 1f
+                                        val pad = if (zoomed) lib.GetSystemMetrics(SmCxSizeFrame) + lib.GetSystemMetrics(SmCxPaddedBorder) else 0
+                                        val left = rect.left + pad
+                                        val top = rect.top + pad
+                                        val right = rect.right - pad
+                                        val bottom = rect.bottom - pad
+                                        val border = (6f * dpi).toInt().coerceAtLeast(4)
+                                        if (!zoomed) {
+                                            val onLeft = sx < left + border
+                                            val onRight = sx >= right - border
+                                            val onTop = sy < top + border
+                                            val onBottom = sy >= bottom - border
+                                            val edge = when {
+                                                onTop && onLeft -> HtTopLeft
+                                                onTop && onRight -> HtTopRight
+                                                onBottom && onLeft -> HtBottomLeft
+                                                onBottom && onRight -> HtBottomRight
+                                                onLeft -> HtLeft
+                                                onRight -> HtRight
+                                                onTop -> HtTop
+                                                onBottom -> HtBottom
+                                                else -> 0
+                                            }
+                                            if (edge != 0) {
+                                                if (ncHoverHit != 0) ncHoverHit = 0
+                                                return com.sun.jna.Pointer(edge.toLong())
+                                            }
+                                        }
+                                        val barH = (TitleBarHeight.value * dpi * uiScale).toInt().coerceAtLeast(24)
+                                        val btnW = (46f * dpi * uiScale).toInt().coerceAtLeast(28)
+                                        if (sy in top until (top + barH)) {
+                                            val hit = when {
+                                                sx in (right - 2 * btnW) until (right - btnW) -> HtMaxButton
+                                                sx in (right - 3 * btnW) until (right - 2 * btnW) -> HtMinButton
+                                                else -> 0
+                                            }
+                                            if (hit != 0) {
+                                                if (ncHoverHit != hit) ncHoverHit = hit
+                                                return com.sun.jna.Pointer(hit.toLong())
+                                            }
+                                        }
+                                        if (ncHoverHit != 0) ncHoverHit = 0
+                                    }
+                                }
+                            }
+                            WmNcMouseMove -> {
+                                val hit = wParam?.let { com.sun.jna.Pointer.nativeValue(it).toInt() } ?: 0
+                                val wanted = if (hit == HtMinButton || hit == HtMaxButton) hit else 0
+                                if (ncHoverHit != wanted) ncHoverHit = wanted
+                            }
+                            WmNcMouseLeave, WmMouseMove -> {
+                                if (ncHoverHit != 0) ncHoverHit = 0
+                            }
+                            WmNcLButtonDown -> {
+                                val hit = wParam?.let { com.sun.jna.Pointer.nativeValue(it).toInt() } ?: 0
+                                if (hit == HtMinButton || hit == HtMaxButton) {
+                                    return com.sun.jna.Pointer.NULL
+                                }
+                            }
+                            WmNcLButtonUp -> {
+                                val hit = wParam?.let { com.sun.jna.Pointer.nativeValue(it).toInt() } ?: 0
+                                if (hit == HtMaxButton) {
+                                    val cmd = if (lib.IsZoomed(hWnd)) ScRestore else ScMaximize
+                                    lib.PostMessageW(hWnd, WmSysCommand, com.sun.jna.Pointer(cmd.toLong()), com.sun.jna.Pointer.NULL)
+                                    return com.sun.jna.Pointer.NULL
+                                }
+                                if (hit == HtMinButton) {
+                                    lib.PostMessageW(hWnd, WmSysCommand, com.sun.jna.Pointer(ScMinimize.toLong()), com.sun.jna.Pointer.NULL)
+                                    return com.sun.jna.Pointer.NULL
+                                }
+                            }
                         }
                         return lib.CallWindowProcW(com.sun.jna.Pointer(prevProc), hWnd, uMsg, wParam, lParam)
                     }
@@ -189,7 +299,13 @@ object WindowChrome {
             if (wanted != style) {
                 lib.SetWindowLongPtrW(hwnd, GwlStyle, wanted)
             }
-            Dwmapi.lib?.DwmExtendFrameIntoClientArea(hwnd, Dwmapi.Margins(0, 0, 1, 0))
+            Dwmapi.lib?.let { dwm ->
+                dwm.DwmExtendFrameIntoClientArea(hwnd, Dwmapi.Margins(0, 0, 1, 0))
+                val round = com.sun.jna.ptr.IntByReference(DwmwcpRound)
+                dwm.DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, round.pointer, 4)
+                val border = com.sun.jna.ptr.IntByReference(0x00242424)
+                dwm.DwmSetWindowAttribute(hwnd, DwmwaBorderColor, border.pointer, 4)
+            }
             lib.SetWindowPos(hwnd, null, 0, 0, 0, 0, SwpNoMove or SwpNoSize or SwpNoZOrder or SwpFrameChanged)
         }
     }
@@ -207,12 +323,22 @@ object WindowChrome {
 
         interface Lib : com.sun.jna.Library {
             fun DwmExtendFrameIntoClientArea(hWnd: com.sun.jna.Pointer, pMarInset: Margins): Int
+            fun DwmSetWindowAttribute(hWnd: com.sun.jna.Pointer, dwAttribute: Int, pvAttribute: com.sun.jna.Pointer, cbAttribute: Int): Int
         }
 
         val lib: Lib? by lazy { runCatching { com.sun.jna.Native.load("dwmapi", Lib::class.java) }.getOrNull() }
     }
 
     private interface User32 : com.sun.jna.Library {
+        @Suppress("unused")
+        class Rect : com.sun.jna.Structure() {
+            @JvmField var left: Int = 0
+            @JvmField var top: Int = 0
+            @JvmField var right: Int = 0
+            @JvmField var bottom: Int = 0
+            override fun getFieldOrder() = listOf("left", "top", "right", "bottom")
+        }
+
         interface WndProc : com.sun.jna.win32.StdCallLibrary.StdCallCallback {
             fun callback(
                 hWnd: com.sun.jna.Pointer,
@@ -234,6 +360,8 @@ object WindowChrome {
             lParam: com.sun.jna.Pointer?,
         ): com.sun.jna.Pointer
         fun SetWindowPos(hWnd: com.sun.jna.Pointer, hWndInsertAfter: com.sun.jna.Pointer?, x: Int, y: Int, cx: Int, cy: Int, uFlags: Int): Boolean
+        fun GetWindowRect(hWnd: com.sun.jna.Pointer, lpRect: Rect): Boolean
+        fun GetDpiForWindow(hWnd: com.sun.jna.Pointer): Int
         fun IsZoomed(hWnd: com.sun.jna.Pointer): Boolean
         fun GetSystemMetrics(nIndex: Int): Int
 
@@ -367,8 +495,8 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: Any?, windowState: WindowState, o
                 CaptionButton(nativeBar, onClick = back, width = 40.dp, glyphColor = glyph, glyphSize = 12.dp, plate = true) { color -> drawBack(color) }
             }
             DragRegion(Modifier.weight(1f).fillMaxHeight())
-            CaptionButton(nativeBar, onClick = ::minimize, glyphColor = glyph) { color -> drawMinimize(color) }
-            CaptionButton(nativeBar, onClick = ::toggleMaximize, glyphColor = glyph) { color -> if (maximized) drawRestore(color) else drawMaximize(color) }
+            CaptionButton(nativeBar, onClick = ::minimize, glyphColor = glyph, ncHover = WindowChrome.ncHoverHit == 8) { color -> drawMinimize(color) }
+            CaptionButton(nativeBar, onClick = ::toggleMaximize, glyphColor = glyph, ncHover = WindowChrome.ncHoverHit == 9) { color -> if (maximized) drawRestore(color) else drawMaximize(color) }
             CaptionButton(nativeBar, onClick = onClose, danger = true, glyphColor = glyph) { color -> drawClose(color) }
         }
     }
@@ -384,10 +512,12 @@ private fun CaptionButton(
     glyphSize: Dp = 10.dp,
     rounded: Boolean = false,
     plate: Boolean = false,
+    ncHover: Boolean = false,
     glyph: DrawScope.(Color) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
+    val pointerHovered by interaction.collectIsHoveredAsState()
+    val hovered = pointerHovered || ncHover
     val pressed by interaction.collectIsPressedAsState()
     val background by animateColorAsState(
         when {

@@ -450,7 +450,7 @@ private fun StepPage(
     ) { target ->
         when (target) {
             SetupStep.Welcome -> Page(
-                title = "Welcome to Exhale",
+                title = "Welcome to Sonara",
                 subtitle = "Let's choose where your music comes from and how it sounds. It takes about a minute.",
                 primary = "Get started" to onNext,
                 secondary = "Skip setup" to onSkipAll,
@@ -469,7 +469,7 @@ private fun StepPage(
             ) { AudioStep(choices, onChange, player) }
             SetupStep.Look -> Page(
                 title = "Make it yours",
-                subtitle = "How Exhale looks, and what closing the window does.",
+                subtitle = "How Sonara looks, and what closing the window does.",
                 primary = "Next" to onNext,
                 secondary = "Skip" to onNext,
             ) { LookStep(choices, onChange) }
@@ -807,7 +807,7 @@ private fun LookStep(choices: SetupChoices, onChange: (SetupChoices) -> Unit) {
     ListRow("Moving background", "The artwork's colours drift slowly behind the app", selected = false, onClick = { onChange(choices.copy(animatedBackground = !choices.animatedBackground)) }) {
         Toggle(choices.animatedBackground, { onChange(choices.copy(animatedBackground = it)) })
     }
-    ListRow("Keep playing when closed", "Closing the window leaves Exhale in the notification area", selected = false, onClick = { onChange(choices.copy(closeToTray = !choices.closeToTray)) }) {
+    ListRow("Keep playing when closed", "Closing the window leaves Sonara in the notification area", selected = false, onClick = { onChange(choices.copy(closeToTray = !choices.closeToTray)) }) {
         Toggle(choices.closeToTray, { onChange(choices.copy(closeToTray = it)) })
     }
 }
@@ -843,7 +843,7 @@ private fun ConnectPage(onNext: () -> Unit) {
         if (code != null) {
             Spacer(Modifier.height(8.dp))
             Column(Modifier.fillMaxWidth().clip(OverlayShape).background(palette.subtle).padding(20.dp)) {
-                Text("On your phone, open Exhale → Settings → Sonara Connect and enter", style = TextStyle(fontFamily = Body, fontSize = 13.sp, color = palette.secondary))
+                Text("On your phone, open Sonara → Settings → Sonara Connect and enter", style = TextStyle(fontFamily = Body, fontSize = 13.sp, color = palette.secondary))
                 Spacer(Modifier.height(10.dp))
                 Text(code!!.chunked(3).joinToString(" "), style = TextStyle(fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, letterSpacing = 2.sp, color = palette.text))
                 if (addresses.isNotEmpty()) {
