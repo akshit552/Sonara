@@ -211,21 +211,7 @@ class MainActivity : ComponentActivity() {
             // Home settles from 1.04x as the intro hands over; 1 (no layer effect) otherwise.
             val homeReveal = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (playIntro) 0f else 1f) }
             Box(Modifier.fillMaxSize()) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (homeReveal.value < 1f) {
-                                Modifier.graphicsLayer {
-                                    val s = 1.04f - 0.04f * homeReveal.value
-                                    scaleX = s
-                                    scaleY = s
-                                }
-                            } else {
-                                Modifier
-                            },
-                        ),
-                ) {
+                Box(Modifier.fillMaxSize()) {
                 AppRootContent(
                     activity = this@MainActivity,
                     intentRouter = deepLinkRouter,

@@ -74,14 +74,22 @@ fun Modifier.frostedGlass(
     blur: Dp = 30.dp,
     rim: Float = 0.16f,
 ): Modifier {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val budgetDevice = remember {
+        val am = context.getSystemService(android.app.ActivityManager::class.java)
+        val info = android.app.ActivityManager.MemoryInfo()
+        am?.getMemoryInfo(info)
+        am?.isLowRamDevice == true || info.totalMem in 1L..4_200_000_000L
+    }
     val live = backdrop != null && remember { com.kyant.backdrop.isRuntimeShaderSupported() }
     val pane = if (live) {
+        val effectiveBlur = if (budgetDevice) blur.coerceAtMost(14.dp) else blur
         drawBackdrop(
             backdrop = backdrop!!,
             shape = { shape },
             effects = {
-                vibrancy()
-                blur(blur.toPx())
+                if (!budgetDevice) vibrancy()
+                blur(effectiveBlur.toPx())
             },
             highlight = { Highlight.Default.copy(alpha = 0.45f) },
             shadow = { Shadow(alpha = 0.28f) },

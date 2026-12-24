@@ -150,6 +150,12 @@ private const val PREPARE_TIMEOUT_MS = 3_000L
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class BootKit(private val context: Context, initialAspect: Float) {
+    private val isLowEnd = run {
+        val am = context.getSystemService(android.app.ActivityManager::class.java)
+        val memInfo = android.app.ActivityManager.MemoryInfo()
+        am?.getMemoryInfo(memInfo)
+        am?.isLowRamDevice == true || memInfo.totalMem in 1L..4_200_000_000L || Runtime.getRuntime().availableProcessors() <= 4
+    }
     private val shader = RuntimeShader(LENS_SHADER)
     private val atlas = GlyphAtlas.charset(context, GlyphAtlas.TYPE_CHARSET, bold = true)
     private val atlasShader = BitmapShader(atlas.bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
@@ -197,7 +203,7 @@ private class BootKit(private val context: Context, initialAspect: Float) {
         shader.setFloatUniform("dispersion", f.dispersion)
         shader.setFloatUniform("knee", look.dispersionKnee)
         shader.setFloatUniform("slopeCap", look.maxSlope)
-        shader.setFloatUniform("samples", 8f)
+        shader.setFloatUniform("samples", if (isLowEnd) 4f else 5f)
         shader.setFloatUniform("reflectAmt", f.reflect)
         shader.setFloatUniform("softbox", look.softbox)
         shader.setFloatUniform("walls", look.horizon)
@@ -403,7 +409,7 @@ private class TypeFloor(private val atlas: GlyphAtlas) {
     }
 
     private companion object {
-        const val ROWS = 90f
+        const val ROWS = 64f
         const val MARGIN = 0.8f
         const val CONTRAST = 1.6f
     }
@@ -447,4 +453,4 @@ fun LensBootSplash(onFinished: () -> Unit, onReveal: (Float) -> Unit = {}) {
 }
 
 /** How long the app takes to dissolve in through the draining lens. */
-private const val DISSOLVE_MS = 560
+private const val DISSOLVE_MS = 400
