@@ -595,7 +595,7 @@ internal fun categories(
         "devices", "Connected devices", "Your phone on the same Wi-Fi", NavIcons.Link, { it.tertiary },
         listOf(
             Group(
-                "Exhale on your phone",
+                "Sonara on your phone",
                 listOf(CustomItem("Phones", "Pair once; it reconnects by itself", keywords = "phone android connect pair remote handoff sync wifi") { ConnectedDevicesCard() }),
             ),
         ),
@@ -629,7 +629,7 @@ internal fun categories(
             Group(
                 "Caches",
                 listOf(
-                    ChoiceItem("Image cache size", "Applies after restarting Exhale.", listOf("128" to "128 MB", "256" to "256 MB", "512" to "512 MB", "1024" to "1 GB"), s.imageCacheMb.toString()) { v ->
+                    ChoiceItem("Image cache size", "Applies after restarting Sonara.", listOf("128" to "128 MB", "256" to "256 MB", "512" to "512 MB", "1024" to "1 GB"), s.imageCacheMb.toString()) { v ->
                         update { it.copy(imageCacheMb = v.toInt()) }
                     }.withIcon(NavIcons.Image, "image_cache_mb"),
                     CustomItem("Disk usage", "Image cache, lyrics, sign-in browser", keywords = "clear cache delete") { StorageRows() },
@@ -638,7 +638,7 @@ internal fun categories(
         ),
     ),
     Category(
-        "backup", "Backup & restore", "Take Exhale to another PC", NavIcons.Backup, { it.tertiary },
+        "backup", "Backup & restore", "Take Sonara to another PC", NavIcons.Backup, { it.tertiary },
         listOf(
             Group("Google Cloud Sync (Sound Chem)", listOf(CustomItem("Google Cloud Sync", "Your Sound Chem in your Google Account", keywords = "sound chem google drive cloud sync account listening history backup") { SoundChemRows() })),
             Group("Backup", listOf(CustomItem("Export and import", "Settings, taste, history and sessions", keywords = "backup restore export import") { BackupRows(onHomeInputsChanged) })),
@@ -1643,9 +1643,9 @@ private fun SoundChemRows() {
             }
         }
         RowDivider(SettingsStyle.TextStart)
-        RowShell("Export Sound Chem", "Every month in one file. Exhale on your phone and on Windows can both import it.", NavIcons.Backup) {
+        RowShell("Export Sound Chem", "Every month in one file. Sonara on your phone and on Windows can both import it.", NavIcons.Backup) {
             FilledTonalButton(onClick = {
-                val target = SystemShell.chooseFile("Export Your Sound Chem", save = true, suggestedName = "exhale-sound-chem.json") ?: return@FilledTonalButton
+                val target = SystemShell.chooseFile("Export Your Sound Chem", save = true, suggestedName = "sonara-sound-chem.json") ?: return@FilledTonalButton
                 scope.launch {
                     note = runCatching {
                         val bytes = cloud.export()
@@ -1711,21 +1711,21 @@ private fun BackupRows(onHomeInputsChanged: () -> Unit) {
     Column {
         RowShell("Export", "Settings, Your Music Taste, history and signed-in sessions, in one file. Keep it private.", NavIcons.Backup) {
             FilledTonalButton(onClick = {
-                val target = SystemShell.chooseFile("Export Exhale backup", save = true, suggestedName = "exhale-backup.properties") ?: return@FilledTonalButton
+                val target = SystemShell.chooseFile("Export Sonara backup", save = true, suggestedName = "sonara-backup.properties") ?: return@FilledTonalButton
                 status = runCatching { DesktopPrefs.exportTo(target) }.fold({ "Saved to ${target.name}." }, { "Couldn't export: ${it.message}" })
             }) { Text("Export") }
         }
         RowDivider(SettingsStyle.TextStart)
         RowShell("Import", "Replaces everything on this PC with the backup.", NavIcons.Update) {
             FilledTonalButton(onClick = {
-                val source = SystemShell.chooseFile("Import Exhale backup", save = false) ?: return@FilledTonalButton
+                val source = SystemShell.chooseFile("Import Sonara backup", save = false) ?: return@FilledTonalButton
                 status = runCatching {
                     DesktopPrefs.importFrom(source)
                     ContentLocale.apply()
                     NetworkProxy.apply()
                     AccountSession.applySaved()
                     onHomeInputsChanged()
-                }.fold({ "Restored from ${source.name}. Restart Exhale to apply everything." }, { "Couldn't import: ${it.message}" })
+                }.fold({ "Restored from ${source.name}. Restart Sonara to apply everything." }, { "Couldn't import: ${it.message}" })
             }) { Text("Import") }
         }
         status?.let {
@@ -1815,7 +1815,7 @@ private fun UpdatesCard() {
     var release by remember { mutableStateOf<ReleaseInfo?>(available) }
     var status by remember { mutableStateOf<String?>(available?.let { "${it.tag} is available." }) }
     var checking by remember { mutableStateOf(false) }
-    RowShell("Exhale for Windows ${AppInfo.VERSION}", status ?: "Checks GitHub for a newer release.", NavIcons.Info) {
+    RowShell("Sonara for Windows ${AppInfo.VERSION}", status ?: "Checks GitHub for a newer release.", NavIcons.Info) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             release?.let { r -> OutlinedButton(onClick = { SystemShell.open(r.url) }) { Text("View release") } }
             Button(
@@ -1852,6 +1852,7 @@ private fun ConnectedDevicesCard() {
     val connected by connect.connected.collectAsState()
     val phone by connect.phone.collectAsState()
 
+    Column(Modifier.fillMaxWidth()) {
     val pairingCode = code
     if (pairingCode != null) {
         RowShell(
@@ -1934,6 +1935,7 @@ private fun ConnectedDevicesCard() {
             }
         }
     }
+    }
 }
 
 /**
@@ -1945,8 +1947,9 @@ private fun ListenTogetherCard() {
     val together = com.ozyern.exhale.desktop.integrations.DesktopListenTogether
     val session by together.session.collectAsState()
     val status by together.status.collectAsState()
-    val name = remember { System.getProperty("user.name")?.takeIf { it.isNotBlank() } ?: "Exhale for Windows" }
+    val name = remember { System.getProperty("user.name")?.takeIf { it.isNotBlank() } ?: "Sonara for Windows" }
 
+    Column(Modifier.fillMaxWidth()) {
     val room = session
     if (room == null) {
         RowShell("Start a room", status ?: "Others join with its code and hear what you play, in sync.", NavIcons.Link) {
@@ -1956,7 +1959,7 @@ private fun ListenTogetherCard() {
         TextSettingRow("Join a room", "Room code", "", "Join") { code ->
             if (code.isNotBlank()) together.joinRoom(code, name)
         }
-        return
+        return@Column
     }
 
     RowShell(
@@ -1978,5 +1981,6 @@ private fun ListenTogetherCard() {
     room.users.forEach { user ->
         RowDivider()
         RowShell(user.username + if (user.userId == room.userId) " (you)" else "", if (user.isHost) "Host" else "Listening", null)
+    }
     }
 }
