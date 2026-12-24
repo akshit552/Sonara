@@ -126,35 +126,116 @@ object WindowChrome {
     private const val WmSysCommand = 0x0112
 
     private const val GwlStyle = -16
+    private const val GwlpWndProc = -4
+    private const val WsPopup = 0x80000000L
+    private const val WsCaption = 0x00C00000L
     private const val WsSysMenu = 0x00080000L
+    private const val WsThickFrame = 0x00040000L
     private const val WsMinimizeBox = 0x00020000L
     private const val WsMaximizeBox = 0x00010000L
     private const val SwpNoMove = 0x0002
     private const val SwpNoSize = 0x0001
     private const val SwpNoZOrder = 0x0004
     private const val SwpFrameChanged = 0x0020
+    private const val WmNcCalcSize = 0x0083
+    private const val SmCxSizeFrame = 32
+    private const val SmCxPaddedBorder = 92
 
-    /** Grants an undecorated AWT window the Win32 style bits needed for taskbar/syscommand minimize & maximize animations. */
+    private val wndProcs = java.util.Collections.synchronizedMap(java.util.WeakHashMap<Frame, Any>())
+
+    /**
+     * Converts an undecorated AWT window into a true borderless Win32 application window
+     * (`WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU`) with
+     * `WM_NCCALCSIZE` returning 0 so Windows DWM plays native minimize, maximize, and restore
+     * animations while keeping our custom Compose title bar.
+     */
     fun enableWindowAnimations(frame: Frame) {
+        if (!System.getProperty("os.name", "").contains("Windows", ignoreCase = true)) return
         runCatching {
-            val hwnd = com.sun.jna.Native.getComponentID(frame)
-            if (hwnd == 0L) return
-            val ptr = com.sun.jna.Pointer(hwnd)
+            val hwndLong = com.sun.jna.Native.getComponentID(frame)
+            if (hwndLong == 0L) return
+            val hwnd = com.sun.jna.Pointer(hwndLong)
             val lib = User32.lib ?: return
-            val style = lib.GetWindowLongPtrW(ptr, GwlStyle)
-            val wanted = style or WsSysMenu or WsMinimizeBox or WsMaximizeBox
-            if (wanted != style) {
-                lib.SetWindowLongPtrW(ptr, GwlStyle, wanted)
-                lib.SetWindowPos(ptr, null, 0, 0, 0, 0, SwpNoMove or SwpNoSize or SwpNoZOrder or SwpFrameChanged)
+
+            if (!wndProcs.containsKey(frame)) {
+                val prevProc = lib.GetWindowLongPtrW(hwnd, GwlpWndProc)
+                val proc = object : User32.WndProc {
+                    override fun callback(
+                        hWnd: com.sun.jna.Pointer,
+                        uMsg: Int,
+                        wParam: com.sun.jna.Pointer?,
+                        lParam: com.sun.jna.Pointer?,
+                    ): com.sun.jna.Pointer {
+                        if (uMsg == WmNcCalcSize && wParam != null && com.sun.jna.Pointer.nativeValue(wParam) != 0L && lParam != null) {
+                            if (lib.IsZoomed(hWnd)) {
+                                // When maximized, inset the client rect by the hidden frame thickness so content doesn't clip off-screen.
+                                val pad = lib.GetSystemMetrics(SmCxSizeFrame) + lib.GetSystemMetrics(SmCxPaddedBorder)
+                                lParam.setInt(0, lParam.getInt(0) + pad)
+                                lParam.setInt(4, lParam.getInt(4) + pad)
+                                lParam.setInt(8, lParam.getInt(8) - pad)
+                                lParam.setInt(12, lParam.getInt(12) - pad)
+                            }
+                            return com.sun.jna.Pointer.NULL
+                        }
+                        return lib.CallWindowProcW(com.sun.jna.Pointer(prevProc), hWnd, uMsg, wParam, lParam)
+                    }
+                }
+                wndProcs[frame] = proc
+                lib.SetWindowLongPtrW(hwnd, GwlpWndProc, proc)
             }
+
+            val style = lib.GetWindowLongPtrW(hwnd, GwlStyle)
+            val wanted = (style and WsPopup.inv()) or WsCaption or WsThickFrame or WsSysMenu or WsMinimizeBox or WsMaximizeBox
+            if (wanted != style) {
+                lib.SetWindowLongPtrW(hwnd, GwlStyle, wanted)
+            }
+            Dwmapi.lib?.DwmExtendFrameIntoClientArea(hwnd, Dwmapi.Margins(0, 0, 1, 0))
+            lib.SetWindowPos(hwnd, null, 0, 0, 0, 0, SwpNoMove or SwpNoSize or SwpNoZOrder or SwpFrameChanged)
         }
     }
 
+    private object Dwmapi {
+        @Suppress("unused")
+        class Margins(
+            @JvmField var cxLeftWidth: Int = 0,
+            @JvmField var cxRightWidth: Int = 0,
+            @JvmField var cyTopHeight: Int = 0,
+            @JvmField var cyBottomHeight: Int = 0,
+        ) : com.sun.jna.Structure() {
+            override fun getFieldOrder() = listOf("cxLeftWidth", "cxRightWidth", "cyTopHeight", "cyBottomHeight")
+        }
+
+        interface Lib : com.sun.jna.Library {
+            fun DwmExtendFrameIntoClientArea(hWnd: com.sun.jna.Pointer, pMarInset: Margins): Int
+        }
+
+        val lib: Lib? by lazy { runCatching { com.sun.jna.Native.load("dwmapi", Lib::class.java) }.getOrNull() }
+    }
+
     private interface User32 : com.sun.jna.Library {
+        interface WndProc : com.sun.jna.win32.StdCallLibrary.StdCallCallback {
+            fun callback(
+                hWnd: com.sun.jna.Pointer,
+                uMsg: Int,
+                wParam: com.sun.jna.Pointer?,
+                lParam: com.sun.jna.Pointer?,
+            ): com.sun.jna.Pointer
+        }
+
         fun PostMessageW(hWnd: com.sun.jna.Pointer, msg: Int, wParam: com.sun.jna.Pointer, lParam: com.sun.jna.Pointer?): Boolean
         fun GetWindowLongPtrW(hWnd: com.sun.jna.Pointer, nIndex: Int): Long
         fun SetWindowLongPtrW(hWnd: com.sun.jna.Pointer, nIndex: Int, dwNewLong: Long): Long
+        fun SetWindowLongPtrW(hWnd: com.sun.jna.Pointer, nIndex: Int, dwNewLong: WndProc): Long
+        fun CallWindowProcW(
+            lpPrevWndFunc: com.sun.jna.Pointer,
+            hWnd: com.sun.jna.Pointer,
+            msg: Int,
+            wParam: com.sun.jna.Pointer?,
+            lParam: com.sun.jna.Pointer?,
+        ): com.sun.jna.Pointer
         fun SetWindowPos(hWnd: com.sun.jna.Pointer, hWndInsertAfter: com.sun.jna.Pointer?, x: Int, y: Int, cx: Int, cy: Int, uFlags: Int): Boolean
+        fun IsZoomed(hWnd: com.sun.jna.Pointer): Boolean
+        fun GetSystemMetrics(nIndex: Int): Int
 
         companion object {
             val lib: User32? by lazy { runCatching { com.sun.jna.Native.load("user32", User32::class.java) }.getOrNull() }
