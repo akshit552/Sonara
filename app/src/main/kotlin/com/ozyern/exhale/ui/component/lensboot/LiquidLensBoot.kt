@@ -98,9 +98,11 @@ fun LiquidLensBoot(
     var kit by remember { androidx.compose.runtime.mutableStateOf<BootKit?>(null) }
     var t by remember { mutableFloatStateOf(if (reduce) LensFilm.SETTLED else 0f) }
     LaunchedEffect(Unit) {
+        val dm = context.resources.displayMetrics
+        val initialAspect = dm.widthPixels.toFloat() / dm.heightPixels.coerceAtLeast(1)
         val built = kotlinx.coroutines.withTimeoutOrNull(PREPARE_TIMEOUT_MS) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                runCatching { BootKit(context.applicationContext) }.getOrNull()
+                runCatching { BootKit(context.applicationContext, initialAspect) }.getOrNull()
             }
         }
         if (built == null) {
@@ -144,16 +146,19 @@ private const val EXIT_AT = 1.1f
 private const val MAX_STEP_S = 0.034f
 
 /** How long the film may take to get ready before the app is shown without it. */
-private const val PREPARE_TIMEOUT_MS = 1_500L
+private const val PREPARE_TIMEOUT_MS = 3_000L
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private class BootKit(private val context: Context) {
+private class BootKit(private val context: Context, initialAspect: Float) {
     private val shader = RuntimeShader(LENS_SHADER)
     private val atlas = GlyphAtlas.charset(context, GlyphAtlas.TYPE_CHARSET, bold = true)
     private val atlasShader = BitmapShader(atlas.bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     // Built with the kit, off the main thread; the mark does not depend on the screen's size.
     private val mark = Mark.symbol(context, LensFilm.SYMBOL)
-    private val floor = TypeFloor(atlas)
+    private val floor = TypeFloor(atlas).apply {
+        // Pre-build the ASCII floor off the main thread so frame 1 renders without a CPU hitch.
+        build(initialAspect, LensFilm.viewHalf(initialAspect), mark, mark.rect)
+    }
 
     // One brush for the whole film: a new one every frame was a new object, and a new native
     // shader wrapper behind it, a hundred and twenty times a second.

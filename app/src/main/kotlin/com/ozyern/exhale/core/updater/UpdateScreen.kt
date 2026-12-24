@@ -378,7 +378,7 @@ private fun UpdateHeadline(state: UpdateUiState, stage: Stage) {
             Stage.AVAILABLE, Stage.READY -> release?.let {
                 stringResource(R.string.exhale_update_size_date, megabytes(it.asset.size), it.publishedAt.take(10))
             }
-            else -> "Exhale_${BuildConfig.VERSION_NAME}_${BuildConfig.ARCHITECTURE}(${BuildConfig.GIT_COMMIT})"
+            else -> "Sonara_${BuildConfig.VERSION_NAME}_${BuildConfig.ARCHITECTURE}(${BuildConfig.GIT_COMMIT})"
         }
         Text(detail.orEmpty(), style = TextStyle(fontFamily = OppoSans, fontSize = 15.sp, color = Color.White.copy(alpha = 0.68f), fontFeatureSettings = "tnum"))
         val note = when {

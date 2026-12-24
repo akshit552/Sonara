@@ -83,7 +83,7 @@ fun ExhaleGlowWordmark(
 ) {
     val height = (fontSize.value * 0.78f).dp
     val width = height * (WordmarkWidth / WordmarkH)
-    val path = remember { exhalePath() }
+    val path = remember { sonaraPath() }
     Box(modifier.size(width, height), contentAlignment = Alignment.Center) {
         // A soft shadow under the letters, as the ColorOS mark sits on its wallpaper: it lifts
         // them off a bright background without a glow drawing attention to itself.
@@ -134,62 +134,69 @@ private fun wordmarkStroke(w: Float) = androidx.compose.ui.graphics.drawscope.St
 )
 
 private val WordmarkWidth: Float = run {
-    val rE = (CapH - StrokeW) / 2
     val rA = (WordmarkH - XTop - StrokeW) / 2
-    val advances = listOf(2 * rE * CapSquash + StrokeW, 0.78f + StrokeW, 0.72f + StrokeW, 2 * rA + StrokeW, StrokeW, 2 * rA + StrokeW)
+    val advances = listOf(0.78f + StrokeW, 2 * rA + StrokeW, 2 * 0.36f + StrokeW, 2 * rA + StrokeW, 0.44f * 1.35f + StrokeW, 2 * rA + StrokeW)
     advances.sum() + Gap * (advances.size - 1)
 }
 
-/** The six letters as one stroked path, on a grid where the ascender is [WordmarkH] tall. */
-private fun exhalePath(): androidx.compose.ui.graphics.Path {
+/** The six letters of "Sonara" as one stroked path, on a grid where the ascender is [WordmarkH] tall. */
+private fun sonaraPath(): androidx.compose.ui.graphics.Path {
     val p = androidx.compose.ui.graphics.Path()
     val w = StrokeW
     val bottom = WordmarkH - w / 2
     var x = 0f
 
-    // Ɛ: an open oval, its mouth to the right, and the bar through its middle.
-    val rE = (CapH - w) / 2
-    val eCx = x + w / 2 + rE * CapSquash
-    val eCy = WordmarkH - CapH / 2
-    p.arcTo(
-        androidx.compose.ui.geometry.Rect(eCx - rE * CapSquash, eCy - rE, eCx + rE * CapSquash, eCy + rE),
-        startAngleDegrees = 40f, sweepAngleDegrees = 280f, forceMoveTo = true,
-    )
-    p.moveTo(x + w / 2, eCy); p.lineTo(eCx + rE * CapSquash * 0.78f, eCy)
-    x += 2 * rE * CapSquash + w + Gap
+    // S
+    val sTop = WordmarkH - CapH + w / 2
+    val sMid = (sTop + bottom) / 2f
+    val sw = 0.78f
+    val sx0 = x + w / 2
+    val sx1 = sx0 + sw
+    val sCx = sx0 + sw / 2f
+    p.moveTo(sx1 - 0.06f, sTop + 0.16f)
+    p.cubicTo(sx1 - 0.12f, sTop, sCx + 0.15f, sTop, sCx, sTop)
+    p.cubicTo(sx0 + 0.12f, sTop, sx0, sTop + 0.14f, sx0, (sTop + sMid) / 2f)
+    p.cubicTo(sx0, sMid - 0.06f, sx1, sMid + 0.06f, sx1, (sMid + bottom) / 2f)
+    p.cubicTo(sx1, bottom - 0.14f, sx1 - 0.12f, bottom, sCx, bottom)
+    p.cubicTo(sCx - 0.15f, bottom, sx0 + 0.12f, bottom, sx0 + 0.06f, bottom - 0.16f)
+    x += sw + w + Gap
 
-    // x
-    val xw = 0.78f
-    p.moveTo(x + w / 2, XTop + w / 2); p.lineTo(x + w / 2 + xw, bottom)
-    p.moveTo(x + w / 2 + xw, XTop + w / 2); p.lineTo(x + w / 2, bottom)
-    x += xw + w + Gap
-
-    // h
-    val rr = 0.36f
-    val sx = x + w / 2
-    p.moveTo(sx, w / 2); p.lineTo(sx, bottom)
-    val hCy = XTop + w / 2 + rr
-    p.moveTo(sx, hCy)
-    p.arcTo(androidx.compose.ui.geometry.Rect(sx, hCy - rr, sx + 2 * rr, hCy + rr), 180f, 180f, false)
-    p.lineTo(sx + 2 * rr, bottom)
-    x += 2 * rr + w + Gap
-
-    // a: a full bowl and its stem on the right.
+    // o
     val rA = (WordmarkH - XTop - w) / 2
     var cx = x + w / 2 + rA
     val cy = XTop + w / 2 + rA
     p.addOval(androidx.compose.ui.geometry.Rect(cx - rA, cy - rA, cx + rA, cy + rA))
+    x += 2 * rA + w + Gap
+
+    // n
+    val rr = 0.36f
+    val nx = x + w / 2
+    p.moveTo(nx, XTop + w / 2); p.lineTo(nx, bottom)
+    val nCy = XTop + w / 2 + rr
+    p.moveTo(nx, nCy)
+    p.arcTo(androidx.compose.ui.geometry.Rect(nx, nCy - rr, nx + 2 * rr, nCy + rr), 180f, 180f, false)
+    p.lineTo(nx + 2 * rr, bottom)
+    x += 2 * rr + w + Gap
+
+    // a: a full bowl and its stem on the right.
+    cx = x + w / 2 + rA
+    p.addOval(androidx.compose.ui.geometry.Rect(cx - rA, cy - rA, cx + rA, cy + rA))
     p.moveTo(cx + rA, XTop + w / 2); p.lineTo(cx + rA, bottom)
     x += 2 * rA + w + Gap
 
-    // l
-    p.moveTo(x + w / 2, w / 2); p.lineTo(x + w / 2, bottom)
-    x += w + Gap
+    // r
+    val rw = 0.44f
+    val rx = x + w / 2
+    p.moveTo(rx, XTop + w / 2); p.lineTo(rx, bottom)
+    val rArchH = rw * 0.85f
+    p.moveTo(rx, XTop + w / 2 + rArchH)
+    p.arcTo(androidx.compose.ui.geometry.Rect(rx, XTop + w / 2, rx + 2 * rw, XTop + w / 2 + 2 * rArchH), 180f, 125f, false)
+    x += rw * 1.35f + w + Gap
 
-    // e: the bar across, then the bowl round from its end, open at the lower right.
+    // a: a full bowl and its stem on the right.
     cx = x + w / 2 + rA
-    p.moveTo(cx - rA, cy); p.lineTo(cx + rA, cy)
-    p.arcTo(androidx.compose.ui.geometry.Rect(cx - rA, cy - rA, cx + rA, cy + rA), 0f, -312f, true)
+    p.addOval(androidx.compose.ui.geometry.Rect(cx - rA, cy - rA, cx + rA, cy + rA))
+    p.moveTo(cx + rA, XTop + w / 2); p.lineTo(cx + rA, bottom)
     return p
 }
 

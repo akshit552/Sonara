@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Exhale</string>
+    <string name="app_name">Sonara</string>
     <string name="nothing_playing">Nothing playing</string>
     <string name="open_on_phone">Play something in Exhale on your phone</string>
     <string name="phone_unreachable">Can\'t reach your phone</string>

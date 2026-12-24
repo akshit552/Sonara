@@ -179,7 +179,7 @@ class UpdateRepository(
         it.parentFile?.canonicalFile == File(context.noBackupFilesDir, "updates").canonicalFile && it.isFile
     }
     private fun isGitHubBuild(): Boolean {
-        if (!BuildConfig.GITHUB_UPDATER_ENABLED || BuildConfig.DEBUG) return false
+        if (!BuildConfig.GITHUB_UPDATER_ENABLED) return false
         val installedBy = if (Build.VERSION.SDK_INT >= 30) context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
             else @Suppress("DEPRECATION") context.packageManager.getInstallerPackageName(context.packageName)
         return installedBy !in setOf("com.android.vending", "org.fdroid.fdroid", "org.fdroid.basic")

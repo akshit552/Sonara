@@ -97,7 +97,7 @@ internal object LensFilm {
 
     val SYMBOL = Shot(
         start = 0f, end = DURATION,
-        slotCenterX = -0.0143f, slotCenterY = -0.0038f, slotW = 0.56f, slotH = 0.624f,
+        slotCenterX = 0f, slotCenterY = 0f, slotW = 0.56f, slotH = 0.624f,
         dome = Dome(
             -0.01f, 0f, 3.3f, 1f,
             from = Profile(0.4597f, 0.7245f, 45f, 0.2f), to = Profile(0.1004f, 0.4008f, 45f, 0.2f),
