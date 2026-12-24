@@ -101,11 +101,8 @@ jobs:
         run: |
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
             export STORE_PASSWORD="${KEYSTORE_PASSWORD:-$FALLBACK_STORE_PASSWORD}"
-            TASKS="assembleUniversalGmsRelease assembleArm64GmsRelease assembleArm32GmsRelease"
-          else
-            TASKS="assembleUniversalGmsDebug assembleArm64GmsDebug assembleArm32GmsDebug"
           fi
-          ./gradlew $TASKS -PgithubUpdater=true --no-configuration-cache --console=plain --warning-mode summary -x lint
+          ./gradlew assembleUniversalGmsRelease assembleArm64GmsRelease assembleArm32GmsRelease -PgithubUpdater=true --no-configuration-cache --console=plain --warning-mode summary -x lint
 
       - name: Prepare APKs, checksums, notes, and updater metadata
         env:
@@ -115,7 +112,6 @@ jobs:
           VERSION="${{ steps.tag.outputs.version }}"
           VERSION_CODE="${{ steps.tag.outputs.version_code }}"
           TYPE="release"
-          if [ "${{ steps.signing.outputs.signed }}" != "true" ]; then TYPE="debug"; fi
           mkdir -p out
           cp "app/build/outputs/apk/universalGms/$TYPE/"*.apk "out/Sonara-$VERSION-universal.apk"
           cp "app/build/outputs/apk/arm64Gms/$TYPE/"*.apk "out/Sonara-$VERSION-arm64-v8a.apk"

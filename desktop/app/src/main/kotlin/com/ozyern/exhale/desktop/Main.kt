@@ -288,8 +288,11 @@ fun main(args: Array<String>) {
             val barHeight = TitleBarHeight.value * settings.uiScale
             LaunchedEffect(window, barHeight) {
                 WindowChrome.updateCaptionScale(window, settings.uiScale)
+                WindowChrome.registerCloseCallback(window, closeWindow)
                 if (WindowChrome.nativeSupported) {
                     titleBar = WindowChrome.install(window, barHeight)
+                    androidx.compose.runtime.withFrameNanos { }
+                    WindowChrome.enableJbrCaptionButtons(window)
                 } else {
                     // An undecorated window maximises over the taskbar unless told where to stop.
                     window.maximizedBounds = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds

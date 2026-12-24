@@ -144,8 +144,10 @@ object WindowChrome {
     private const val WmNcLButtonUp = 0x00A2
     private const val WmNcMouseLeave = 0x02A2
     private const val WmMouseMove = 0x0200
+    private const val HtClient = 1
     private const val HtMinButton = 8
     private const val HtMaxButton = 9
+    private const val HtClose = 20
     private const val HtLeft = 10
     private const val HtRight = 11
     private const val HtTop = 12
@@ -162,10 +164,117 @@ object WindowChrome {
 
     private val wndProcs = java.util.Collections.synchronizedMap(java.util.WeakHashMap<Frame, Any>())
     private val captionScales = java.util.Collections.synchronizedMap(java.util.WeakHashMap<Frame, Float>())
+    private val closeCallbacks = java.util.Collections.synchronizedMap(java.util.WeakHashMap<Frame, () -> Unit>())
     internal var ncHoverHit by mutableStateOf(0)
 
     fun updateCaptionScale(frame: Frame, uiScale: Float) {
         captionScales[frame] = uiScale
+    }
+
+    fun registerCloseCallback(frame: Frame, onClose: () -> Unit) {
+        closeCallbacks[frame] = onClose
+    }
+
+    /**
+     * Installs a `WM_NCHITTEST` / `WM_NCLBUTTONUP` hook on top of JBR's `CustomTitleBar` so the
+     * top-right Minimize (`HTMINBUTTON`), Maximize (`HTMAXBUTTON` -> Windows 11 Snap Layouts), and
+     * Close (`HTCLOSE`) buttons always hit-test and trigger reliably instead of falling through to
+     * `HTCAPTION`.
+     */
+    fun enableJbrCaptionButtons(frame: Frame) {
+        if (!System.getProperty("os.name", "").contains("Windows", ignoreCase = true)) return
+        runCatching {
+            val hwndLong = com.sun.jna.Native.getComponentID(frame)
+            if (hwndLong == 0L) return
+            val hwnd = com.sun.jna.Pointer(hwndLong)
+            val lib = User32.lib ?: return
+            if (wndProcs.containsKey(frame)) return
+            val prevProc = lib.GetWindowLongPtrW(hwnd, GwlpWndProc)
+            val proc = object : User32.WndProc {
+                override fun callback(
+                    hWnd: com.sun.jna.Pointer,
+                    uMsg: Int,
+                    wParam: com.sun.jna.Pointer?,
+                    lParam: com.sun.jna.Pointer?,
+                ): com.sun.jna.Pointer {
+                    when (uMsg) {
+                        WmNcHitTest -> {
+                            val base = lib.CallWindowProcW(com.sun.jna.Pointer(prevProc), hWnd, uMsg, wParam, lParam)
+                            if (lParam != null) {
+                                val packed = com.sun.jna.Pointer.nativeValue(lParam).toInt()
+                                val sx = (packed and 0xFFFF).toShort().toInt()
+                                val sy = ((packed shr 16) and 0xFFFF).toShort().toInt()
+                                val rect = User32.Rect()
+                                if (lib.GetWindowRect(hWnd, rect)) {
+                                    val zoomed = lib.IsZoomed(hWnd)
+                                    val dpi = runCatching { lib.GetDpiForWindow(hWnd) / 96f }.getOrElse { 1f }.coerceAtLeast(1f)
+                                    val uiScale = captionScales[frame] ?: 1f
+                                    val pad = if (zoomed) lib.GetSystemMetrics(SmCxSizeFrame) + lib.GetSystemMetrics(SmCxPaddedBorder) else 0
+                                    val left = rect.left + pad
+                                    val top = rect.top + pad
+                                    val right = rect.right - pad
+                                    val barH = (TitleBarHeight.value * dpi * uiScale).toInt().coerceAtLeast(24)
+                                    val btnW = (46f * dpi * uiScale).toInt().coerceAtLeast(28)
+                                    if (sy in top until (top + barH)) {
+                                        val hit = when {
+                                            sx in (right - btnW) until right -> HtClose
+                                            sx in (right - 2 * btnW) until (right - btnW) -> HtMaxButton
+                                            sx in (right - 3 * btnW) until (right - 2 * btnW) -> HtMinButton
+                                            // Keep left-side sidebar/back buttons clickable as client area.
+                                            ChromeNav.sidebarToggle != null && sx in left until (left + (300f * dpi * uiScale).toInt()) -> HtClient
+                                            ChromeNav.back != null && sx in left until (left + (80f * dpi * uiScale).toInt()) -> HtClient
+                                            else -> 0
+                                        }
+                                        if (hit != 0) {
+                                            val hover = if (hit == HtMinButton || hit == HtMaxButton || hit == HtClose) hit else 0
+                                            if (ncHoverHit != hover) ncHoverHit = hover
+                                            return com.sun.jna.Pointer(hit.toLong())
+                                        }
+                                    }
+                                }
+                            }
+                            if (ncHoverHit != 0) ncHoverHit = 0
+                            return base
+                        }
+                        WmNcMouseMove -> {
+                            val hit = wParam?.let { com.sun.jna.Pointer.nativeValue(it).toInt() } ?: 0
+                            val wanted = if (hit == HtMinButton || hit == HtMaxButton || hit == HtClose) hit else 0
+                            if (ncHoverHit != wanted) ncHoverHit = wanted
+                        }
+                        WmNcMouseLeave, WmMouseMove -> {
+                            if (ncHoverHit != 0) ncHoverHit = 0
+                        }
+                        WmNcLButtonDown -> {
+                            val hit = wParam?.let { com.sun.jna.Pointer.nativeValue(it).toInt() } ?: 0
+                            if (hit == HtMinButton || hit == HtMaxButton || hit == HtClose) {
+                                return com.sun.jna.Pointer.NULL
+                            }
+                        }
+                        WmNcLButtonUp -> {
+                            val hit = wParam?.let { com.sun.jna.Pointer.nativeValue(it).toInt() } ?: 0
+                            if (hit == HtMaxButton) {
+                                val cmd = if (lib.IsZoomed(hWnd)) ScRestore else ScMaximize
+                                lib.PostMessageW(hWnd, WmSysCommand, com.sun.jna.Pointer(cmd.toLong()), com.sun.jna.Pointer.NULL)
+                                return com.sun.jna.Pointer.NULL
+                            }
+                            if (hit == HtMinButton) {
+                                lib.PostMessageW(hWnd, WmSysCommand, com.sun.jna.Pointer(ScMinimize.toLong()), com.sun.jna.Pointer.NULL)
+                                return com.sun.jna.Pointer.NULL
+                            }
+                            if (hit == HtClose) {
+                                closeCallbacks[frame]?.let { cb ->
+                                    javax.swing.SwingUtilities.invokeLater { cb() }
+                                } ?: lib.PostMessageW(hWnd, WmSysCommand, com.sun.jna.Pointer(0xF060L), com.sun.jna.Pointer.NULL)
+                                return com.sun.jna.Pointer.NULL
+                            }
+                        }
+                    }
+                    return lib.CallWindowProcW(com.sun.jna.Pointer(prevProc), hWnd, uMsg, wParam, lParam)
+                }
+            }
+            wndProcs[frame] = proc
+            lib.SetWindowLongPtrW(hwnd, GwlpWndProc, proc)
+        }
     }
 
     /**
@@ -375,12 +484,13 @@ object WindowChrome {
         return runCatching {
             val jbr = jbrClass ?: return null
             val decorations = jbr.getMethod("getWindowDecorations").invoke(null) ?: return null
-            val bar = decorations.javaClass.getMethod("createCustomTitleBar").invoke(decorations) ?: return null
-            bar.javaClass.getMethod("setHeight", Float::class.javaPrimitiveType).invoke(bar, heightPx)
-            bar.javaClass.getMethod("putProperty", String::class.java, Any::class.java).invoke(bar, "controls.visible", false)
+            val winDecClass = Class.forName("com.jetbrains.WindowDecorations")
             val barInterface = Class.forName("com.jetbrains.WindowDecorations\$CustomTitleBar")
-            decorations.javaClass.getMethod("setCustomTitleBar", Frame::class.java, barInterface).invoke(decorations, frame, bar)
-            val forceHitTest = bar.javaClass.getMethod("forceHitTest", Boolean::class.javaPrimitiveType)
+            val bar = winDecClass.getMethod("createCustomTitleBar").invoke(decorations) ?: return null
+            barInterface.getMethod("setHeight", Float::class.javaPrimitiveType).invoke(bar, heightPx)
+            barInterface.getMethod("putProperty", String::class.java, Any::class.java).invoke(bar, "controls.visible", false)
+            winDecClass.getMethod("setCustomTitleBar", Frame::class.java, barInterface).invoke(decorations, frame, bar)
+            val forceHitTest = barInterface.getMethod("forceHitTest", Boolean::class.javaPrimitiveType)
             CustomTitleBarHandle(bar, forceHitTest)
         }.getOrNull()
     }
@@ -497,7 +607,7 @@ fun FrameWindowScope.ExhaleTitleBar(nativeBar: Any?, windowState: WindowState, o
             DragRegion(Modifier.weight(1f).fillMaxHeight())
             CaptionButton(nativeBar, onClick = ::minimize, glyphColor = glyph, ncHover = WindowChrome.ncHoverHit == 8) { color -> drawMinimize(color) }
             CaptionButton(nativeBar, onClick = ::toggleMaximize, glyphColor = glyph, ncHover = WindowChrome.ncHoverHit == 9) { color -> if (maximized) drawRestore(color) else drawMaximize(color) }
-            CaptionButton(nativeBar, onClick = onClose, danger = true, glyphColor = glyph) { color -> drawClose(color) }
+            CaptionButton(nativeBar, onClick = onClose, danger = true, glyphColor = glyph, ncHover = WindowChrome.ncHoverHit == 20) { color -> drawClose(color) }
         }
     }
 }
