@@ -95,12 +95,22 @@ android {
             dimension = "variant"
             isDefault = true
             buildConfigField("Boolean", "CAST_AVAILABLE", "false")
+            buildConfigField("Boolean", "IS_TV_BUILD", "false")
         }
 
         // GMS variant - with Google Cast support (requires Google Play Services)
         create("gms") {
             dimension = "variant"
             buildConfigField("Boolean", "CAST_AVAILABLE", "true")
+            buildConfigField("Boolean", "IS_TV_BUILD", "false")
+        }
+
+        // TV variant - Android TV / Leanback build with its own applicationId so it installs alongside Sonara phone
+        create("tv") {
+            dimension = "variant"
+            applicationIdSuffix = ".tv"
+            buildConfigField("Boolean", "CAST_AVAILABLE", "false")
+            buildConfigField("Boolean", "IS_TV_BUILD", "true")
         }
         
         create("universal") {
@@ -212,6 +222,7 @@ android {
     }
 
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    sourceSets.getByName("tv").kotlin.srcDir("src/foss/kotlin")
 
     kotlin {
         jvmToolchain(21)

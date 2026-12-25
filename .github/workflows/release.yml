@@ -13,7 +13,7 @@ on:
         required: true
         type: string
       platform:
-        description: 'Which platform to build (all, android, windows)'
+        description: 'Which platform to build (all, android, tv, windows)'
         required: false
         default: 'all'
         type: string
@@ -102,7 +102,13 @@ jobs:
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
             export STORE_PASSWORD="${KEYSTORE_PASSWORD:-$FALLBACK_STORE_PASSWORD}"
           fi
-          for TASK in assembleUniversalGmsRelease assembleArm64GmsRelease assembleArm32GmsRelease; do
+          PLATFORM="${{ github.event.inputs.platform || 'all' }}"
+          if [ "$PLATFORM" = "tv" ]; then
+            TASKS=(assembleUniversalTvRelease assembleArm32TvRelease)
+          else
+            TASKS=(assembleUniversalGmsRelease assembleArm64GmsRelease assembleArm32GmsRelease assembleUniversalTvRelease assembleArm32TvRelease)
+          fi
+          for TASK in "${TASKS[@]}"; do
             ./gradlew "$TASK" -PgithubUpdater=true --no-configuration-cache --max-workers=2 --console=plain --warning-mode summary -x lint
           done
 
@@ -113,8 +119,15 @@ jobs:
           TAG="${{ steps.tag.outputs.tag }}"
           VERSION="${{ steps.tag.outputs.version }}"
           VERSION_CODE="${{ steps.tag.outputs.version_code }}"
+          PLATFORM="${{ github.event.inputs.platform || 'all' }}"
           TYPE="release"
           mkdir -p out
+          cp "app/build/outputs/apk/universalTv/$TYPE/"*.apk "out/Sonara-TV-$VERSION-universal.apk"
+          cp "app/build/outputs/apk/arm32Tv/$TYPE/"*.apk "out/Sonara-TV-$VERSION-armeabi-v7a.apk"
+          if [ "$PLATFORM" = "tv" ]; then
+            (cd out && sha256sum -b Sonara-TV-*.apk > tv.sha256 && cat tv.sha256)
+            exit 0
+          fi
           cp "app/build/outputs/apk/universalGms/$TYPE/"*.apk "out/Sonara-$VERSION-universal.apk"
           cp "app/build/outputs/apk/arm64Gms/$TYPE/"*.apk "out/Sonara-$VERSION-arm64-v8a.apk"
           cp "app/build/outputs/apk/arm32Gms/$TYPE/"*.apk "out/Sonara-$VERSION-armeabi-v7a.apk"
@@ -129,7 +142,9 @@ jobs:
             "${IMAGE_ARGS[@]}" \
             "out/Sonara-$VERSION-universal.apk" \
             "out/Sonara-$VERSION-arm64-v8a.apk" \
-            "out/Sonara-$VERSION-armeabi-v7a.apk"
+            "out/Sonara-$VERSION-armeabi-v7a.apk" \
+            "out/Sonara-TV-$VERSION-universal.apk" \
+            "out/Sonara-TV-$VERSION-armeabi-v7a.apk"
           {
             if [ -f ".github/release-notes/$TAG.md" ]; then
               cat ".github/release-notes/$TAG.md"
@@ -144,11 +159,20 @@ jobs:
         run: |
           TAG="${{ steps.tag.outputs.tag }}"
           VERSION="${{ steps.tag.outputs.version }}"
-          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+          PLATFORM="${{ github.event.inputs.platform || 'all' }}"
+          if [ "$PLATFORM" = "tv" ]; then
+            gh release upload "$TAG" \
+              "out/Sonara-TV-$VERSION-universal.apk" \
+              "out/Sonara-TV-$VERSION-armeabi-v7a.apk" \
+              out/tv.sha256 \
+              --repo "${{ github.repository }}" --clobber
+          elif gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release upload "$TAG" \
               "out/Sonara-$VERSION-universal.apk" \
               "out/Sonara-$VERSION-arm64-v8a.apk" \
               "out/Sonara-$VERSION-armeabi-v7a.apk" \
+              "out/Sonara-TV-$VERSION-universal.apk" \
+              "out/Sonara-TV-$VERSION-armeabi-v7a.apk" \
               out/SHA256SUMS.txt \
               out/updater.json \
               --repo "${{ github.repository }}" --clobber
@@ -161,13 +185,15 @@ jobs:
               "out/Sonara-$VERSION-universal.apk" \
               "out/Sonara-$VERSION-arm64-v8a.apk" \
               "out/Sonara-$VERSION-armeabi-v7a.apk" \
+              "out/Sonara-TV-$VERSION-universal.apk" \
+              "out/Sonara-TV-$VERSION-armeabi-v7a.apk" \
               out/SHA256SUMS.txt \
               out/updater.json
           fi
 
   windows:
     name: Build Windows setup installer
-    if: github.event.inputs.platform != 'android'
+    if: github.event.inputs.platform != 'android' && github.event.inputs.platform != 'tv'
     runs-on: windows-latest
     timeout-minutes: 60
 

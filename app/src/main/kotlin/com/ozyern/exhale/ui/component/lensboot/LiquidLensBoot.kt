@@ -154,7 +154,7 @@ private class BootKit(private val context: Context, initialAspect: Float) {
         val am = context.getSystemService(android.app.ActivityManager::class.java)
         val memInfo = android.app.ActivityManager.MemoryInfo()
         am?.getMemoryInfo(memInfo)
-        am?.isLowRamDevice == true || memInfo.totalMem in 1L..4_200_000_000L || Runtime.getRuntime().availableProcessors() <= 4
+        am?.isLowRamDevice == true || memInfo.totalMem in 1L..4_200_000_000L || Runtime.getRuntime().availableProcessors() <= 4 || com.ozyern.exhale.BuildConfig.IS_TV_BUILD
     }
     private val shader = RuntimeShader(LENS_SHADER)
     private val atlas = GlyphAtlas.charset(context, GlyphAtlas.TYPE_CHARSET, bold = true)

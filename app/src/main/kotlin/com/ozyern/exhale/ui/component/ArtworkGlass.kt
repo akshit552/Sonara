@@ -79,7 +79,7 @@ fun Modifier.frostedGlass(
         val am = context.getSystemService(android.app.ActivityManager::class.java)
         val info = android.app.ActivityManager.MemoryInfo()
         am?.getMemoryInfo(info)
-        am?.isLowRamDevice == true || info.totalMem in 1L..4_200_000_000L
+        am?.isLowRamDevice == true || info.totalMem in 1L..4_200_000_000L || com.ozyern.exhale.BuildConfig.IS_TV_BUILD
     }
     val live = backdrop != null && remember { com.kyant.backdrop.isRuntimeShaderSupported() }
     val pane = if (live) {

@@ -45,14 +45,15 @@ def main():
     for value in args.apks:
         path = Path(value)
         name = path.name
-        match = re.fullmatch(r"(?:exhale-(universal|arm32)-(gms|foss)|Sonara-[0-9.]+-(universal|arm64-v8a|armeabi-v7a))\.apk", name)
+        match = re.fullmatch(r"(?:exhale-(universal|arm32)-(gms|foss)|Sonara(-TV)?-[0-9.]+-(universal|arm64-v8a|armeabi-v7a))\.apk", name)
         if not match or not path.is_file() or path.stat().st_size == 0:
             parser.error(f"unexpected or empty APK: {path}")
         if match.group(1):
             abi, variant = match.group(1), match.group(2)
             abis = ["arm64-v8a", "x86_64"] if abi == "universal" else ["armeabi-v7a"]
         else:
-            abi, variant = match.group(3), "gms"
+            abi = match.group(4)
+            variant = "tv" if match.group(3) else "gms"
             abis = ["arm64-v8a", "x86_64"] if abi == "universal" else [abi]
         digest = hashlib.sha256()
         with path.open("rb") as apk:
