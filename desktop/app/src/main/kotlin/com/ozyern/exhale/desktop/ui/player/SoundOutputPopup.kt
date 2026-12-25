@@ -168,7 +168,7 @@ internal fun BoxScope.SoundOutputPopup(player: DesktopPlayer, state: PlayerState
                 if (output.name == current && mirrored == null) {
                     // The format is what the driver opened, not what was asked of it.
                     val detail = opened?.let { out ->
-                        listOfNotNull(out.sampleRate?.let { "${"%.1f".format(it / 1000.0).removeSuffix(".0")} kHz" }, "Exclusive".takeIf { out.exclusive }).joinToString(" · ")
+                        out.sampleRate?.let { "${"%.1f".format(it / 1000.0).removeSuffix(".0")} kHz" }
                     }
                     ActiveOutput(output.description, detail, outputIcon(output.description), state.volume / 100f) { player.setVolume((it * 100).roundToInt()) }
                 } else {

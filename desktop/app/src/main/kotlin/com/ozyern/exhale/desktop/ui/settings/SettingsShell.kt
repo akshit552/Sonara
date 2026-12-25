@@ -336,7 +336,6 @@ private val SearchAlso = mapOf(
     "liquid_glass" to "blur transparency refraction",
     "graphics" to "low spec performance lag gpu",
     "reduced_motion" to "animation accessibility",
-    "exclusive_audio" to "bit-perfect wasapi",
     "song_mix" to "automix auto mix crossfade gapless dj blend fade transition",
     "crossfade_seconds" to "crossfade gapless",
     "prefer_integrated" to "igpu dgpu nvidia battery power",

@@ -727,13 +727,6 @@ private fun AudioStep(choices: SetupChoices, onChange: (SetupChoices) -> Unit, p
         selected = choices.audioOutput,
         onSelect = { onChange(choices.copy(audioOutput = it)) },
     )
-    Spacer(Modifier.height(8.dp))
-    ListRow("Exclusive mode", "Takes the device for bit-perfect output. Windows effects and other apps' sound pause.", selected = false, onClick = { onChange(choices.copy(exclusiveAudio = !choices.exclusiveAudio)) }) {
-        Toggle(choices.exclusiveAudio, { onChange(choices.copy(exclusiveAudio = it)) })
-    }
-    ListRow("Dolby passthrough", "For a receiver or soundbar over HDMI or optical: Dolby tracks go to it undecoded.", selected = false, onClick = { onChange(choices.copy(dolbyPassthrough = !choices.dolbyPassthrough)) }) {
-        Toggle(choices.dolbyPassthrough, { onChange(choices.copy(dolbyPassthrough = it)) })
-    }
 }
 
 @Composable

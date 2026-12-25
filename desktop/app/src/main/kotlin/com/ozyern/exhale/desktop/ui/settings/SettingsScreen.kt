@@ -412,16 +412,10 @@ internal fun categories(
                 listOf(
                     CustomItem("Dolby Access", keywords = "dolby atmos spatial sonic headphones surround") { SpatialAudioCard(s) },
                     ChoiceItem(
-                        "Spatial audio", "Spreads stereo into a surround bed for Dolby Atmos or Windows Sonic to place around you.",
-                        listOf("OFF" to "Off", "SURROUND_51" to "5.1", "SURROUND_71" to "7.1"),
+                        "Spatial audio", "Immersive widens stereo for headphones; 5.1 and 7.1 add a surround bed for Dolby Atmos or Windows Sonic.",
+                        listOf("OFF" to "Off", "IMMERSIVE" to "Immersive", "SURROUND_51" to "5.1", "SURROUND_71" to "7.1"),
                         s.spatialAudio,
                     ) { v -> update { it.copy(spatialAudio = v) } }.withIcon(NavIcons.Surround, "spatial_audio"),
-                    SwitchItem("Exclusive mode", "Takes the device for bit-perfect output. Bypasses Windows effects, Dolby included.", s.exclusiveAudio) { v -> update { it.copy(exclusiveAudio = v) } }.withIcon(TransportIcons.VolumeUp, "exclusive_audio"),
-                    SwitchItem(
-                        "Dolby passthrough",
-                        "Sends Dolby Atmos, Dolby Digital Plus and TrueHD untouched to a receiver or soundbar over HDMI or optical.",
-                        s.dolbyPassthrough,
-                    ) { v -> update { it.copy(dolbyPassthrough = v) } }.withIcon(NavIcons.DolbyAtmos, "dolby_passthrough"),
                     SwitchItem("High-quality resampler", "A sharper filter when your device doesn't run at 48 kHz.", s.hqResampler) { v -> update { it.copy(hqResampler = v) } }.withIcon(NavIcons.HighQuality, "hq_resampler"),
                 ),
             ),
@@ -444,9 +438,8 @@ internal fun categories(
                     SwitchItem("Skip silence", "Cut long silent stretches.", s.skipSilence) { v -> update { it.copy(skipSilence = v) } }.withIcon(TransportIcons.Next, "skip_silence"),
                     ChoiceItem(
                         "Song transitions",
-                        when {
-                            s.exclusiveAudio || s.dolbyPassthrough -> "The output is carrying one song at a time, so songs can't overlap."
-                            s.songMix == "AUTOMIX" -> "Songs transition at the perfect moment, based on analysis of the tempo and beats of the music."
+                        when (s.songMix) {
+                            "AUTOMIX" -> "Songs transition at the perfect moment, based on analysis of the tempo and beats of the music."
                             else -> "AutoMix blends songs on the beat; Crossfade overlaps them for a set time."
                         },
                         listOf("OFF" to "Off", "AUTOMIX" to "AutoMix", "CROSSFADE" to "Crossfade"),
@@ -1349,12 +1342,10 @@ private fun SpatialAudioCard(s: Settings) {
     val installed = DolbyAccess.isInstalled
     val current = output
     val warning = when {
-        s.spatialAudio != "OFF" && s.exclusiveAudio ->
-            "Exclusive mode bypasses Windows audio processing, Dolby Atmos included. Turn one of them off."
-        s.spatialAudio != "OFF" && current != null && !current.isSurround ->
-            "Windows is only taking stereo from Sonara, so there's nothing to place. In Dolby Access, turn on Dolby Atmos for Headphones (or Windows Sonic) for this device, then play a song again."
+        s.spatialAudio in setOf("SURROUND_51", "SURROUND_71") && current != null && !current.isSurround ->
+            "Windows is taking stereo, so Nova Immersive widens your headphones directly. Turn on Dolby Atmos for Headphones (or Windows Sonic) for 5.1/7.1 placement."
         s.spatialAudio == "OFF" && installed ->
-            "Dolby Atmos already processes Sonara's stereo. Spatial audio gives it a 5.1 or 7.1 upmix to place around you instead."
+            "Dolby Atmos already processes Sonara's stereo. Choose Immersive for headphone surround, or 5.1 / 7.1 for a surround bed."
         else -> null
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = SettingsStyle.RowPadding, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

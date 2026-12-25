@@ -70,7 +70,4 @@ object ImmersiveAudio {
      * while a regular rendition of the same song exists (see StreamResolver).
      */
     fun isEclipsa(mimeType: String): Boolean = "iamf" in mimeType.lowercase(Locale.US)
-
-    /** What mpv passes through untouched to an HDMI receiver or soundbar, when Dolby passthrough is on. */
-    const val PassthroughCodecs = "ac3,eac3,truehd"
 }

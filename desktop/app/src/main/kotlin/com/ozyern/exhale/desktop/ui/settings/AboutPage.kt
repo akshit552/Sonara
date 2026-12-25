@@ -216,7 +216,7 @@ internal fun AboutPage(onOpenUpdates: () -> Unit, onOpen: (String) -> Unit, prog
         )
         FactGrid(
             listOf(
-                Fact("wave", "Audio pipeline", output?.let { listOfNotNull(it.sampleRate?.let { rate -> "${rate / 1000.0} kHz".replace(".0 ", " ") }, it.layout).joinToString(" · ") } ?: "Idle", output?.let { if (it.exclusive) "libmpv, WASAPI exclusive" else "libmpv, WASAPI shared" } ?: "libmpv, WASAPI") { onOpen("player") },
+                Fact("wave", "Audio pipeline", output?.let { listOfNotNull(it.sampleRate?.let { rate -> "${rate / 1000.0} kHz".replace(".0 ", " ") }, it.layout).joinToString(" · ") } ?: "Idle", "libmpv, WASAPI shared") { onOpen("player") },
                 Fact(
                     "streams",
                     "Sources",

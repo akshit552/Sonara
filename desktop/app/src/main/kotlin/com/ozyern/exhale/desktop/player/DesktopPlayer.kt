@@ -75,8 +75,6 @@ data class PlayerState(
     val codec: String? = null,
     /** The immersive format the music itself is in — Dolby Atmos, TrueHD… — or null for ordinary stereo. */
     val immersive: ImmersiveFormat? = null,
-    /** True while a Dolby track goes out to the receiver as it is, decoded there rather than here. */
-    val passthrough: Boolean = false,
     val error: String? = null,
     val volume: Int = 100,
     val shuffle: Boolean = false,
@@ -202,13 +200,11 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         @Volatile var tone = Tone.Open
 
         var appliedFilters: String? = null
-        var appliedPassthrough: Boolean? = null
         var appliedSpeed: Double? = null
         var appliedPitchCorrection: Boolean? = null
         var appliedProxy: String? = null
         var appliedGain: Double? = null
         var appliedChannels: String? = null
-        var appliedExclusive: Boolean? = null
         var appliedResampler: String? = null
 
         val mpv: Mpv = Mpv(
@@ -416,24 +412,17 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             fallbacks.firstOrNull { mpv.setProperty("af", listOf(it, mixing).filter(String::isNotEmpty).joinToString(",")) }
             appliedFilters = chain + mixing
         }
-        // Dolby passthrough: Dolby Digital, Dolby Digital Plus (and the Atmos it carries) and TrueHD go
-        // to the receiver or soundbar bit for bit, which decodes them — Atmos' objects and all — rather
-        // than Exhale decoding them to channels. Stereo music is unaffected; it isn't in those codecs.
-        if (settings.dolbyPassthrough != appliedPassthrough) {
-            mpv.setProperty("audio-spdif", if (settings.dolbyPassthrough) ImmersiveAudio.PassthroughCodecs else "")
-            appliedPassthrough = settings.dolbyPassthrough
-        }
         val channels = AudioEffects.outputChannels(settings)
         val resampler = AudioEffects.resamplerOptions(settings)
-        if (channels != appliedChannels || settings.exclusiveAudio != appliedExclusive || resampler != appliedResampler) {
+        if (channels != appliedChannels || resampler != appliedResampler) {
             val firstTime = appliedChannels == null
             mpv.setProperty("audio-channels", channels)
             // Should anything still fold surround down to stereo, it is scaled to fit rather than clipped.
             mpv.setProperty("audio-normalize-downmix", "yes")
-            mpv.setProperty("audio-exclusive", if (settings.exclusiveAudio) "yes" else "no")
+            mpv.setProperty("audio-exclusive", "no")
+            mpv.setProperty("audio-spdif", "")
             mpv.setProperty("audio-swresample-o", resampler)
             appliedChannels = channels
-            appliedExclusive = settings.exclusiveAudio
             appliedResampler = resampler
             if (!firstTime) {
                 mpv.reloadAudioOutput()
@@ -489,10 +478,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     private suspend fun probeSource() {
         val source = withContext(Dispatchers.IO) { ImmersiveAudio.fromTrackList(mpv.getProperty("track-list")) }
         sourceAudio = source
-        val passthrough = AppSettings.current.dolbyPassthrough &&
-            source?.codec in setOf("ac3", "eac3", "truehd") &&
-            withContext(Dispatchers.IO) { mpv.getProperty("audio-out-params/format") }?.startsWith("spdif") == true
-        _state.update { it.copy(immersive = source?.format, passthrough = passthrough) }
+        _state.update { it.copy(immersive = source?.format) }
         applyEngineSettings(AppSettings.current)
         loadedStream?.let { verifyQuality(it, source) }
     }
@@ -561,7 +547,6 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                     sampleRate = mpv.getProperty("audio-out-params/samplerate")?.toIntOrNull(),
                     codec = mpv.getProperty("audio-codec-name"),
                     driver = mpv.getProperty("current-ao"),
-                    exclusive = AppSettings.current.exclusiveAudio,
                 )
             }
             if (output != null) {
@@ -735,7 +720,6 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 sourceLabel = null,
                 codec = null,
                 immersive = null,
-                passthrough = false,
                 error = null,
                 // What was asked for here stands until the other device has had time to answer it.
                 volume = if (volumeSending?.isActive == true) it.volume else volume.coerceIn(0, 100),
@@ -849,7 +833,6 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 sourceLabel = null,
                 codec = null,
                 immersive = null,
-                passthrough = false,
                 error = null,
             )
         }
@@ -1295,12 +1278,10 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
     // Mixing one song into the next: AutoMix and Crossfade.
 
     /** What is wanted between songs, or OFF where the output can only carry one at a time. */
-    private fun mixMode(settings: Settings): String =
-        if (settings.exclusiveAudio || settings.dolbyPassthrough) "OFF" else settings.songMix
+    private fun mixMode(settings: Settings): String = settings.songMix
 
     /** Seconds of the plain fade out and in, for an output that can't overlap two songs. */
-    private fun plainFadeSeconds(settings: Settings): Int =
-        if (settings.songMix == "CROSSFADE" && mixMode(settings) == "OFF") settings.crossfadeSeconds else 0
+    private fun plainFadeSeconds(settings: Settings): Int = 0
 
     /** The next song, open on a deck of its own and holding at the place it will come in. */
     private inner class Cued(val from: String, val song: SongItem, val plan: TransitionPlan, val deck: Deck) {
@@ -1349,7 +1330,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         val next = nextIndex(now)?.let(now.queue::get)
         val duration = now.durationSeconds
         if (song == null || next == null || duration <= 0 || now.isLoading || loadedSongId != song.id || remote != null ||
-            _videoMode.value || now.repeat == RepeatMode.ONE || _sleepAtEndOfSong.value || now.passthrough
+            _videoMode.value || now.repeat == RepeatMode.ONE || _sleepAtEndOfSong.value
         ) {
             uncue()
             _mixWindow.value = null
@@ -1438,7 +1419,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     /** Two decks can't hold a device between them, and a file on this PC opens at once: those simply reopen in place. */
     private fun canReadAhead(flac: ResolvedStream): Boolean =
-        LosslessRangeProxy.wants(flac.url) && !StreamResolver.isYouTubeMedia(flac.url) && !AppSettings.current.exclusiveAudio
+        LosslessRangeProxy.wants(flac.url) && !StreamResolver.isYouTubeMedia(flac.url)
 
     /**
      * Opens [flac] on a deck nobody hears and reads it past where [songId] has got to, while the song plays on
@@ -1687,7 +1668,6 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 sourceLabel = stream.sourceLabel,
                 codec = null,
                 immersive = null,
-                passthrough = false,
                 error = null,
             )
         }
@@ -1873,7 +1853,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             "Decoded" to joined(samples("audio-params/format"), rate("audio-params/samplerate"), read("audio-params/hr-channels")),
             "Bitrate" to read("audio-bitrate")?.toDoubleOrNull()?.takeIf { it > 0 }?.let { "${(it / 1000).toInt()} kbps" },
             "Output" to joined(samples("audio-out-params/format"), rate("audio-out-params/samplerate"), read("audio-out-params/hr-channels")),
-            "Driver" to read("current-ao")?.let { if (it == "wasapi" && AppSettings.current.exclusiveAudio) "WASAPI, exclusive" else it.uppercase() },
+            "Driver" to read("current-ao")?.uppercase(),
             "Level change" to normalizationDb.takeIf { it != 0.0 && AppSettings.current.normalization }?.let { "%.1f dB".format(it) },
             "Buffered" to read("demuxer-cache-duration")?.toDoubleOrNull()?.let { "%.0f s".format(it) },
             "Arriving at" to read("cache-speed")?.toDoubleOrNull()?.takeIf { it >= 1_000 }?.let { if (it < 1_000_000) "%.0f kB/s".format(it / 1_000) else "%.1f MB/s".format(it / 1_000_000) },

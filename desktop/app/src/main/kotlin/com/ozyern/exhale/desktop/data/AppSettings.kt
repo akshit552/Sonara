@@ -151,11 +151,8 @@ data class Settings(
     val videoQuality: String = "1080",
     val audioCodec: String = "AUTO",
     val streamClient: String = "AUTO",
-    /** OFF, SURROUND_51 or SURROUND_71: stereo upmixed for Dolby Atmos / Windows Sonic to place. */
+    /** OFF, IMMERSIVE (Nova stereo surround), SURROUND_51 or SURROUND_71. */
     val spatialAudio: String = "OFF",
-    val exclusiveAudio: Boolean = false,
-    /** Dolby tracks go to the receiver or soundbar undecoded, for it to render (Atmos included). */
-    val dolbyPassthrough: Boolean = false,
     val hqResampler: Boolean = true,
     /** Play a lossless copy from your own sources when one matches what's playing. */
     val preferLossless: Boolean = true,
@@ -273,8 +270,6 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "close_to_tray" to closeToTray.toString(),
     "card_tilt" to cardTilt.toString(),
     "spatial_audio" to spatialAudio,
-    "exclusive_audio" to exclusiveAudio.toString(),
-    "dolby_passthrough" to dolbyPassthrough.toString(),
     "hq_resampler" to hqResampler.toString(),
     "prefer_lossless" to preferLossless.toString(),
     "saavn_streaming" to saavnStreaming.toString(),
@@ -410,8 +405,6 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         closeToTray = b("close_to_tray", d.closeToTray),
         cardTilt = b("card_tilt", d.cardTilt),
         spatialAudio = s("spatial_audio", d.spatialAudio),
-        exclusiveAudio = b("exclusive_audio", d.exclusiveAudio),
-        dolbyPassthrough = b("dolby_passthrough", d.dolbyPassthrough),
         hqResampler = b("hq_resampler", d.hqResampler),
         preferLossless = b("prefer_lossless", d.preferLossless),
         saavnStreaming = b("saavn_streaming", d.saavnStreaming),
@@ -456,8 +449,8 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         streamClient = s("stream_client", d.streamClient),
         normalization = b("normalization", d.normalization),
         skipSilence = b("skip_silence", d.skipSilence),
-        // Before there was a choice, the seconds alone said whether songs faded.
-        songMix = s("song_mix", if (i("crossfade_seconds", 0) > 0) "CROSSFADE" else d.songMix),
+        // Migrate legacy automix / crossfade_seconds when song_mix hasn't been written yet.
+        songMix = s("song_mix", if (b("automix", false)) "AUTOMIX" else if (i("crossfade_seconds", 0) > 0) "CROSSFADE" else d.songMix),
         crossfadeSeconds = i("crossfade_seconds", d.crossfadeSeconds).takeIf { it > 0 } ?: d.crossfadeSeconds,
         equalizerEnabled = b("equalizer_enabled", d.equalizerEnabled),
         equalizerPreset = s("equalizer_preset", d.equalizerPreset),

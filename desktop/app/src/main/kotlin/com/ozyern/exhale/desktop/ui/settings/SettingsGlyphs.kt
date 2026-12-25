@@ -97,7 +97,7 @@ private val KeyGlyphs = mapOf(
     "audio_quality" to "quality", "audio_codec" to "wave", "stream_client" to "server",
     "prefer_lossless" to "gem", "saavn_streaming" to "streams", "saavn_max_kbps" to "level",
     "saavn_fallback_youtube" to "swap", "source_order" to "reorder", "video_quality" to "image",
-    "hq_resampler" to "analyze", "exclusive_audio" to "bit_perfect", "dolby_passthrough" to "hall",
+    "hq_resampler" to "analyze",
     "normalization" to "volume", "skip_silence" to "silence", "song_mix" to "dj", "crossfade_seconds" to "crossfade",
     "playback_speed" to "pulse", "sound_preset" to "presets", "eight_d" to "spatial", "eight_d_rate" to "timer",
     "equalizer_enabled" to "mixer", "spatial_audio" to "spatial",

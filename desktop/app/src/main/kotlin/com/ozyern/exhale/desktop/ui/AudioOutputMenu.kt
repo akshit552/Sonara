@@ -99,7 +99,7 @@ fun AudioOutputMenu(
                 title = output.description,
                 icon = outputIcon(output.description),
                 description = opened?.takeIf { inUse }?.let { out ->
-                    listOfNotNull(out.layout, out.sampleRate?.let { "${"%.1f".format(it / 1000.0).removeSuffix(".0")} kHz" }, if (out.exclusive) "Exclusive" else "Shared").joinToString(" · ")
+                    listOfNotNull(out.layout, out.sampleRate?.let { "${"%.1f".format(it / 1000.0).removeSuffix(".0")} kHz" }, "Shared").joinToString(" · ")
                 },
                 checked = inUse,
             ) {

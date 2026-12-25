@@ -75,28 +75,33 @@ object AudioEffects {
             val opened = outputChannels ?: 0
             val layout = when {
                 settings.spatialAudio == "SURROUND_71" && opened >= 8 -> "7.1"
-                settings.spatialAudio != "OFF" && opened >= 6 -> "5.1"
+                settings.spatialAudio in setOf("SURROUND_51", "SURROUND_71") && opened >= 6 -> "5.1"
                 else -> null
             }
             when (layout) {
                 "7.1" -> {
+                    add(novaSpatialStereo())
                     add(
                         "pan=7.1|FL=FL|FR=FR|FC=0.3*FL+0.3*FR" +
-                            "|BL=0.28*FL|BR=0.28*FR|SL=0.22*FL|SR=0.22*FR"
+                            "|BL=0.28*FL|BR=0.28*FR|SL=0.22*FL|SR=0.22*FR",
                     )
                     add("adelay=0|0|0|0|16|16|10|10")
                 }
 
                 "5.1" -> {
+                    add(novaSpatialStereo())
                     add("pan=5.1|FL=FL|FR=FR|FC=0.3*FL+0.3*FR|BL=0.30*FL|BR=0.30*FR")
                     add("adelay=0|0|0|0|14|14")
                 }
+
+                null -> if (settings.spatialAudio != "OFF") {
+                    add(novaSpatialStereo())
+                }
             }
         }
-        // 8D goes before the upmix: it works on the two ears, and the surround bed is then laid
-        // out from what it made.
+        // 8D goes before the spatial/upmix stages: it works on the two ears first.
         val linear = filters.toMutableList()
-        val spatialAt = linear.indexOfFirst { it.startsWith("pan=") }
+        val spatialAt = linear.indexOfFirst { it.startsWith("pan=") || it.contains("[nw_w]") }
         val beforeUpmix = if (spatialAt < 0) linear else linear.subList(0, spatialAt).toList()
         val upmix = if (spatialAt < 0) emptyList() else linear.subList(spatialAt, linear.size).toList()
         if (!settings.eightD) {
@@ -110,6 +115,18 @@ object AudioEffects {
         }
         return "lavfi=[$graph]"
     }
+
+    /**
+     * Nova's DesktopSpatialAudio stereo widener + 15 ms low-passed crossfeed (`widthGain = 2.5`,
+     * `crossfeedGain = 0.2`, `outputGain = 0.82`) expressed as an ffmpeg lavfi graph so every output
+     * device gets immersive surround widening even without a 5.1/7.1 spatial endpoint.
+     */
+    private fun novaSpatialStereo(): String =
+        "aformat=channel_layouts=stereo,asplit=2[nw_w][nw_c];" +
+            "[nw_c]adelay=delays=15|15:all=1,lowpass=f=2725[nw_x];" +
+            "[nw_w][nw_x]amerge=inputs=2," +
+            "pan=stereo|c0=1.435*c0-0.615*c1+0.164*c3|c1=-0.615*c0+1.435*c1+0.164*c2," +
+            "alimiter=limit=0.98:level=0"
 
     /**
      * "8D": the song circles the listener's head, as the Android app's EightDAudioProcessor does,

@@ -20,7 +20,6 @@ data class AudioOutput(
     val sampleRate: Int?,
     val codec: String?,
     val driver: String?,
-    val exclusive: Boolean,
 ) {
     val isSurround: Boolean get() = channels >= 6
 
@@ -37,7 +36,7 @@ data class AudioOutput(
         layout,
         sampleRate?.let(::formatSampleRate),
         codec?.uppercase(Locale.US),
-        driver?.let { "${it.uppercase(Locale.US)} ${if (exclusive) "exclusive" else "shared"}" },
+        driver?.let { "${it.uppercase(Locale.US)} shared" },
     ).joinToString(" · ")
 }
 

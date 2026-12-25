@@ -140,7 +140,7 @@ internal fun arrange(all: List<Category>, s: Settings): List<PaneSection> {
     )
     val audio = Category(
         "audio", "Audio & Playback", "Output, sound and song transitions", NavIcons.Headphones, { it.tertiary },
-        listOf(Group("Output", listOf(CustomItem("Audio pipeline", keywords = "output device wasapi bit-perfect exclusive sample rate") { PipelineCard(s) }))) +
+        listOf(Group("Output", listOf(CustomItem("Audio pipeline", keywords = "output device wasapi shared sample rate") { PipelineCard(s) }))) +
             rest("player", "Streaming", "Lossless", "Equalizer", "Queue", "Notification area") +
             Group(
                 "More",
@@ -294,20 +294,19 @@ private fun PipelineCard(s: Settings) {
         "8D".takeIf { s.eightD },
         "Speed".takeIf { s.playbackSpeed != 1f || s.soundPreset != "NORMAL" },
     )
-    val exact = s.exclusiveAudio && touched.isEmpty()
     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Stop("Sonara", if (touched.isEmpty()) "Sound left as it is" else touched.joinToString(", "), Modifier.weight(1f))
             Arrow()
-            Stop(if (s.exclusiveAudio) "Exclusive" else "Windows", if (s.exclusiveAudio) "Straight to the device" else "Shared with other apps", Modifier.weight(1f))
+            Stop("Windows", "Shared with AutoMix", Modifier.weight(1f))
             Arrow()
             Stop("Output", output?.describe() ?: "Play a song to see it", Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(if (exact) Color(0xFF34C759) else Color.White.copy(alpha = 0.35f)))
+            Box(Modifier.size(7.dp).clip(CircleShape).background(if (touched.isEmpty()) Color(0xFF34C759) else Color.White.copy(alpha = 0.35f)))
             Spacer(Modifier.width(8.dp))
             Text(
-                if (exact) "Bit-perfect: the device gets the file's own samples." else if (s.exclusiveAudio) "Not bit-perfect while the sound is being changed." else "Turn on Exclusive mode below for bit-perfect output.",
+                if (touched.isEmpty()) "Clean WASAPI shared output with high-quality resampling." else "Active processing: ${touched.joinToString(", ").lowercase()}.",
                 fontSize = 12.5.sp,
                 lineHeight = 16.sp,
                 color = SettingsStyle.SecondaryLabel,

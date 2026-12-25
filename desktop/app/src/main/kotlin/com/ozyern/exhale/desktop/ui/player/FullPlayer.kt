@@ -817,7 +817,7 @@ private fun RowScope.BarProgress(player: DesktopPlayer, state: PlayerState, dura
 @Composable
 private fun QualityBadge(state: PlayerState, player: DesktopPlayer, settings: Settings) {
     val output by AudioOutputStatus.state.collectAsState()
-    val spatial = settings.spatialAudio != "OFF" && output?.isSurround == true
+    val spatial = settings.spatialAudio != "OFF" && (settings.spatialAudio == "IMMERSIVE" || output?.isSurround == true)
     val immersive = state.immersive
     val ink = Color.White.copy(alpha = 0.6f)
     var showQualityInfo by remember { mutableStateOf(false) }
@@ -842,7 +842,7 @@ private fun QualityBadge(state: PlayerState, player: DesktopPlayer, settings: Se
                 Icon(NavIcons.DolbyAtmos, contentDescription = null, tint = ink, modifier = Modifier.size(13.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    immersive.label + if (state.passthrough) " · Passthrough" else "",
+                    immersive.label,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.1.sp,
@@ -856,7 +856,7 @@ private fun QualityBadge(state: PlayerState, player: DesktopPlayer, settings: Se
                 Icon(dolbyIcon, contentDescription = null, tint = ink, modifier = Modifier.size(13.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "Spatial Audio",
+                    if (settings.spatialAudio == "IMMERSIVE") "Immersive" else "Spatial Audio",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.1.sp,
@@ -1334,7 +1334,7 @@ internal fun PlayerMenu(song: SongItem, state: PlayerState, player: DesktopPlaye
                 }
             }
         }
-        val modes = listOf("OFF" to "Off", "SURROUND_51" to "5.1", "SURROUND_71" to "7.1")
+        val modes = listOf("OFF" to "Off", "IMMERSIVE" to "Immersive", "SURROUND_51" to "5.1", "SURROUND_71" to "7.1")
         OptionsMenuSetting(
             "Spatial audio",
             NavIcons.Surround,
