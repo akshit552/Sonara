@@ -219,7 +219,7 @@ object DiscordPresence {
      * without a yellow tile around it. Discord serves an application's uploaded assets by id, which
      * would need an application registered to this account; an external image is proxied instead.
      */
-    private const val AppIconUrl = "https://raw.githubusercontent.com/akshit552/Sonara/main/assets/icon_dark.png"
+    private const val AppIconUrl = "https://raw.githubusercontent.com/akshit552/Sonara/main/assets/sonara-mark.png"
 
     /** Where the mark leads when someone clicks it. */
     private const val WebsiteUrl = "https://github.com/akshit552/Sonara"
