@@ -177,8 +177,8 @@ suspend fun heroPaletteOf(context: Context, url: String): HeroPalette? {
                         background = background,
                         accent = accent,
                         wash = raw.wash.asWashTint(),
-                        primaryText = text[0],
-                        secondaryText = text[1],
+                        primaryText = text.firstOrNull() ?: Color.White,
+                        secondaryText = text.getOrNull(1) ?: text.firstOrNull() ?: Color.White.copy(alpha = 0.7f),
                     )
                 }
                 // Do not cache fallback palettes; a later visit can retry extraction.

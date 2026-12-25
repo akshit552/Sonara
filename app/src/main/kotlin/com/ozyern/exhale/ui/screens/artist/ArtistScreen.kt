@@ -985,7 +985,7 @@ fun ArtistScreen(
                                     modifier = if (featuredBeside) Modifier else Modifier.animateItem(),
                                 ) {
                                     items(pages.size, key = { "songs_page_$it" }) { pageIndex ->
-                                        val page = pages[pageIndex]
+                                        val page = pages.getOrNull(pageIndex) ?: return@items
                                         Column(Modifier.width(pageWidth)) {
                                             page.forEachIndexed { index, song ->
                                             YouTubeListItem(

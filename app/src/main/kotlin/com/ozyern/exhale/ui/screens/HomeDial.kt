@@ -119,8 +119,9 @@ internal fun LazyListScope.homeDial(
                     verticalAlignment = Alignment.Top,
                     modifier = Modifier.height(tile * rows + DialGap * (rows - 1)),
                 ) { page ->
+                    val pageEntries = pages.getOrNull(page) ?: return@HorizontalPager
                     Column(verticalArrangement = Arrangement.spacedBy(DialGap)) {
-                        pages[page].chunked(DialColumns).forEach { row ->
+                        pageEntries.chunked(DialColumns).forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(DialGap)) {
                                 row.forEach { entry -> DialTile(entry, deps, tile) }
                             }

@@ -95,12 +95,28 @@ fun ChangelogScreen(
     val scope = rememberCoroutineScope()
     val artwork = rememberLayerBackdrop()
 
-    val versions = remember { ReleaseNotesSource.versions(context) }
+    val bundledVersions = remember { ReleaseNotesSource.versions(context) }
+    var releasedTags by remember { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(Unit) {
+        releasedTags = ReleaseNotesSource.releasedTags()
+    }
+    val versions = remember(bundledVersions, releasedTags) {
+        val tags = releasedTags ?: return@remember bundledVersions
+        bundledVersions
+            .filter { v -> tags.any { ReleaseNotesSource.compareVersions(it, v) == 0 } }
+            .ifEmpty { bundledVersions }
+    }
     var selected by rememberSaveable {
         mutableStateOf(
             versions.firstOrNull { ReleaseNotesSource.compareVersions(it, ReleaseNotesSource.currentVersion) == 0 }
                 ?: versions.firstOrNull(),
         )
+    }
+    LaunchedEffect(versions) {
+        if (selected == null || versions.none { it == selected }) {
+            selected = versions.firstOrNull { ReleaseNotesSource.compareVersions(it, ReleaseNotesSource.currentVersion) == 0 }
+                ?: versions.firstOrNull()
+        }
     }
     // The notes per version: the bundled copy at once, the GitHub copy over it once fetched.
     val notes = remember { mutableStateMapOf<String, ReleaseNotes>() }

@@ -315,7 +315,7 @@ fun HistoryScreen(
                         }
                         itemsIndexed(
                             items = section.songs,
-                            key = { index, _ -> songKeys[index] },
+                            key = { index, _ -> songKeys.getOrNull(index) ?: "${section.title}_fallback_$index" },
                             contentType = { _, _ -> "history_song" },
                         ) { index, song ->
                             YouTubeListItem(

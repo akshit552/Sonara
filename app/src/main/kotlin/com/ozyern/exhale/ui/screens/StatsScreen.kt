@@ -334,19 +334,22 @@ fun StatsScreen(
                                                     playerConnection.playQueue(
                                                         YouTubeQueue(
                                                             endpoint = WatchEndpoint(song.id),
-                                                            preloadItem = mostPlayedSongs[index].toMediaMetadata(),
+                                                            preloadItem = (mostPlayedSongs.firstOrNull { it.id == song.id } ?: mostPlayedSongs.getOrNull(index))?.toMediaMetadata(),
                                                         ),
                                                     )
                                                 }
                                             },
                                             onLongClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                menuState.show {
-                                                    SongMenu(
-                                                        originalSong = mostPlayedSongs[index],
-                                                        navController = navController,
-                                                        onDismiss = menuState::dismiss,
-                                                    )
+                                                val targetSong = mostPlayedSongs.firstOrNull { it.id == song.id } ?: mostPlayedSongs.getOrNull(index)
+                                                if (targetSong != null) {
+                                                    menuState.show {
+                                                        SongMenu(
+                                                            originalSong = targetSong,
+                                                            navController = navController,
+                                                            onDismiss = menuState::dismiss,
+                                                        )
+                                                    }
                                                 }
                                             },
 )

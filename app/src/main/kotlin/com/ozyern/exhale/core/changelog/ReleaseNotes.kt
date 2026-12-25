@@ -121,12 +121,39 @@ object ReleaseNotesSource {
     /** The version this build is, without any suffix. */
     val currentVersion: String get() = BuildConfig.VERSION_NAME.substringBefore('-')
 
-    /** Every version with bundled notes, newest first. */
+    /** Every released version up to [currentVersion] with bundled notes, newest first. */
     fun versions(context: Context): List<String> =
         runCatching { context.assets.list(DIR)?.toList().orEmpty() }.getOrDefault(emptyList())
             .filter { it.endsWith(".md") }
             .map { it.removeSuffix(".md") }
+            .filter { compareVersions(it, currentVersion) <= 0 }
             .sortedWith { a, b -> compareVersions(b, a) }
+
+    /** Published non-draft, non-prerelease version tags on GitHub, or null offline / on error. */
+    suspend fun releasedTags(): Set<String>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val connection = URL("https://api.github.com/repos/akshit552/Sonara/releases?per_page=30").openConnection() as HttpURLConnection
+            connection.connectTimeout = 6_000
+            connection.readTimeout = 8_000
+            connection.setRequestProperty("User-Agent", "Sonara-Changelog")
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            try {
+                if (connection.responseCode != 200) return@runCatching null
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                val array = org.json.JSONArray(body)
+                buildSet {
+                    for (i in 0 until array.length()) {
+                        val obj = array.optJSONObject(i) ?: continue
+                        if (obj.optBoolean("draft", false) || obj.optBoolean("prerelease", false)) continue
+                        val tag = obj.optString("tag_name").trim().removePrefix("v")
+                        if (tag.isNotBlank()) add(tag)
+                    }
+                }.takeIf { it.isNotEmpty() }
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrNull()
+    }
 
     fun bundled(context: Context, version: String): String? =
         runCatching { context.assets.open("$DIR/$version.md").bufferedReader().use { it.readText() } }.getOrNull()
