@@ -102,7 +102,9 @@ jobs:
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
             export STORE_PASSWORD="${KEYSTORE_PASSWORD:-$FALLBACK_STORE_PASSWORD}"
           fi
-          ./gradlew assembleUniversalGmsRelease assembleArm64GmsRelease assembleArm32GmsRelease -PgithubUpdater=true --no-configuration-cache --console=plain --warning-mode summary -x lint
+          for TASK in assembleUniversalGmsRelease assembleArm64GmsRelease assembleArm32GmsRelease; do
+            ./gradlew "$TASK" -PgithubUpdater=true --no-configuration-cache --max-workers=2 --console=plain --warning-mode summary -x lint
+          done
 
       - name: Prepare APKs, checksums, notes, and updater metadata
         env:
