@@ -36,6 +36,7 @@ class AppNavigator(
     val openArtist: (browseId: String, name: String?, thumbnail: String?) -> Unit,
     val openAlbum: (browseId: String, title: String?, thumbnail: String?) -> Unit,
     val openPlaylist: (playlistId: String, title: String?, thumbnail: String?) -> Unit,
+    val openSpotifyPlaylist: (playlistId: String, title: String?, thumbnail: String?) -> Unit = { _, _, _ -> },
     val openArtistItems: (endpoint: BrowseEndpoint, title: String) -> Unit,
     val openSoundChem: () -> Unit = {},
     val openFlac: () -> Unit = {},

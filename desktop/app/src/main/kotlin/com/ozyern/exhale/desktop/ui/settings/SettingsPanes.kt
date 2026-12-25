@@ -86,6 +86,7 @@ internal val PaneParents = mapOf(
     "listen_together" to "connect",
     "backup" to "connect",
     "integrations" to "connect",
+    "spotify" to "connect",
     "privacy" to "connect",
     "updates" to "about",
 )
@@ -205,7 +206,10 @@ internal fun arrange(all: List<Category>, s: Settings): List<PaneSection> {
                     LinkItem("Privacy", "Listen and search history", "privacy").withIcon(NavIcons.Lock),
                 ),
             ),
-            Group("Services", listOf(LinkItem("Integrations", "Discord, Last.fm, ListenBrainz", "integrations").withIcon(NavIcons.Link))),
+            Group("Services", listOf(
+                LinkItem("Spotify", if (com.ozyern.exhale.desktop.integrations.DesktopSpotify.isConnected(s)) (s.spotifyAccountName ?: "Connected · Playlists synced") else "Log in and play your Spotify playlists", "spotify").withIcon(NavIcons.Artists),
+                LinkItem("Integrations", "Discord, Last.fm, ListenBrainz", "integrations").withIcon(NavIcons.Link),
+            )),
         ),
     )
     val performance = Category(
@@ -245,7 +249,7 @@ internal fun arrange(all: List<Category>, s: Settings): List<PaneSection> {
         // Not listed: each opens from the account card or from a row on the page it belongs to.
         PaneSection(
             listOf(
-                account, watching, content, page("devices"), page("listen_together"), page("backup"), page("integrations"), page("privacy"), page("updates"),
+                account, watching, content, page("devices"), page("listen_together"), page("backup"), page("integrations"), page("spotify"), page("privacy"), page("updates"),
                 Category("home_sections", "Home sections", "", NavIcons.Home, { it.primary }, listOf(group("appearance", "Home"))),
                 Category("equalizer", "Equalizer", "", TransportIcons.Equalizer, { it.tertiary }, listOf(group("player", "Equalizer"))),
                 Category("lyrics_sources", "Lyrics sources", "", NavIcons.Backup, { it.secondary }, listOf(group("lyrics", "Sources"))),

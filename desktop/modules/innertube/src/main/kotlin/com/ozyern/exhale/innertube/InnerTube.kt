@@ -211,14 +211,16 @@ class InnerTube {
         val cookieMap = authState.cookie?.let(::parseCookieString).orEmpty()
         contentType(ContentType.Application.Json)
         headers {
+            append("Accept", "*/*")
             append("X-Goog-Api-Format-Version", "1")
             append("X-YouTube-Client-Name", client.clientId)
             append("X-YouTube-Client-Version", client.clientVersion)
+            append("Origin", requestOrigin)
             append("X-Origin", requestOrigin)
             append("Referer", requestReferer)
             append("Accept-Language", acceptLanguage())
-            authState.visitorData?.takeUnless { anonymous }?.let { append("X-Goog-Visitor-Id", it) }
-            if (setLogin && client.loginSupported) {
+            authState.visitorData?.let { append("X-Goog-Visitor-Id", it) }
+            if (setLogin && !anonymous && client.loginSupported) {
                 authState.cookie?.let { cookie ->
                     append("cookie", cookie)
                     if ("SAPISID" !in cookieMap) return@let
@@ -265,15 +267,14 @@ class InnerTube {
         anonymous: Boolean = false,
     ) = withRetry {
         httpClient.post("search") {
-        // Never signed in: a search sent with the account's cookie is written to that Google account's
-        // YouTube search history, and what someone looks up in Exhale stays in Exhale. (Suggestions
-        // were already anonymous.) The results lose nothing but the account's own nudges.
+        // Keep search anonymous with respect to account history while still carrying visitorData
+        // so YouTube Music does not reject bare visitorless POSTs with 403 automated-query pages.
         ytClient(client, setLogin = false, anonymous = anonymous)
         setBody(
             SearchBody(
                 context = client.toContext(
                     locale,
-                    visitorData.takeUnless { anonymous },
+                    visitorData,
                     null,
                 ),
                 query = query,

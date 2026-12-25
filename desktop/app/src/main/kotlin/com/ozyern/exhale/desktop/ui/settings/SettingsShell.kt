@@ -179,6 +179,7 @@ fun SettingsScreen(
     onEditTaste: () -> Unit,
     onHomeInputsChanged: () -> Unit,
     onDiscordLogin: () -> Unit,
+    onSpotifyLogin: () -> Unit = {},
     startPage: String? = null,
     startQuery: String = "",
 ) {
@@ -189,7 +190,7 @@ fun SettingsScreen(
     var query by remember { mutableStateOf(startQuery) }
     var chosen by remember(query) { mutableIntStateOf(0) }
     val target = remember { RowTarget() }
-    val sections = remember(settings, account) { arrange(categories(settings, onSignIn, onEditTaste, onHomeInputsChanged, onDiscordLogin), settings) }
+    val sections = remember(settings, account) { arrange(categories(settings, onSignIn, onEditTaste, onHomeInputsChanged, onDiscordLogin, onSpotifyLogin), settings) }
     val panes = remember(sections) { sections.flatMap { it.panes } }
     val listed = remember(sections) { sections.listed }
     val changed = remember(settings) { AppSettings.changedKeys(settings) }

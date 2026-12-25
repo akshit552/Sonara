@@ -21,11 +21,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 object SongSources {
     private const val LosslessLookupMs = 8_000L
 
+    /** How long a song waits on remote lossless lookup before starting immediately on a fast stream (FLAC hot-swaps in background). */
+    private const val LosslessFastGraceMs = 800L
+
     /** How long a song already being listened to on another device waits to hear of a lossless copy on this PC. */
     private const val CarryOnMs = 400L
 
     /** A source this slow gives way to whichever of the others has already answered. */
-    private const val SaavnPatienceMs = 4_000L
+    private const val SaavnPatienceMs = 1_800L
 
     private val _picked = MutableStateFlow<Map<String, StreamSource>>(emptyMap())
 
@@ -84,7 +87,15 @@ object SongSources {
         for (source in StreamSource.order(settings.sourceOrder)) {
             val chosen = when (source) {
                 StreamSource.LOSSLESS -> lookup?.let {
-                    withTimeoutOrNull(if (carryOn) CarryOnMs else LosslessLookupMs) { it.await()?.takeUnless { copy -> carryOn && LosslessRangeProxy.wants(copy.url) } ?: youtube.await().getOrNull()?.takeIf { s -> s.lossless } }
+                    val waitMs = when {
+                        carryOn -> CarryOnMs
+                        saavn != null || youtubeAllowed -> LosslessFastGraceMs
+                        else -> LosslessLookupMs
+                    }
+                    withTimeoutOrNull(waitMs) {
+                        it.await()?.takeUnless { copy -> carryOn && LosslessRangeProxy.wants(copy.url) }
+                            ?: youtube.await().getOrNull()?.takeIf { s -> s.lossless }
+                    }
                 }
                 StreamSource.SAAVN -> saavn?.orElseAnyReady(youtube.takeIf { youtubeAllowed })
                 StreamSource.YOUTUBE -> if (youtubeAllowed) youtube.await().getOrNull() else null

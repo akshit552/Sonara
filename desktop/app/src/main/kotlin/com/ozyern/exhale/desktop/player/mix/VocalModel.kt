@@ -65,14 +65,27 @@ internal object VocalModel {
         if (unavailable) return null
         return runCatching {
             val model = checkNotNull(VocalModel::class.java.getResourceAsStream("/mix/uvr_mdxnet_9482.onnx")) { "model missing" }.use { it.readBytes() }
-            OrtSession.SessionOptions().use { options ->
-                options.setIntraOpNumThreads(2)
-                OrtEnvironment.getEnvironment().createSession(model, options)
-            }
+            createSession(model)
         }.onFailure {
             unavailable = true
             StreamLog.add("AutoMix: the vocal model won't open — ${it.message}")
         }.getOrNull()?.also { session = it }
+    }
+
+    private fun createSession(model: ByteArray): OrtSession {
+        return try {
+            OrtSession.SessionOptions().use { options ->
+                options.setIntraOpNumThreads(2)
+                options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                OrtEnvironment.getEnvironment().createSession(model, options)
+            }
+        } catch (_: Throwable) {
+            OrtSession.SessionOptions().use { options ->
+                options.setIntraOpNumThreads(2)
+                options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
+                OrtEnvironment.getEnvironment().createSession(model, options)
+            }
+        }
     }
 
     /** Lets go of the model's memory until it is next needed. */

@@ -11,8 +11,10 @@ import com.ozyern.exhale.innertube.YouTube
 import com.ozyern.exhale.innertube.models.YouTubeClient
 import com.ozyern.exhale.innertube.models.response.PlayerResponse
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -253,7 +255,7 @@ object StreamResolver {
     internal fun expiryOf(url: String): Long? = Regex("[?&/]expire[=/](\\d{9,11})").find(url)?.groupValues?.get(1)?.toLongOrNull()?.times(1_000)
 
     /** How long a client may take before the next one is asked beside it. */
-    private const val SlowStartMs = 2_500L
+    private const val SlowStartMs = 1_200L
     private const val AskedAtOnce = 3
 
     /**
@@ -304,7 +306,9 @@ object StreamResolver {
 
     private suspend fun resolveFresh(videoId: String): Result<ResolvedStream> = withContext(Dispatchers.IO) {
         runCatching {
-            val signatureTimestamp = NewPipeUtils.getSignatureTimestamp(videoId).getOrNull()
+            val signatureTimestamp = async(start = CoroutineStart.LAZY) {
+                NewPipeUtils.getSignatureTimestamp(videoId).getOrNull()
+            }
             val isLoggedIn = YouTube.cookie != null
             // Why each client/format fell through, so a failure says more than "no stream".
             val failures = Collections.synchronizedList(mutableListOf<String>())
@@ -316,7 +320,8 @@ object StreamResolver {
                 // from a client that isn't signed in is another request toward keeping it that way.
                 if (botChecks.get() >= BotChecksBeforeStopping && !client.loginSupported) return null
                 val name = client.clientName
-                val response = YouTube.player(videoId, null, client, signatureTimestamp)
+                val sts = if (client.useSignatureTimestamp) signatureTimestamp.await() else null
+                val response = YouTube.player(videoId, null, client, sts)
                     .getOrElse { failure ->
                         failures += "$name: ${failure.message?.take(120)}"
                         // Turned away outright (a client version YouTube no longer accepts), not a network blip.
@@ -341,6 +346,7 @@ object StreamResolver {
                 if (candidates.isEmpty()) failures += "$name: no audio formats"
 
                 val headers = headersFor(client)
+                val deepCheck = client.clientName.uppercase(Locale.US) in RangedClients
                 var refused = 0
                 var deciphered = false
                 for (format in candidates.take(4)) {
@@ -348,7 +354,7 @@ object StreamResolver {
                         .getOrElse { failures += "$name/${format.itag}: ${it.message?.take(120)}"; continue }
                         .replace(Regex("cver=[^&]+"), "cver=${client.clientVersion}")
                     deciphered = true
-                    val code = probe(url, headers)
+                    val code = probe(url, headers, deepCheck = deepCheck)
                     if (code in 200..399 || code == 416) {
                         val loudness = response.playerConfig?.audioConfig?.let { it.loudnessDb ?: it.perceptualLoudnessDb }
                             ?: format.loudnessDb
@@ -383,7 +389,7 @@ object StreamResolver {
             // The clients known to work are always asked, so a song is never failed without asking anyone.
             val rested = everyClient.filter { !isDead(it) || it == lastWorkingClient || it == proven }
 
-            val lookingForLossless = System.currentTimeMillis() >= noLosslessUntil
+            val lookingForLossless = System.currentTimeMillis() >= noLosslessUntil && AppSettings.current.preferLossless
             var settled: ResolvedStream? = null
             var settledClient: YouTubeClient? = null
             var asked = 0
@@ -400,7 +406,9 @@ object StreamResolver {
                     settled = stream
                     settledClient = client
                 }
-                if (!lookingForLossless || ++asked >= ClientsAskedForLossless) break
+                // Don't hold playback for seconds probing extra YouTube clients unless a YouTube lossless
+                // client has actually been seen on this network.
+                if (!lookingForLossless || losslessClient == null || ++asked >= ClientsAskedForLossless) break
             }
             settled?.let { stream ->
                 lastWorkingClient = settledClient
@@ -707,9 +715,9 @@ object StreamResolver {
      * about a third of the file, so a song picked on that evidence plays a minute and stops. A byte
      * well into the stream is asked for as well; a client that can't serve it isn't playable.
      */
-    private suspend fun probe(url: String, headers: StreamHeaders): Int {
+    private suspend fun probe(url: String, headers: StreamHeaders, deepCheck: Boolean = true): Int {
         val (first, total) = probeRange(url, headers, "bytes=0-0")
-        if (first !in 200..399 && first != 416) return first
+        if (!deepCheck || (first !in 200..399 && first != 416)) return first
         val length = Regex("""[?&]clen=(\d+)""").find(url)?.groupValues?.get(1)?.toLongOrNull() ?: total ?: return first
         if (length < 1_000_000) return first
         val deep = length * 6 / 10

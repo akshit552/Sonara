@@ -31,6 +31,14 @@ data class SignInBrowserApp(val name: String, val exe: File, val fallbackFrom: S
 
 data class CapturedSession(val cookie: String, val dataSyncId: String?, val visitorData: String?)
 
+data class CapturedSpotifySession(
+    val spDc: String,
+    val spKey: String?,
+    val accessToken: String?,
+    val clientId: String?,
+    val expiresAt: Long,
+)
+
 /**
  * Google sign-in in the listener's own browser rather than one bundled into Exhale.
  *
@@ -53,6 +61,19 @@ object BrowserSignIn {
         "https://www.youtube.com/signin?action_handle_signin=true&app=desktop&hl=en&next=https%3A%2F%2Fmusic.youtube.com%2F"
 
     private const val DISCORD_LOGIN_URL = "https://discord.com/login"
+    private const val SPOTIFY_LOGIN_URL = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+    private const val SPOTIFY_WEB_URL = "https://open.spotify.com/"
+
+    /** Extracts a non-anonymous Spotify web player token JSON if present in the page DOM. */
+    private val SPOTIFY_SESSION_SCRIPT = """
+        (function () {
+          try {
+            var el = document.getElementById('session');
+            if (el && el.textContent) return el.textContent;
+          } catch (e) {}
+          return null;
+        })()
+    """.trimIndent()
 
     /**
      * Discord removes `token` from the page's own localStorage as soon as the client has read it.
@@ -238,6 +259,254 @@ object BrowserSignIn {
         return null
     }
 
+    /**
+     * Opens [browser] on Spotify's login page and waits until the user lands on open.spotify.com
+     * with an `sp_dc` cookie, capturing both cookies and the web player's access token.
+     */
+    suspend fun spotifySignIn(browser: SignInBrowserApp, onCaptured: () -> Unit): Result<CapturedSpotifySession> {
+        val dir = File(profileDir.parentFile, "spotify-window")
+        var process: Process? = null
+        var cdp: CdpConnection? = null
+        try {
+            process = withContext(Dispatchers.IO) {
+                dir.deleteRecursively()
+                dir.mkdirs()
+                ProcessBuilder(
+                    browser.exe.absolutePath,
+                    "--user-data-dir=${dir.absolutePath}",
+                    "--remote-debugging-port=0",
+                    "--disable-blink-features=AutomationControlled",
+                    "--no-first-run",
+                    "--no-default-browser-check",
+                    "--disable-sync",
+                    "--new-window",
+                    "--window-size=560,820",
+                    SPOTIFY_LOGIN_URL,
+                ).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+            }
+            val connection = CdpConnection(awaitDevTools(dir, process))
+            cdp = connection
+            val session = awaitSpotifySession(connection, onCaptured)
+            return Result.success(session)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return Result.failure(e)
+        } finally {
+            withContext(NonCancellable) { closeWindow(cdp, process, dir) }
+        }
+    }
+
+    /**
+     * Silently harvests a fresh Spotify web-player bearer token using a saved `sp_dc` cookie
+     * inside a short-lived headless Chromium profile, matching the real web player's `/api/token`.
+     */
+    suspend fun spotifyTokenFromCookie(browser: SignInBrowserApp, spDc: String, spKey: String? = null): Result<CapturedSpotifySession> {
+        val dir = File(profileDir.parentFile, "spotify-refresh-${System.nanoTime()}")
+        var process: Process? = null
+        var cdp: CdpConnection? = null
+        try {
+            process = withContext(Dispatchers.IO) {
+                dir.deleteRecursively()
+                dir.mkdirs()
+                ProcessBuilder(
+                    browser.exe.absolutePath,
+                    "--headless=new",
+                    "--disable-gpu",
+                    "--user-data-dir=${dir.absolutePath}",
+                    "--remote-debugging-port=0",
+                    "--disable-blink-features=AutomationControlled",
+                    "--no-first-run",
+                    "--no-default-browser-check",
+                    "--disable-extensions",
+                    "about:blank",
+                ).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+            }
+            val connection = CdpConnection(awaitDevTools(dir, process))
+            cdp = connection
+            val targetId = connection.call("Target.createTarget", JSONObject().put("url", "about:blank")).optString("targetId")
+            val sessionId = connection.call(
+                "Target.attachToTarget",
+                JSONObject().put("targetId", targetId).put("flatten", true),
+            ).optString("sessionId")
+            connection.call("Network.enable", sessionId = sessionId)
+            connection.call("Page.enable", sessionId = sessionId)
+            connection.call(
+                "Network.setCookie",
+                JSONObject()
+                    .put("name", "sp_dc")
+                    .put("value", spDc)
+                    .put("url", SPOTIFY_WEB_URL)
+                    .put("domain", ".spotify.com")
+                    .put("path", "/")
+                    .put("secure", true)
+                    .put("httpOnly", true),
+                sessionId = sessionId,
+            )
+            if (!spKey.isNullOrBlank()) {
+                connection.call(
+                    "Network.setCookie",
+                    JSONObject()
+                        .put("name", "sp_key")
+                        .put("value", spKey)
+                        .put("url", SPOTIFY_WEB_URL)
+                        .put("domain", ".spotify.com")
+                        .put("path", "/")
+                        .put("secure", true)
+                        .put("httpOnly", true),
+                    sessionId = sessionId,
+                )
+            }
+            connection.call("Page.navigate", JSONObject().put("url", SPOTIFY_WEB_URL), sessionId = sessionId)
+            val parsed = awaitSpotifyTokenFromCdp(connection, sessionId, timeoutMs = 18_000L)
+                ?: throw IOException("Could not obtain Spotify access token from saved session.")
+            return Result.success(
+                CapturedSpotifySession(
+                    spDc = spDc,
+                    spKey = spKey,
+                    accessToken = parsed.first,
+                    clientId = parsed.second,
+                    expiresAt = parsed.third,
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return Result.failure(e)
+        } finally {
+            withContext(NonCancellable) { closeWindow(cdp, process, dir) }
+        }
+    }
+
+    private suspend fun awaitSpotifySession(cdp: CdpConnection, onCaptured: () -> Unit): CapturedSpotifySession {
+        val deadline = System.currentTimeMillis() + 20 * 60_000L
+        var networkAttachedSession: String? = null
+        while (true) {
+            if (cdp.closed) throw IOException("The browser window was closed before Spotify sign-in finished.")
+            if (System.currentTimeMillis() > deadline) throw IOException("Spotify sign-in timed out. Try again when you're ready.")
+
+            val cookies = runCatching { spotifyCookies(cdp) }.getOrDefault(emptyMap())
+            val spDc = cookies["sp_dc"]
+            if (!spDc.isNullOrBlank()) {
+                onCaptured()
+                if (networkAttachedSession == null) {
+                    networkAttachedSession = attachSpotifySession(cdp)
+                }
+                val parsed = networkAttachedSession?.let { sid ->
+                    awaitSpotifyTokenFromCdp(cdp, sid, timeoutMs = 12_000L)
+                }
+                return CapturedSpotifySession(
+                    spDc = spDc,
+                    spKey = cookies["sp_key"],
+                    accessToken = parsed?.first,
+                    clientId = parsed?.second,
+                    expiresAt = parsed?.third ?: 0L,
+                )
+            }
+            delay(1_000)
+        }
+    }
+
+    private suspend fun attachSpotifySession(cdp: CdpConnection): String? {
+        val targets = cdp.call("Target.getTargets").optJSONArray("targetInfos") ?: return null
+        for (i in 0 until targets.length()) {
+            val target = targets.optJSONObject(i) ?: continue
+            if (target.optString("type") != "page" || "spotify.com" !in target.optString("url")) continue
+            val sid = cdp.call(
+                "Target.attachToTarget",
+                JSONObject().put("targetId", target.optString("targetId")).put("flatten", true),
+            ).optString("sessionId").takeIf { it.isNotBlank() } ?: continue
+            runCatching { cdp.call("Network.enable", sessionId = sid) }
+            runCatching { cdp.call("Page.enable", sessionId = sid) }
+            if ("open.spotify.com" !in target.optString("url")) {
+                runCatching { cdp.call("Page.navigate", JSONObject().put("url", SPOTIFY_WEB_URL), sessionId = sid) }
+            }
+            return sid
+        }
+        return null
+    }
+
+    private suspend fun awaitSpotifyTokenFromCdp(
+        cdp: CdpConnection,
+        sessionId: String,
+        timeoutMs: Long,
+    ): Triple<String, String?, Long>? {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        val pendingIds = HashSet<String>()
+        var lastDomCheck = 0L
+        while (System.currentTimeMillis() < deadline && !cdp.closed) {
+            val event = cdp.pollEvent(350)
+            if (event != null && event.optString("sessionId") == sessionId) {
+                val method = event.optString("method")
+                val params = event.optJSONObject("params")
+                val requestId = params?.optString("requestId").orEmpty()
+                when (method) {
+                    "Network.responseReceived" -> {
+                        val url = params?.optJSONObject("response")?.optString("url").orEmpty()
+                        if (url.startsWith("https://open.spotify.com/api/token?") ||
+                            url.startsWith("https://open.spotify.com/get_access_token?")
+                        ) {
+                            pendingIds += requestId
+                        }
+                    }
+                    "Network.loadingFinished" -> {
+                        if (requestId in pendingIds) {
+                            val response = runCatching {
+                                cdp.call("Network.getResponseBody", JSONObject().put("requestId", requestId), sessionId = sessionId)
+                            }.getOrNull()
+                            val raw = response?.optString("body").orEmpty()
+                            val encoded = response?.optBoolean("base64Encoded", false) == true
+                            val body = if (encoded) {
+                                runCatching { String(java.util.Base64.getDecoder().decode(raw), Charsets.UTF_8) }.getOrNull().orEmpty()
+                            } else raw
+                            parseSpotifyTokenJson(body)?.let { return it }
+                        }
+                    }
+                }
+            }
+            val now = System.currentTimeMillis()
+            if (now - lastDomCheck >= 1_200L) {
+                lastDomCheck = now
+                val eval = runCatching {
+                    cdp.call(
+                        "Runtime.evaluate",
+                        JSONObject().put("expression", SPOTIFY_SESSION_SCRIPT).put("returnByValue", true),
+                        sessionId = sessionId,
+                    )
+                }.getOrNull()
+                val text = eval?.optJSONObject("result")?.opt("value") as? String
+                if (!text.isNullOrBlank()) {
+                    parseSpotifyTokenJson(text)?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun parseSpotifyTokenJson(payload: String): Triple<String, String?, Long>? = runCatching {
+        if (payload.isBlank()) return@runCatching null
+        val obj = JSONObject(payload)
+        if (obj.optBoolean("isAnonymous", false)) return@runCatching null
+        val token = obj.optString("accessToken").takeIf { it.isNotBlank() } ?: return@runCatching null
+        val clientId = obj.optString("clientId").takeIf { it.isNotBlank() }
+        val expiresAt = obj.optLong("accessTokenExpirationTimestampMs", 0L)
+            .takeIf { it > System.currentTimeMillis() }
+            ?: (System.currentTimeMillis() + 3_600_000L)
+        Triple(token, clientId, expiresAt)
+    }.getOrNull()
+
+    private suspend fun spotifyCookies(cdp: CdpConnection): Map<String, String> {
+        val list = cdp.call("Storage.getCookies").optJSONArray("cookies") ?: return emptyMap()
+        val cookies = LinkedHashMap<String, String>()
+        for (i in 0 until list.length()) {
+            val cookie = list.optJSONObject(i) ?: continue
+            if (cookie.optString("domain").trimStart('.').endsWith("spotify.com")) {
+                cookies[cookie.optString("name")] = cookie.optString("value")
+            }
+        }
+        return cookies
+    }
+
     /** Chrome writes its DevTools port and path to the profile folder once it's listening. */
     private suspend fun awaitDevTools(dir: File, process: Process): String = withContext(Dispatchers.IO) {
         val file = File(dir, "DevToolsActivePort")
@@ -419,6 +688,7 @@ object BrowserSignIn {
 private class CdpConnection(url: String) : AutoCloseable {
     private val client = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).build()
     private val pending = ConcurrentHashMap<Int, CompletableDeferred<JSONObject>>()
+    private val events = java.util.concurrent.LinkedBlockingQueue<JSONObject>()
     private val ids = AtomicInteger(1)
     private val opened = CompletableDeferred<Unit>()
 
@@ -435,7 +705,7 @@ private class CdpConnection(url: String) : AutoCloseable {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val message = runCatching { JSONObject(text) }.getOrNull() ?: return
                 val id = message.optInt("id", -1)
-                if (id >= 0) pending.remove(id)?.complete(message)
+                if (id >= 0) pending.remove(id)?.complete(message) else events.offer(message)
             }
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -471,6 +741,10 @@ private class CdpConnection(url: String) : AutoCloseable {
         }
         answer.optJSONObject("error")?.let { throw IOException(it.optString("message", "DevTools error")) }
         return answer.optJSONObject("result") ?: JSONObject()
+    }
+
+    suspend fun pollEvent(timeoutMs: Long): JSONObject? = withContext(Dispatchers.IO) {
+        events.poll(timeoutMs, TimeUnit.MILLISECONDS)
     }
 
     override fun close() {

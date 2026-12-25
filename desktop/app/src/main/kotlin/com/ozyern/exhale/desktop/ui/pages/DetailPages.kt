@@ -167,7 +167,7 @@ import kotlinx.coroutines.withContext
 internal fun <T : YTItem> List<T>.clean(): List<T> = filterExplicit(DesktopPrefs.hideExplicit).filterVideo(DesktopPrefs.hideVideos)
 
 /** What a page knows about itself before it has loaded: enough to draw its header straight away. */
-private class CollectionHeader(
+internal class CollectionHeader(
     val kind: String,
     val title: String,
     val artwork: String?,
@@ -381,7 +381,7 @@ fun PlaylistScreen(
  * the cover's colour, and the songs cascade in once they've loaded.
  */
 @Composable
-private fun CollectionPage(
+internal fun CollectionPage(
     pageKey: String,
     header: CollectionHeader,
     sharedKey: String?,

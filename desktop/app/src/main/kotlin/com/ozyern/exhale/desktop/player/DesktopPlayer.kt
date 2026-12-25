@@ -1118,6 +1118,7 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
 
     /** Has [next] ready to start: its stream worked out, its lossless copy found and its opening read ahead. */
     fun prepare(next: SongItem) {
+        if (mixMode(AppSettings.current) == "AUTOMIX") SongAnalyses.request(next)
         if (OpenFlacSongs.isFlacId(next.id) || SaavnStreams.isSaavnId(next.id)) return
         scope.launch { runCatching { StreamResolver.warm(next.id) } }
         if (AppSettings.current.saavnStreaming) scope.launch { runCatching { SaavnStreams.match(next) } }
@@ -1360,8 +1361,17 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         }
         if (cued?.let { it.from != song.id || it.song.id != next.id || it.deck.failed } == true) uncue()
         val at = _position.value
-        val ready = cued
-        val plan = ready?.plan ?: planMix(mode, song, next, at, duration, now.shuffle)
+        val freshPlan = planMix(mode, song, next, at, duration, now.shuffle)
+        var ready = cued
+        if (ready != null &&
+            ready.plan.reason.contains("analysis-fallback") &&
+            !freshPlan.reason.contains("analysis-fallback") &&
+            freshPlan.transitionStart - at > 3.0
+        ) {
+            uncue()
+            ready = null
+        }
+        val plan = ready?.plan ?: freshPlan
         if (plan.blocked || plan.transitionEnd <= plan.transitionStart) {
             _mixWindow.value = null
             return
@@ -1391,6 +1401,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             fadeSeconds = FallbackMixSeconds,
             mode = CrossfadeMode.SMART,
             albumSequential = sameAlbum && !shuffled,
+            advanced = true,
+            mixWindow = true,
         )
         // Songs that run into one another on their album: the next starts as the last one's final moment plays out.
         return if (plan.transitionStyle == TransitionStyle.GAPLESS) plan.copy(transitionStart = duration - GaplessLeadSeconds, transitionEnd = duration) else plan
@@ -1554,6 +1566,10 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         seconds = seconds.coerceAtLeast(0.1)
 
         val to = held.deck
+        if (late && !gapless && to.rate != 1.0) {
+            to.rate = 1.0
+            withContext(Dispatchers.IO) { to.fit(AppSettings.current) }
+        }
         if (gapless) to.level = 1.0
         withContext(Dispatchers.IO) {
             applyVolume(to)
@@ -1579,9 +1595,10 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             last = now
             if (gapless) continue
             val progress = (elapsed / seconds).coerceIn(0.0, 1.0)
-            val room = CrossfadeEnvelope.headroom(progress.toFloat())
-            to.level = (CrossfadeEnvelope.incomingGain(progress.toFloat()) * room).toDouble()
-            from.level = (CrossfadeEnvelope.outgoingGain(progress.toFloat()) * room).toDouble()
+            val (outGain, inGain) = MixRide.gains(shape, progress)
+            val room = MixRide.headroom(outGain, inGain)
+            to.level = inGain * room
+            from.level = outGain * room
             // Filters act on sound still waiting in mpv's buffer, so they run ahead by its length.
             val heard = (progress + FilterLeadSeconds / seconds).coerceAtMost(1.0)
             val retune = progress > TempoBackFrom && startRate != 1.0 && elapsed - retuned > 0.1

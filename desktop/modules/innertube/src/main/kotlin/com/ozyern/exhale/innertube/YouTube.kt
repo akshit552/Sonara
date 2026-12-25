@@ -250,7 +250,39 @@ object YouTube {
         return "$url${separator}pot=$token"
     }
 
+    private suspend fun ensureSearchVisitorData() {
+        if (!visitorData.isNullOrBlank()) return
+        visitorData().getOrNull()?.let { visitorData = it }
+    }
+
+    private suspend fun searchWithFallback(
+        query: String? = null,
+        params: String? = null,
+        continuation: String? = null,
+        anonymous: Boolean = false,
+    ): SearchResponse {
+        ensureSearchVisitorData()
+        val clients = listOf(WEB_REMIX, YouTubeClient.ANDROID_MUSIC, YouTubeClient.IOS_MUSIC)
+        var lastError: Throwable? = null
+        for (client in clients) {
+            try {
+                return innerTube.search(client, query, params, continuation, anonymous = anonymous).body<SearchResponse>()
+            } catch (e: ClientRequestException) {
+                lastError = e
+                if (e.response.status == HttpStatusCode.Forbidden || e.response.status == HttpStatusCode.BadRequest) {
+                    if (client == WEB_REMIX) {
+                        visitorData().getOrNull()?.let { visitorData = it }
+                    }
+                    continue
+                }
+                throw e
+            }
+        }
+        throw lastError ?: IllegalStateException("Search failed")
+    }
+
     suspend fun searchSuggestions(query: String): Result<SearchSuggestions> = runCatching {
+        ensureSearchVisitorData()
         val response = innerTube.getSearchSuggestions(WEB_REMIX, query).body<GetSearchSuggestionsResponse>()
         SearchSuggestions(
             queries = response.contents?.getOrNull(0)?.searchSuggestionsSectionRenderer?.contents?.mapNotNull { content ->
@@ -265,7 +297,7 @@ object YouTube {
     }
 
     suspend fun searchSummary(query: String): Result<SearchSummaryPage> = runCatching {
-        val response = innerTube.search(WEB_REMIX, query).body<SearchResponse>()
+        val response = searchWithFallback(query = query)
         val contents =
             response.contents
                 ?.tabbedSearchResultsRenderer
@@ -328,7 +360,7 @@ object YouTube {
      * search can miss the best-known recording of a song for one and not for another.
      */
     suspend fun search(query: String, filter: SearchFilter, anonymous: Boolean = false): Result<SearchResult> = runCatching {
-        val response = innerTube.search(WEB_REMIX, query, filter.value, anonymous = anonymous).body<SearchResponse>()
+        val response = searchWithFallback(query = query, params = filter.value, anonymous = anonymous)
         val contents =
             response.contents
                 ?.tabbedSearchResultsRenderer
@@ -372,7 +404,7 @@ object YouTube {
     }
 
     suspend fun searchContinuation(continuation: String): Result<SearchResult> = runCatching {
-        val response = innerTube.search(WEB_REMIX, continuation = continuation).body<SearchResponse>()
+        val response = searchWithFallback(continuation = continuation)
         val continuationPage = response.continuationContents?.musicShelfContinuation
         val items =
             continuationPage

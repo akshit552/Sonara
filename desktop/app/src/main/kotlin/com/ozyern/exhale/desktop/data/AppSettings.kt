@@ -228,6 +228,14 @@ data class Settings(
     val discordToken: String? = null,
     val discordUsername: String? = null,
     val discordShowPaused: Boolean = false,
+    // Spotify (Sonara Connect & Sync)
+    val spotifySpDc: String? = null,
+    val spotifySpKey: String? = null,
+    val spotifyAccessToken: String? = null,
+    val spotifyClientId: String? = null,
+    val spotifyExpiresAt: Long = 0L,
+    val spotifyAccountName: String? = null,
+    val spotifyAccountAvatar: String? = null,
     // Updates
     val checkUpdates: Boolean = true,
 ) {
@@ -341,6 +349,13 @@ private fun Settings.toProps(): Map<String, String?> = mapOf(
     "discord_token" to discordToken,
     "discord_username" to discordUsername,
     "discord_show_paused" to discordShowPaused.toString(),
+    "spotify_sp_dc" to spotifySpDc,
+    "spotify_sp_key" to spotifySpKey,
+    "spotify_access_token" to spotifyAccessToken,
+    "spotify_client_id" to spotifyClientId,
+    "spotify_expires_at" to spotifyExpiresAt.toString(),
+    "spotify_account_name" to spotifyAccountName,
+    "spotify_account_avatar" to spotifyAccountAvatar,
     "check_updates" to checkUpdates.toString(),
 )
 
@@ -477,6 +492,13 @@ private fun settingsFrom(get: (String) -> String?): Settings {
         discordToken = n("discord_token"),
         discordUsername = n("discord_username"),
         discordShowPaused = b("discord_show_paused", d.discordShowPaused),
+        spotifySpDc = n("spotify_sp_dc"),
+        spotifySpKey = n("spotify_sp_key"),
+        spotifyAccessToken = n("spotify_access_token"),
+        spotifyClientId = n("spotify_client_id"),
+        spotifyExpiresAt = get("spotify_expires_at")?.toLongOrNull() ?: d.spotifyExpiresAt,
+        spotifyAccountName = n("spotify_account_name"),
+        spotifyAccountAvatar = n("spotify_account_avatar"),
         checkUpdates = b("check_updates", d.checkUpdates),
     )
 }

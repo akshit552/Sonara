@@ -311,7 +311,21 @@ class SearchModel(private val scope: CoroutineScope) {
                             val allowed = result.items.filterExplicit(DesktopPrefs.hideExplicit).filterVideo(DesktopPrefs.hideVideos)
                             items = CatalogueSearch.fold(q, allowed).also { filtered[key] = it }
                         }
-                        .onFailure { if (it is CancellationException) throw it else error = it.message ?: "Search failed" }
+                        .onFailure { failure ->
+                            if (failure is CancellationException) throw failure
+                            val saavnSongs = if (filter == YouTube.SearchFilter.FILTER_SONG && com.ozyern.exhale.desktop.data.AppSettings.current.saavnStreaming) {
+                                withContext(Dispatchers.IO) {
+                                    runCatching { JioSaavn.searchSongs(q).map(SaavnStreams::songFor) }.getOrDefault(emptyList())
+                                }
+                            } else {
+                                emptyList()
+                            }
+                            if (saavnSongs.isNotEmpty()) {
+                                items = saavnSongs.also { filtered[key] = it }
+                            } else {
+                                error = formatSearchError(failure)
+                            }
+                        }
                 MusicLinks.isLink(q) -> {
                     // A Spotify, Apple Music, Deezer, Tidal, SoundCloud or YouTube link: the same song
                     // or album here on top, and the ordinary results for it underneath.
@@ -351,8 +365,18 @@ class SearchModel(private val scope: CoroutineScope) {
 
     private suspend fun collect(q: String, onPage: (CatalogueResults) -> Unit) {
         CatalogueSearch.search(q)
-            .catch { if (it is CancellationException) throw it else error = it.message ?: "Search failed" }
+            .catch { if (it is CancellationException) throw it else error = formatSearchError(it) }
             .collect { onPage(it) }
+    }
+
+    private fun formatSearchError(error: Throwable): String {
+        val raw = error.message.orEmpty()
+        return when {
+            "403" in raw || "automated queries" in raw.lowercase() || "<html" in raw.lowercase() ->
+                "YouTube Music temporarily refused this search request (403). Try again in a moment, or switch to JioSaavn / Library."
+            raw.isBlank() -> "Search failed. Check your connection and try again."
+            else -> raw.lineSequence().firstOrNull()?.take(200) ?: "Search failed."
+        }
     }
 
     private fun show(key: String, page: CatalogueResults) {
@@ -385,7 +409,7 @@ class SearchModel(private val scope: CoroutineScope) {
     }
 }
 
-private const val TypingPauseMs = 240L
+private const val TypingPauseMs = 480L
 
 private enum class SearchMode { Recent, Suggest, Results, Library, Saavn }
 

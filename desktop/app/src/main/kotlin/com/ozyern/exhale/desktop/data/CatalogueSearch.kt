@@ -72,23 +72,26 @@ object CatalogueSearch {
         val page = summary.await()
         val songList = songs.await()
         val mine = library.await()
-        if (page == null && songList == null && mine.isEmpty()) throw Unavailable()
+        val saavnFallback = if (page == null && songList == null) saavn.await() else emptyList()
+        if (page == null && songList == null && mine.isEmpty() && saavnFallback.isEmpty()) throw Unavailable()
 
         val catalogue = candidates(query, page, songList.orEmpty())
         // Judged by the best song or artist: an album says nothing of how well known it is.
         val lead = SearchRanking.rank(query, catalogue).firstOrNull { it.candidate.kind.countsPlays }?.candidate
         val doubtful = (lead?.plays ?: 0) < WellPlayed
-        val early = withTimeoutOrNull(if (doubtful) SaavnDoubtMs else SaavnGraceMs) { saavn.await() }
+        val early = if (page == null && songList == null) saavnFallback else withTimeoutOrNull(if (doubtful) SaavnDoubtMs else SaavnGraceMs) { saavn.await() }
         val known = (if (doubtful) catalogue + overlooked(query, early.orEmpty()) else catalogue)
             .merged()
             .markReleased(query, early.orEmpty())
         val results = assemble(query, known, mine)
         println("Exhale search: answered in ${(System.nanoTime() - started) / 1_000_000} ms")
-        send(results)
+        if (page != null || songList != null || mine.isNotEmpty()) send(results)
 
         val found = onlyOnSaavn(query, early ?: saavn.await(), catalogue)
         if (found.isNotEmpty()) {
             send(results.copy(top = results.top ?: found.first(), songs = (results.songs + found).distinctBy { it.id }))
+        } else if (page == null && songList == null && mine.isNotEmpty()) {
+            send(results)
         }
     }.flowOn(Dispatchers.IO)
 

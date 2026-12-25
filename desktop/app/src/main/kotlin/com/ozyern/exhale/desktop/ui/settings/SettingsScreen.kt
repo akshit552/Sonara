@@ -270,6 +270,7 @@ internal fun categories(
     onEditTaste: () -> Unit,
     onHomeInputsChanged: () -> Unit,
     onDiscordLogin: () -> Unit,
+    onSpotifyLogin: () -> Unit = {},
 ): List<Category> = listOf(
     Category(
         "account", "Account", "YouTube Music sign-in", NavIcons.Artists, { it.primary },
@@ -670,6 +671,23 @@ internal fun categories(
                 listOf(
                     SwitchItem("Submit listens", "Uses the same timing as Last.fm.", s.listenBrainzEnabled) { v -> update { it.copy(listenBrainzEnabled = v) } }.withIcon(NavIcons.Backup, "listenbrainz_enabled"),
                     CustomItem("User token", "listenbrainz.org/settings", keywords = "listenbrainz token") { ListenBrainzToken(s) },
+                ),
+            ),
+        ),
+    ),
+    Category(
+        "spotify", "Spotify", "Login and your playlists", NavIcons.Artists, { Color(0xFF1DB954) },
+        listOf(
+            Group(
+                "Spotify account",
+                listOf(
+                    CustomItem("Spotify account", s.spotifyAccountName, keywords = "spotify login connect sync account") { SpotifyAccountCard(s, onSpotifyLogin) },
+                ),
+            ),
+            Group(
+                "Your playlists",
+                listOf(
+                    CustomItem("Spotify playlists", "Play your Liked Songs and playlists in Sonara", keywords = "spotify playlist liked songs library sync") { SpotifyPlaylistsCard(s) },
                 ),
             ),
         ),
@@ -1744,6 +1762,115 @@ private fun DiscordCard(s: Settings, onDiscordLogin: () -> Unit) {
     } else {
         RowShell("Logged in as ${s.discordUsername ?: "Discord user"}", status ?: "Sonara keeps your Discord token on this PC, like the Android app. Log out to remove it.", NavIcons.Link) {
             OutlinedButton(onClick = { update { it.copy(discordEnabled = false, discordToken = null, discordUsername = null) } }) { Text("Log out") }
+        }
+    }
+}
+
+@Composable
+private fun SpotifyAccountCard(s: Settings, onSpotifyLogin: () -> Unit) {
+    val loading by com.ozyern.exhale.desktop.integrations.DesktopSpotify.loading.collectAsState()
+    val error by com.ozyern.exhale.desktop.integrations.DesktopSpotify.error.collectAsState()
+    val scope = rememberCoroutineScope()
+    val connected = com.ozyern.exhale.desktop.integrations.DesktopSpotify.isConnected(s)
+    if (!connected) {
+        RowShell("Spotify", "Log in to open your Spotify playlists and Liked Songs in Sonara.", NavIcons.Artists) {
+            Button(onClick = onSpotifyLogin) { Text("Log in with Spotify") }
+        }
+    } else {
+        val subtitle = error ?: if (loading) "Syncing your playlists…" else "Signed in for Sonara Connect & Sync on this PC."
+        RowShell("Logged in as ${s.spotifyAccountName ?: "Spotify user"}", subtitle, NavIcons.Artists) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalButton(
+                    onClick = { scope.launch { com.ozyern.exhale.desktop.integrations.DesktopSpotify.loadLibrary(force = true) } },
+                    enabled = !loading,
+                ) { Text(if (loading) "Syncing…" else "Sync") }
+                OutlinedButton(onClick = { com.ozyern.exhale.desktop.integrations.DesktopSpotify.signOut() }) { Text("Log out") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpotifyPlaylistsCard(s: Settings) {
+    val connected = com.ozyern.exhale.desktop.integrations.DesktopSpotify.isConnected(s)
+    val playlists by com.ozyern.exhale.desktop.integrations.DesktopSpotify.playlists.collectAsState()
+    val likedCount by com.ozyern.exhale.desktop.integrations.DesktopSpotify.likedCount.collectAsState()
+    val loading by com.ozyern.exhale.desktop.integrations.DesktopSpotify.loading.collectAsState()
+    val error by com.ozyern.exhale.desktop.integrations.DesktopSpotify.error.collectAsState()
+    val navigator = com.ozyern.exhale.desktop.ui.LocalNavigator.current
+
+    LaunchedEffect(connected) {
+        if (connected && playlists.isEmpty()) {
+            com.ozyern.exhale.desktop.integrations.DesktopSpotify.loadLibrary(force = false)
+        }
+    }
+
+    if (!connected) {
+        RowShell("No Spotify account linked", "Log in above to view and play your Spotify playlists.", NavIcons.MusicNote)
+        return
+    }
+    if (loading && playlists.isEmpty()) {
+        RowShell("Loading Spotify playlists…", null, NavIcons.MusicNote) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        }
+        return
+    }
+    Column {
+        RowShell(
+            "Liked Songs",
+            if (likedCount > 0) "$likedCount tracks · Open playlist" else "Open Liked Songs",
+            NavIcons.Home,
+            onClick = {
+                navigator?.openSpotifyPlaylist(
+                    com.ozyern.exhale.desktop.integrations.DesktopSpotify.LIKED_ID,
+                    "Liked Songs",
+                    com.ozyern.exhale.desktop.integrations.DesktopSpotify.LIKED_COVER,
+                )
+            },
+        )
+        playlists.forEach { playlist ->
+            RowDivider(SettingsStyle.TextStart)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        navigator?.openSpotifyPlaylist(playlist.id, playlist.name, playlist.imageUrl)
+                    }
+                    .padding(horizontal = SettingsStyle.RowPadding, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (!playlist.imageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = playlist.imageUrl,
+                            contentDescription = playlist.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Icon(NavIcons.Artists, null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(playlist.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val meta = listOfNotNull(
+                        playlist.owner?.takeIf { it.isNotBlank() },
+                        playlist.trackCount?.takeIf { it > 0 }?.let { "$it tracks" },
+                    ).joinToString(" · ").ifBlank { "Open playlist" }
+                    Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        if (playlists.isEmpty() && error != null) {
+            RowDivider(SettingsStyle.TextStart)
+            RowShell("Couldn't load playlists", error, NavIcons.Update)
         }
     }
 }

@@ -17,6 +17,7 @@ import com.ozyern.exhale.desktop.player.StreamLog
 import com.ozyern.exhale.desktop.player.StreamResolver
 import com.ozyern.exhale.innertube.models.SongItem
 import com.ozyern.exhale.playback.smart.TrackAnalysis
+import com.ozyern.exhale.playback.smart.heuristicVocalOnModelScale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger
 /** What each song is made of, for AutoMix: measured once from its own sound, in the background, and kept on this PC. */
 internal object SongAnalyses {
     /** Raised when the measuring changes, so older results are measured again. */
-    private const val Version = 1
+    private const val Version = 2
     private const val MaxSeconds = 10 * 60
     private const val DecodeTimeoutSeconds = 240.0
     private const val RetryMs = 60_000L
@@ -39,7 +40,8 @@ internal object SongAnalyses {
 
     /** How much of each end the vocal model hears: longer than any blend. */
     private const val VoiceSeconds = 22.0
-    private const val UnknownVoice = 0.5
+    /** Just below [com.ozyern.exhale.playback.smart.VOCAL_ACTIVE_THRESHOLD] so unmeasured regions are treated as instrumental. */
+    private const val UnknownVoice = 0.20
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -102,7 +104,10 @@ internal object SongAnalyses {
             file.setLastModified(System.currentTimeMillis())
             json.decodeFromString<TrackAnalysis>(file.readText())
         }
-    }.getOrNull()?.takeIf { it.trackId == songId }
+    }.getOrNull()?.takeIf { it.trackId == songId }?.let { cached ->
+        val unique = cached.downbeats.distinct().sorted()
+        if (unique.size == cached.downbeats.size) cached else cached.copy(downbeats = unique)
+    }
 
     private fun keep(songId: String, analysis: TrackAnalysis) {
         runCatching {
@@ -152,13 +157,14 @@ internal object SongAnalyses {
             bpm = leading.bpm,
             beatInterval = 60.0 / leading.bpm,
             beatConfidence = leading.confidence,
-            downbeats = (head?.downbeats.orEmpty() + tail?.downbeats.orEmpty()).ifEmpty { measured.downbeats }.sorted(),
+            downbeats = (head?.downbeats.orEmpty() + tail?.downbeats.orEmpty()).ifEmpty { measured.downbeats }.distinct().sorted(),
             firstBeat = head?.beats?.first() ?: measured.firstBeat,
         )
     }
 
     /** Puts what the vocal model hears at both ends in place of the guess made from the sound's shape. */
     private fun withVoice(measured: TrackAnalysis, sound: Sound): TrackAnalysis {
+        val fallback = measured.vocalActivityMask.map(::heuristicVocalOnModelScale)
         val mask = DoubleArray(measured.energyCurve.size) { UnknownVoice }
         var heard = false
         for ((ends, from) in listOfNotNull(sound.head to 0.0, sound.tail?.let { it to sound.tailAt })) {
@@ -169,7 +175,13 @@ internal object SongAnalyses {
                 if (point.time >= from && frame in voice.indices) mask[i] = voice[frame].toDouble()
             }
         }
-        return if (heard) measured.copy(vocalActivityMask = mask.toList()) else measured
+        return if (heard) {
+            measured.copy(vocalActivityMask = mask.toList())
+        } else if (fallback.isNotEmpty()) {
+            measured.copy(vocalActivityMask = fallback)
+        } else {
+            measured
+        }
     }
 
     /** Half the sample rate, with what would fold back filtered out first. */

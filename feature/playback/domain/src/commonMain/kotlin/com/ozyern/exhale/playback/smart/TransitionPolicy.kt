@@ -36,11 +36,49 @@ const val MIN_DJ_CONFIDENCE = 0.2
 const val MIN_BPM = 40.0
 const val MAX_BPM = 220.0
 
-/** How far a tempo pairing may drift from unity and still be considered transparent to stretch. */
+/** How far a tempo pairing may drift from unity in classic mode. */
 const val MAX_STRETCH_DEVIATION = 0.04
 
-/** Vocal-mask values at or above this threshold count as singing. */
-const val VOCAL_ACTIVE_THRESHOLD = 0.6
+/** Nova Automix stretch window: up to 10% slower or 25% faster on the incoming track. */
+const val MIN_INCOMING_RATE = 0.9
+const val MAX_INCOMING_RATE = 1.25
+
+/**
+ * The rate the incoming song plays at to meet [outgoingBpm] (its tempo folded
+ * into the outgoing octave first): above 1 speeds it up.
+ */
+fun incomingRateBetween(outgoingBpm: Double, incomingBpm: Double): Double {
+    if (outgoingBpm <= 0 || incomingBpm <= 0) return Double.NaN
+    return outgoingBpm / alignTempoOctave(outgoingBpm, incomingBpm)
+}
+
+/** Whether a blend can beatmatch this pair inside [MIN_INCOMING_RATE]..[MAX_INCOMING_RATE]. */
+fun stretchReachable(outgoingBpm: Double, incomingBpm: Double): Boolean {
+    val rate = incomingRateBetween(outgoingBpm, incomingBpm)
+    return rate.isFinite() && rate >= MIN_INCOMING_RATE - 1e-9 && rate <= MAX_INCOMING_RATE + 1e-9
+}
+
+/**
+ * Vocal-mask values at or above this threshold count as singing on the neural
+ * model scale (UVR-MDX / Open-Unmix).
+ */
+const val VOCAL_ACTIVE_THRESHOLD = 0.25
+
+private const val HEURISTIC_VOCAL_THRESHOLD = 0.6
+
+/**
+ * Maps a DSP-heuristic vocal confidence value (originally tuned around 0.6)
+ * onto the model scale where [VOCAL_ACTIVE_THRESHOLD] (0.25) is the cutoff.
+ */
+fun heuristicVocalOnModelScale(value: Double): Double {
+    if (!value.isFinite()) return value
+    val v = value.coerceIn(0.0, 1.0)
+    return if (v < HEURISTIC_VOCAL_THRESHOLD) {
+        v / HEURISTIC_VOCAL_THRESHOLD * VOCAL_ACTIVE_THRESHOLD
+    } else {
+        VOCAL_ACTIVE_THRESHOLD + (v - HEURISTIC_VOCAL_THRESHOLD) / (1.0 - HEURISTIC_VOCAL_THRESHOLD) * (1.0 - VOCAL_ACTIVE_THRESHOLD)
+    }
+}
 
 /** Maximum amount of audible music a transition may skip. */
 const val MAX_DISCARDED_MUSIC_SECONDS = 12.0
@@ -393,6 +431,7 @@ fun resolveMixOutAnchor(
 fun assessTransitionTier(
     analysis: TrackAnalysis,
     nextAnalysis: TrackAnalysis,
+    advanced: Boolean = false,
 ): TransitionPolicyVerdict {
     val outgoingBpm = analysis.bpm.orZero()
     val incomingBpm = nextAnalysis.bpm.orZero()
@@ -415,8 +454,12 @@ fun assessTransitionTier(
         )
     }
 
-    val stretchRatio = outgoingBpm / alignTempoOctave(outgoingBpm, incomingBpm)
-    if (abs(stretchRatio - 1) > MAX_STRETCH_DEVIATION) reasons += "tempo-distance"
+    if (!advanced) {
+        val stretchRatio = outgoingBpm / alignTempoOctave(outgoingBpm, incomingBpm)
+        if (abs(stretchRatio - 1) > MAX_STRETCH_DEVIATION) reasons += "tempo-distance"
+    } else if (!stretchReachable(outgoingBpm, incomingBpm)) {
+        reasons += "tempo-distance"
+    }
     if (outgoingConfidence < MIN_BEATMATCH_CONFIDENCE || incomingConfidence < MIN_BEATMATCH_CONFIDENCE) {
         reasons += "beat-confidence"
     }

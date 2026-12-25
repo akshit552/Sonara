@@ -289,6 +289,7 @@ private sealed class Route(val key: String) {
     data class Artist(val browseId: String, val name: String?, val thumbnail: String?) : Route("artist:$browseId")
     data class Album(val browseId: String, val title: String?, val thumbnail: String?, val shared: String?) : Route("album:$browseId")
     data class Playlist(val playlistId: String, val title: String?, val thumbnail: String?, val shared: String?) : Route("playlist:$playlistId")
+    data class SpotifyPlaylist(val playlistId: String, val title: String?, val thumbnail: String?, val shared: String?) : Route("spotify_playlist:$playlistId")
     data class ArtistItems(val browseId: String, val params: String?, val title: String) : Route("artist-items:$browseId:$params")
     data object SoundChem : Route("sound-chem")
     /** A page behind one of the sidebar's library rows: New, Radio, Songs, Albums, All Playlists… */
@@ -378,6 +379,7 @@ fun ExhaleApp(player: DesktopPlayer) {
     var editingTaste by remember { mutableStateOf(false) }
     var signingIn by remember { mutableStateOf(false) }
     var discordLogin by remember { mutableStateOf(false) }
+    var spotifyLogin by remember { mutableStateOf(false) }
 
     fun selectRoot(root: Route) {
         UiMotion.poke(700)
@@ -430,7 +432,14 @@ fun ExhaleApp(player: DesktopPlayer) {
         )
     }
 
+    LaunchedEffect(Unit) {
+        if (com.ozyern.exhale.desktop.integrations.DesktopSpotify.isConnected()) {
+            com.ozyern.exhale.desktop.integrations.DesktopSpotify.loadLibrary(force = false)
+        }
+    }
+
     if (discordLogin) DiscordLoginWindow(onClose = { discordLogin = false })
+    if (spotifyLogin) com.ozyern.exhale.desktop.ui.account.SpotifyLoginWindow(onClose = { spotifyLogin = false })
 
     val setupOpen by com.ozyern.exhale.desktop.ui.setup.SetupLaunch.open.collectAsState()
     if (setupOpen) {
@@ -600,6 +609,10 @@ fun ExhaleApp(player: DesktopPlayer) {
             openPlaylist = { id, title, thumbnail ->
                 playerOpen = false
                 push(Route.Playlist(id, title, thumbnail, SharedArt.take()))
+            },
+            openSpotifyPlaylist = { id, title, thumbnail ->
+                playerOpen = false
+                push(Route.SpotifyPlaylist(id, title, thumbnail, SharedArt.take()))
             },
             openArtistItems = { endpoint, title -> push(Route.ArtistItems(endpoint.browseId, endpoint.params, title)) },
             openSoundChem = {
@@ -901,7 +914,7 @@ fun ExhaleApp(player: DesktopPlayer) {
             // page on screen covers it either way.
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0.5f; translationX = 12f }) {
                 when (page) {
-                    Route.Settings -> SettingsScreen(insets = insets, onBack = {}, onSignIn = {}, onEditTaste = {}, onHomeInputsChanged = {}, onDiscordLogin = {})
+                    Route.Settings -> SettingsScreen(insets = insets, onBack = {}, onSignIn = {}, onEditTaste = {}, onHomeInputsChanged = {}, onDiscordLogin = {}, onSpotifyLogin = {})
                     Route.Search -> SearchScreen(remember { SearchModel(scope) }, player, state, insets, showField = false)
                     Route.Flac -> FlacScreen(insets, onBack = null)
                     is Route.Collection -> LibrarySectionScreen(page.section, home, player, state, insets)
@@ -1001,11 +1014,13 @@ fun ExhaleApp(player: DesktopPlayer) {
                                 onEditTaste = { editingTaste = true },
                                 onHomeInputsChanged = { reloadHome(force = true) },
                                 onDiscordLogin = { discordLogin = true },
+                                onSpotifyLogin = { spotifyLogin = true },
                             )
                             is Route.Browse -> BrowseScreen(current.browseId, current.params, current.title, player, state, insets, onBack = { pop() })
                             is Route.Artist -> ArtistScreen(current.browseId, current.name, current.thumbnail, player, state, insets, onBack = { pop() })
                             is Route.Album -> AlbumScreen(current.browseId, current.title, current.thumbnail, current.shared, player, state, insets, onBack = { pop() })
                             is Route.Playlist -> PlaylistScreen(current.playlistId, current.title, current.thumbnail, current.shared, player, state, insets, onBack = { pop() })
+                            is Route.SpotifyPlaylist -> com.ozyern.exhale.desktop.ui.pages.SpotifyPlaylistScreen(current.playlistId, current.title, current.thumbnail, current.shared, player, state, insets, onBack = { pop() })
                             is Route.ArtistItems -> ArtistItemsScreen(current.browseId, current.params, current.title, player, state, insets, onBack = { pop() })
                             is Route.Collection -> LibrarySectionScreen(current.section, home, player, state, insets)
                             Route.SoundChem -> SoundChemScreen(player, state, insets, onBack = if (stack.size > 1) ({ pop() }) else null)
