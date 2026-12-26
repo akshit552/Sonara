@@ -380,7 +380,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         scope.launch { runCatching { LosslessLibrary.ensureDefaultSource() } }
         restoreQueue()
         // The first song after launch pays for everything the rest are spared — YouTube's player script,
-        // the client that works — so the restored song is worked out now, while the window is still coming up.
+        // the client that works — so the restored song and NewPipe JS engine warm up now in the background.
+        scope.launch(Dispatchers.IO) { runCatching { com.ozyern.exhale.innertube.NewPipeUtils.warmUp("dQw4w9WgXcQ") } }
         _state.value.current?.takeUnless { OpenFlacSongs.isFlacId(it.id) || SaavnStreams.isSaavnId(it.id) }?.let { song -> scope.launch { runCatching { StreamResolver.warm(song.id) } } }
     }
 
@@ -857,46 +858,50 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
             // Watching rather than listening: the picture and its own sound track, into the surface.
             if (direct == null && !fromSaavn && _videoMode.value && videoSurface != null) {
                 _videoAvailable.value = true
-                // An album track has no picture of its own: the music video's picture is shown, and
-                // the sound stays the song's — the video's own track can carry skits, a longer intro
-                // or a radio edit.
-                val videoId = runCatching { MusicVideoMatch.videoIdFor(song) }.getOrNull() ?: song.id
-                // The video's own soundtrack, kept for lining the two up before it is swapped out.
+                // Run MusicVideoMatch, video resolution, and song audio resolution on IO in parallel with a hard timeout.
                 var videoSound: Pair<String, StreamHeaders>? = null
                 var songSound: Pair<String, StreamHeaders>? = null
-                StreamResolver.resolveVideo(videoId)
-                    .map { video ->
-                        if (videoId == song.id) return@map video
-                        val sound = StreamResolver.resolve(song.id).getOrNull() ?: return@map video
-                        videoSound = (video.audioUrl ?: video.videoUrl) to video.headers
-                        songSound = sound.url to sound.headers
-                        video.copy(audioUrl = sound.url, headers = video.headers.merge(sound.headers))
-                    }
+                var matchedVideoId = song.id
+                val videoResult = withContext(Dispatchers.IO) {
+                    withTimeoutOrNull(FetchTimeoutMs) {
+                        val videoId = runCatching { MusicVideoMatch.videoIdFor(song) }.getOrNull() ?: song.id
+                        matchedVideoId = videoId
+                        val pairedAudio = if (videoId != song.id) async { StreamResolver.resolve(song.id).getOrNull() } else null
+                        StreamResolver.resolveVideo(videoId).map { video ->
+                            val sound = pairedAudio?.await() ?: return@map video
+                            videoSound = (video.audioUrl ?: video.videoUrl) to video.headers
+                            songSound = sound.url to sound.headers
+                            video.copy(audioUrl = sound.url, headers = video.headers.merge(sound.headers))
+                        }
+                    } ?: Result.failure(IllegalStateException("Timed out fetching video for ${song.title}"))
+                }
+                videoResult
                     .onSuccess { video ->
                         StreamLog.add("Exhale video: playing ${video.quality} from ${video.clientName}")
                         ensureActive()
+                        if (_state.value.current?.id != song.id) return@launch
                         normalizationDb = 0.0
                         _state.update { it.copy(streamInfo = "Video · ${video.quality}") }
                         _videoAspect.value = video.aspect
                         _videoQualities.value = video.available
-                        DesktopPrefs.recordPlayed(song)
                         loadedSongId = song.id
-                        applyVolume()
-                        // Started in step when this pair has been measured before; otherwise together,
-                        // and lined up the moment the measurement lands.
-                        val known = if (videoId == song.id) 0L else VideoAlignment.known(videoId, song.id)
+                        val known = if (matchedVideoId == song.id) 0L else VideoAlignment.known(matchedVideoId, song.id)
                         videoOffsetSec = (known ?: 0L) / 1000.0
-                        mpv.setProperty("audio-delay", videoOffsetSec.toString())
                         val start = (startAt ?: 0.0) + videoOffsetSec
-                        mpv.loadVideo(video.videoUrl, video.audioUrl, video.headers, start.takeIf { it > 1.0 })
-                        persistQueue()
+                        withContext(Dispatchers.IO) {
+                            DesktopPrefs.recordPlayed(song)
+                            applyVolume()
+                            mpv.setProperty("audio-delay", videoOffsetSec.toString())
+                            mpv.loadVideo(video.videoUrl, video.audioUrl, video.headers, start.takeIf { it > 1.0 })
+                            persistQueue()
+                        }
                         val ownSound = videoSound
                         val itsSong = songSound
                         if (known == null && ownSound != null && itsSong != null) {
                             scope.launch {
-                                val measured = VideoAlignment.offsetMs(videoId, song.id, ownSound.first, ownSound.second, itsSong.first, itsSong.second)
+                                val measured = VideoAlignment.offsetMs(matchedVideoId, song.id, ownSound.first, ownSound.second, itsSong.first, itsSong.second)
                                     ?: return@launch
-                                StreamLog.add("Exhale video: $videoId starts its song ${measured} ms in")
+                                StreamLog.add("Exhale video: $matchedVideoId starts its song ${measured} ms in")
                                 if (_videoMode.value && loadedSongId == song.id) applyVideoOffset(measured / 1000.0)
                             }
                         }

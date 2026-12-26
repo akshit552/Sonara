@@ -266,8 +266,8 @@ object StreamResolver {
     internal fun expiryOf(url: String): Long? = Regex("[?&/]expire[=/](\\d{9,11})").find(url)?.groupValues?.get(1)?.toLongOrNull()?.times(1_000)
 
     private const val ResolveTimeoutMs = 18_000L
-    private const val SlowStartMs = 1_200L
-    private const val AskedAtOnce = 3
+    private const val SlowStartMs = 450L
+    private const val AskedAtOnce = 4
     private val raceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
@@ -405,9 +405,10 @@ object StreamResolver {
                 return null
             }
 
-            // Signed in, the listener's own session goes first: it is the least likely to be taken for a bot.
+            // Put fast direct-URL clients ahead of WEB_REMIX (which needs signatureTimestamp + Rhino JS deciphering),
+            // unless the user specifically picked a stream client or WEB_REMIX proved lossless/working recently.
             val ownSession = YouTubeClient.WEB_REMIX.takeIf { isLoggedIn }
-            val everyClient = listOfNotNull(preferredClient(), ownSession, losslessClient, lastWorkingClient, proven)
+            val everyClient = listOfNotNull(preferredClient(), losslessClient, lastWorkingClient, proven, YouTubeClient.ANDROID_VR_NO_AUTH, YouTubeClient.IOS, ownSession)
                 .plus(clients)
                 .distinct()
                 .filter { !it.loginRequired || isLoggedIn }
@@ -532,126 +533,120 @@ object StreamResolver {
         AppSettings.current.videoQuality.toIntOrNull()?.coerceIn(144, MaxVideoHeight) ?: MaxVideoHeight
 
     suspend fun resolveVideo(videoId: String, maxHeight: Int = chosenHeight()): Result<ResolvedVideo> = withContext(Dispatchers.IO) {
-        runCatching {
-            val signatureTimestamp = NewPipeUtils.getSignatureTimestamp(videoId).getOrNull()
-            val isLoggedIn = YouTube.cookie != null
-            val failures = mutableListOf<String>()
-            // iOS first. Its URLs come ready to play, where WEB_REMIX's are scrambled and depend on
-            // YouTube's player script parsing cleanly — which it currently doesn't — and ANDROID's are
-            // withheld altogether unless a proof token comes with the request. The rest follow as the
-            // fallback they always were.
-            val ordered = (listOf(proven, YouTubeClient.IPADOS, YouTubeClient.IOS) + clients).distinct()
-            var fallback: ResolvedVideo? = null
-            var best: ResolvedVideo? = null
-            var bestHeight = 0
-            for (client in ordered) {
-                if (client.loginRequired && !isLoggedIn) continue
-                if (isDead(client) && client != proven) continue
-                val name = client.clientName
-                val response = YouTube.player(videoId, null, client, signatureTimestamp)
-                    .getOrElse { failures += "$name: ${it.message}"; continue }
-                if (response.playabilityStatus.status != "OK") {
-                    failures += "$name: ${response.playabilityStatus.status}"
-                    if (response.playabilityStatus.status == "LOGIN_REQUIRED") markDead(client)
-                    continue
+        withTimeoutOrNull(ResolveTimeoutMs) {
+            runCatching {
+                val signatureTimestamp = async(start = CoroutineStart.LAZY) {
+                    NewPipeUtils.getSignatureTimestamp(videoId).getOrNull()
                 }
-                val streaming = response.streamingData ?: continue
-                val headers = headersFor(client)
-
-                val offered = streaming.adaptiveFormats
-                    .filter { !it.isAudio }
-                    .mapNotNull { it.height }
-                    .filter { it > 0 }
+                val isLoggedIn = YouTube.cookie != null
+                val failures = Collections.synchronizedList(mutableListOf<String>())
+                val borrowedAudio = async(start = CoroutineStart.LAZY) { resolve(videoId).getOrNull() }
+                // iOS/VisionOS/ANDROID_VR return fast direct URLs without base.js deciphering.
+                val ordered = (listOf(proven, YouTubeClient.IPADOS, YouTubeClient.IOS, YouTubeClient.ANDROID_VR_NO_AUTH) + clients)
                     .distinct()
-                    .sortedDescending()
-                val pictures = streaming.adaptiveFormats
-                    .filter { !it.isAudio && (it.height ?: 0) in 1..maxHeight }
-                    .sortedWith(
-                        // A direct URL first of all: a 720p that plays beats a 1080p that can't be unscrambled.
-                        compareByDescending<PlayerResponse.StreamingData.Format> { it.url != null }
-                            .thenByDescending { it.height ?: 0 }
-                            // H.264 over VP9 at the same size: every decoder on Windows takes it in hardware.
-                            .thenByDescending { "avc1" in it.mimeType }
-                            .thenByDescending { it.bitrate },
-                    )
-                val sounds = audioCandidates(response)
-                for (picture in pictures.take(5)) {
-                    val videoUrl = NewPipeUtils.getStreamUrl(picture, videoId, client)
-                        .getOrElse { failures += "$name/${picture.itag}: ${it.message}"; continue }
-                        .replace(Regex("cver=[^&]+"), "cver=${client.clientVersion}")
-                    val status = probe(videoUrl, headers)
-                    if (status !in 200..399 && status != 416) {
-                        failures += "$name/${picture.itag}: HTTP $status"
-                        continue
-                    }
-                    // The sound is the easy half: this client's own track if it has one, and otherwise
-                    // whatever the ordinary audio path already knows plays. A picture is not worth
-                    // throwing away over the track that goes with it.
-                    var ownItag = 0
-                    val own = sounds.firstNotNullOfOrNull { sound ->
-                        NewPipeUtils.getStreamUrl(sound, videoId, client).getOrNull()
-                            ?.replace(Regex("cver=[^&]+"), "cver=${client.clientVersion}")
-                            ?.takeIf { probe(it, headers) in 200..399 }
-                            ?.also { ownItag = sound.itag }
-                    }
-                    val borrowed = if (own != null) null else resolve(videoId).getOrNull()
-                    val audioUrl = own ?: borrowed?.url
-                    if (audioUrl == null) {
-                        failures += "$name/${picture.itag}: picture without sound"
-                        continue
-                    }
-                    val label = picture.qualityLabel ?: "${picture.height}p"
-                    val found = ResolvedVideo(
-                        videoUrl = playable(videoUrl, headers, client, reissue(videoId, picture.itag, client)),
-                        audioUrl = audioUrl?.let {
-                            // Only this client's own track can be asked for again by itag; a borrowed one
-                            // came from somewhere else and is short enough not to need it.
-                            playable(it, headers, client, if (own != null) reissue(videoId, ownItag, client) else null)
-                        },
-                        headers = headers.merge(borrowed?.headers),
-                        quality = label,
-                        clientName = name,
-                        aspect = picture.shape(),
-                        available = offered,
-                    )
-                    // The height asked for, or the nearest the video has under it. A client that could only
-                    // give something lower doesn't end the search: the next one may have the real thing.
-                    val wanted = offered.filter { it <= maxHeight }.maxOrNull() ?: 0
-                    val height = picture.height ?: 0
-                    if (height >= wanted) return@runCatching found
-                    if (height > bestHeight) {
-                        best = found
-                        bestHeight = height
-                    }
-                    break
-                }
+                    .filter { (!it.loginRequired || isLoggedIn) && (!isDead(it) || it == proven) }
+                var fallback: ResolvedVideo? = null
+                var best: ResolvedVideo? = null
+                var bestHeight = 0
 
-                // Nothing adaptive worked from this client. Its one muxed rendition is kept back, not
-                // played: another client further down may still have the real picture, and handing back
-                // 360p from the first would leave that never asked.
-                if (fallback == null && best == null) {
-                    val muxed = streaming.formats.orEmpty().filter { (it.height ?: 0) > 0 }.maxByOrNull { it.height ?: 0 }
-                    if (muxed != null) {
-                        val url = NewPipeUtils.getStreamUrl(muxed, videoId, client).getOrNull()
-                            ?.replace(Regex("cver=[^&]+"), "cver=${client.clientVersion}")
-                        if (url != null && probe(url, headers) in 200..399) {
-                            fallback = ResolvedVideo(
-                                videoUrl = playable(url, headers, client, reissue(videoId, muxed.itag, client)),
-                                audioUrl = null,
-                                headers = headers,
-                                quality = muxed.qualityLabel ?: "${muxed.height}p",
-                                clientName = name,
-                                aspect = muxed.shape(),
-                                available = offered.ifEmpty { listOfNotNull(muxed.height) },
-                            )
+                suspend fun askVideo(client: YouTubeClient): ResolvedVideo? {
+                    val name = client.clientName
+                    val sts = if (client.useSignatureTimestamp) signatureTimestamp.await() else null
+                    val response = YouTube.player(videoId, null, client, sts)
+                        .getOrElse { failures += "$name: ${it.message}"; return null }
+                    if (response.playabilityStatus.status != "OK") {
+                        failures += "$name: ${response.playabilityStatus.status}"
+                        if (response.playabilityStatus.status == "LOGIN_REQUIRED") markDead(client)
+                        return null
+                    }
+                    val streaming = response.streamingData ?: return null
+                    val headers = headersFor(client)
+                    val deepCheck = client.clientName.uppercase(Locale.US) in RangedClients
+
+                    val offered = streaming.adaptiveFormats
+                        .filter { !it.isAudio }
+                        .mapNotNull { it.height }
+                        .filter { it > 0 }
+                        .distinct()
+                        .sortedDescending()
+                    val pictures = streaming.adaptiveFormats
+                        .filter { !it.isAudio && (it.height ?: 0) in 1..maxHeight }
+                        .sortedWith(
+                            compareByDescending<PlayerResponse.StreamingData.Format> { it.url != null }
+                                .thenByDescending { it.height ?: 0 }
+                                .thenByDescending { "avc1" in it.mimeType }
+                                .thenByDescending { it.bitrate },
+                        )
+                    val sounds = audioCandidates(response)
+                    for (picture in pictures.take(4)) {
+                        val videoUrl = NewPipeUtils.getStreamUrl(picture, videoId, client)
+                            .getOrElse { failures += "$name/${picture.itag}: ${it.message}"; continue }
+                            .replace(Regex("cver=[^&]+"), "cver=${client.clientVersion}")
+                        val status = probe(videoUrl, headers, deepCheck = deepCheck)
+                        if (status !in 200..399 && status != 416) {
+                            failures += "$name/${picture.itag}: HTTP $status"
+                            continue
+                        }
+                        var ownItag = 0
+                        val own = sounds.take(2).firstNotNullOfOrNull { sound ->
+                            NewPipeUtils.getStreamUrl(sound, videoId, client).getOrNull()
+                                ?.replace(Regex("cver=[^&]+"), "cver=${client.clientVersion}")
+                                ?.takeIf { probe(it, headers, deepCheck = deepCheck) in 200..399 }
+                                ?.also { ownItag = sound.itag }
+                        }
+                        val borrowed = if (own != null) null else borrowedAudio.await()
+                        val audioUrl = own ?: borrowed?.url
+                        if (audioUrl == null) {
+                            failures += "$name/${picture.itag}: picture without sound"
+                            continue
+                        }
+                        val label = picture.qualityLabel ?: "${picture.height}p"
+                        val found = ResolvedVideo(
+                            videoUrl = playable(videoUrl, headers, client, reissue(videoId, picture.itag, client)),
+                            audioUrl = playable(audioUrl, headers, client, if (own != null) reissue(videoId, ownItag, client) else null),
+                            headers = headers.merge(borrowed?.headers),
+                            quality = label,
+                            clientName = name,
+                            aspect = picture.shape(),
+                            available = offered,
+                        )
+                        val wanted = offered.filter { it <= maxHeight }.maxOrNull() ?: 0
+                        val height = picture.height ?: 0
+                        if (height >= wanted) return found
+                        if (height > bestHeight) {
+                            best = found
+                            bestHeight = height
+                        }
+                        break
+                    }
+
+                    if (fallback == null && best == null) {
+                        val muxed = streaming.formats.orEmpty().filter { (it.height ?: 0) > 0 }.maxByOrNull { it.height ?: 0 }
+                        if (muxed != null) {
+                            val url = NewPipeUtils.getStreamUrl(muxed, videoId, client).getOrNull()
+                                ?.replace(Regex("cver=[^&]+"), "cver=${client.clientVersion}")
+                            if (url != null && probe(url, headers, deepCheck = deepCheck) in 200..399) {
+                                fallback = ResolvedVideo(
+                                    videoUrl = playable(url, headers, client, reissue(videoId, muxed.itag, client)),
+                                    audioUrl = null,
+                                    headers = headers,
+                                    quality = muxed.qualityLabel ?: "${muxed.height}p",
+                                    clientName = name,
+                                    aspect = muxed.shape(),
+                                    available = offered.ifEmpty { listOfNotNull(muxed.height) },
+                                )
+                            }
                         }
                     }
+                    return null
                 }
+
+                firstToAnswer(ordered, slowStartMs = 500L) { askVideo(it) }?.let { return@runCatching it.second }
+                best?.let { return@runCatching it }
+                fallback?.let { println("Exhale video: only ${it.quality} muxed from ${it.clientName} — ${synchronized(failures) { failures.takeLast(6).joinToString("; ") }}"); return@runCatching it }
+                error("No video for $videoId — ${synchronized(failures) { failures.joinToString("; ") }}")
             }
-            best?.let { return@runCatching it }
-            fallback?.let { println("Exhale video: only ${it.quality} muxed from ${it.clientName} — ${failures.takeLast(6).joinToString("; ")}"); return@runCatching it }
-            error("No video for $videoId — ${failures.joinToString("; ")}")
-        }
+        } ?: Result.failure(IllegalStateException("Timed out resolving video for $videoId"))
     }
 
     /** Whether this song is a video at all: YouTube marks a plain audio track ATV, a video OMV or UGC. */
