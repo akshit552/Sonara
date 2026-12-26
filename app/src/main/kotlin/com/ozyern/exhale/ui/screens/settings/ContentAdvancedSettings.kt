@@ -491,7 +491,7 @@ fun ContentAdvancedSettings(
                     onClick = {
                         clientProbeOutput?.let { text ->
                             val clipboard = context.getSystemService(ClipboardManager::class.java)
-                            clipboard?.setPrimaryClip(ClipData.newPlainText("Exhale client probe", text))
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("Sonara client probe", text))
                         }
                         showClientProbeDialog = false
                     },

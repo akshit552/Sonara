@@ -24,7 +24,7 @@ import kotlin.math.abs
 object LrcLib {
 
     private const val BASE = "https://lrclib.net/api"
-    private const val AGENT = "Exhale (https://github.com/ozyern/exhale)"
+    private const val AGENT = "Sonara (https://github.com/akshit552/Sonara)"
 
     private val json = Json { ignoreUnknownKeys = true }
 

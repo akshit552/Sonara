@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    "Gold": the dark Exhale mark — the gold "E))" lit against near-black — kept selectable from
+    "Gold": the dark Sonara mark — lit against near-black — kept selectable from
     Settings → Appearance → App icon.
 
     Sources are assets/icon_dark.png (the finished dark tile) and assets/splash_dark.png (the glyph
@@ -24,7 +24,7 @@
         The monochrome layer is shared with @mipmap/ic_launcher on purpose, not by omission.
 
         A themed icon is a single-colour stencil filled by the launcher's palette, and both packs
-        are the same "E))" glyph — so the two would render identically anyway, and keeping a second
+        are the same Sonara glyph — so the two would render identically anyway, and keeping a second
         copy would only be a second thing to forget to update.
     -->
     <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />

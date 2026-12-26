@@ -56,7 +56,7 @@ internal object HandoffWaiting {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Songs from your PC", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "A song handed over from Exhale for Windows, waiting to play on this phone"
+                    description = "A song handed over from Sonara for Windows, waiting to play on this phone"
                 },
             )
         }

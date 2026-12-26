@@ -1668,7 +1668,7 @@
     <string name="egg_pattern_478">Sleep \u00b7 4\u20137\u20138</string>
     <string name="egg_close_hint">Tap to ripple &#183; Hold to gather &#183; Swipe down to close</string>
     <string name="egg_breath_count">%1$s breaths</string>
-    <string name="about_tagline">Music, exhaled.</string>
+    <string name="about_tagline">Music, amplified.</string>
 
     <!-- Dock style (Settings > Appearance) -->
     <string name="dock_style">Dock</string>

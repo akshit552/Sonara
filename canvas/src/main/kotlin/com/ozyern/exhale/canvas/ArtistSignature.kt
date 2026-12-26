@@ -14,7 +14,7 @@ import java.net.URLEncoder
 
 /** Optional artist wordmark, shared by the Android and desktop clients. */
 object ArtistSignature {
-    private const val UA = "Exhale/1.0 (https://github.com/ozyern/exhale)"
+    private const val UA = "Sonara/1.0 (https://github.com/akshit552/Sonara)"
 
     /** What Wikidata calls someone whose signature fits an artist page. */
     private val musicianWords = listOf("singer", "musician", "rapper", "songwriter", "band", "dj", "producer", "composer", "vocalist", "group")

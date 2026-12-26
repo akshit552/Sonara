@@ -56,14 +56,14 @@ fun WearOsScreen(navController: NavController) {
 
     SettingsPage(
         navController = navController,
-        title = if (installingNode != null) "Install on your watch" else "Exhale for Wear OS",
+        title = if (installingNode != null) "Install on your watch" else "Sonara for Wear OS",
         onBack = { if (installingNode != null) installingNode = null else navController.navigateUp() },
         horizontalPadding = 16.dp,
     ) {
         if (!available) {
             Explainer(
-                "This build of Exhale doesn't carry the watch app. The watch talks to the phone through " +
-                    "Google Play services, so it comes with the Play services build of Exhale.",
+                "This build of Sonara doesn't carry the watch app. The watch talks to the phone through " +
+                    "Google Play services, so it comes with the Play services build of Sonara.",
             )
             return@SettingsPage
         }
@@ -75,7 +75,7 @@ fun WearOsScreen(navController: NavController) {
         }
 
         Explainer(
-            "Now playing, controls and lyrics on your wrist. Exhale puts its watch app on your watch " +
+            "Now playing, controls and lyrics on your wrist. Sonara puts its watch app on your watch " +
                 "itself, no computer needed, and keeps it up to date from here.",
         )
         Spacer(Modifier.height(12.dp))
@@ -129,7 +129,7 @@ private fun watchItem(
         mine && update is WatchUpdateState.Failed -> "Couldn't send the update (${update.reason})"
         else -> when (watch.status) {
             WatchAppStatus.CHECKING -> "Checking…"
-            WatchAppStatus.NOT_INSTALLED -> "Exhale isn't on this watch"
+            WatchAppStatus.NOT_INSTALLED -> "Sonara isn't on this watch"
             WatchAppStatus.UP_TO_DATE -> "Up to date" + watch.versionName?.let { " · $it" }.orEmpty()
             WatchAppStatus.UPDATE_AVAILABLE -> "Update available"
         }
@@ -210,7 +210,7 @@ private fun statusText(state: WatchPairingState): String = when (state) {
     WatchPairingState.Idle, WatchPairingState.Searching -> "Looking for your watch on the Wi-Fi…"
     is WatchPairingState.Found -> "Found your watch. Enter the code it shows."
     WatchPairingState.Pairing -> "Pairing…"
-    WatchPairingState.Installing -> "Installing Exhale on your watch…"
+    WatchPairingState.Installing -> "Installing Sonara on your watch…"
     WatchPairingState.Installed -> "Installed. You can turn Wireless debugging off again."
     WatchPairingState.Unsupported -> "Installing on a watch needs Android 11 or later on this phone."
     is WatchPairingState.Failed -> "That didn't work (${state.reason}). Check the code and try again."

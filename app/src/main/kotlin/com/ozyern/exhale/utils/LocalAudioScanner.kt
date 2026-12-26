@@ -74,6 +74,8 @@ object LocalAudioScanner {
             val downloadExclusion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 " AND (${MediaStore.MediaColumns.RELATIVE_PATH} IS NULL OR (" +
                     "${MediaStore.MediaColumns.RELATIVE_PATH} NOT LIKE '${DownloadExporter.FOLDER}/%'" +
+                    " AND ${MediaStore.MediaColumns.RELATIVE_PATH} NOT LIKE 'Download/Exhale/%'" +
+                    " AND ${MediaStore.MediaColumns.RELATIVE_PATH} NOT LIKE 'Music/Sonara/%'" +
                     " AND ${MediaStore.MediaColumns.RELATIVE_PATH} NOT LIKE 'Music/Exhale/%'))"
             } else {
                 ""

@@ -80,7 +80,7 @@ object SelfUpdate {
         return hash
     }
 
-    private fun incoming(context: Context) = File(context.cacheDir, "update/Exhale.apk")
+    private fun incoming(context: Context) = File(context.cacheDir, "update/Sonara.apk")
 
     /**
      * A newer APK arriving. Play services is handed the file to fill rather than this process

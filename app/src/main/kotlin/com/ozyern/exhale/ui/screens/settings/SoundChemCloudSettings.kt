@@ -142,7 +142,7 @@ internal fun SoundChemCloudSettings() {
                 IosSettingsItem(
                     icon = settingsGlyph(R.drawable.glyph_export),
                     title = { Text(stringResource(R.string.sound_chem_export)) },
-                    onClick = { exporter.launch("exhale-sound-chem.json") },
+                    onClick = { exporter.launch("sonara-sound-chem.json") },
                 ),
             )
             add(

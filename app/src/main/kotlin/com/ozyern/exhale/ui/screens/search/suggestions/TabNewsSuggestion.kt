@@ -235,7 +235,7 @@ fun SuggestionsTabContent(
                             color = AppTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         )
                         Text(
-                            text = "exhale",
+                            text = "sonara",
                             style = AppTheme.typography.labelSmall,
                             color = AppTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                             fontWeight = FontWeight.Bold

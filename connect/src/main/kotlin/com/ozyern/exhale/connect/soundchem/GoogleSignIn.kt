@@ -110,7 +110,7 @@ class GoogleSignIn(
             throw IOException("Google answered ${reply.code}" + (text("error_description") ?: text("error"))?.let { ": $it" }.orEmpty())
         }
         val scopes = text("scope")
-        if (scopes != null && DRIVE_APPDATA_SCOPE !in scopes.split(' ')) throw IOException("Exhale wasn't given its private Google Drive folder")
+        if (scopes != null && DRIVE_APPDATA_SCOPE !in scopes.split(' ')) throw IOException("Sonara wasn't given its private Google Drive folder")
         val next = Tokens(
             access = text("access_token") ?: throw IOException("Google sent no access"),
             refresh = text("refresh_token") ?: tokens?.refresh ?: throw IOException("Google sent nothing to stay signed in with"),
@@ -169,8 +169,8 @@ class LoopbackRedirect : AutoCloseable {
     override fun close() = server.close()
 
     private companion object {
-        const val Page = "<!doctype html><meta name=viewport content='width=device-width'><title>Exhale</title>" +
+        const val Page = "<!doctype html><meta name=viewport content='width=device-width'><title>Sonara</title>" +
             "<body style='background:#0b0b0d;color:#fff;font:17px system-ui;display:grid;place-items:center;height:100vh;margin:0'>" +
-            "<p>You can close this tab and go back to Exhale.</p>"
+            "<p>You can close this tab and go back to Sonara.</p>"
     }
 }

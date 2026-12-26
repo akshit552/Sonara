@@ -20,10 +20,10 @@ object ListenTogetherServers {
     private const val ServersJson = """
         [
           {
-            "name": "Exhale Sync",
+            "name": "Sonara Sync",
             "url": "wss://convx-sync.cosmictaser-dev.workers.dev",
             "location": "Global (edge)",
-            "operator": "Exhale"
+            "operator": "Sonara"
           },
           {
             "name": "Hugging Face Sync",
@@ -32,7 +32,7 @@ object ListenTogetherServers {
             "operator": "Community"
           },
           {
-            "name": "Exhale Sync Server",
+            "name": "Sonara Sync Server",
             "url": "wss://vivimusic-listen-together.onrender.com",
             "location": "USA",
             "operator": "Community"

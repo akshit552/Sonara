@@ -565,7 +565,7 @@ private fun BoxScope.SummaryPage(s: WrappedState, nf: NumberFormat, manager: Wra
         }
     }
     val creation = s.playlistCreationState
-    val imageName = remember { if (kotlin.random.Random.nextBoolean()) "exhale_wrapped_v1" else "exhale_wrapped_v2" }
+    val imageName = "icon"
     Box(
         Modifier
             .align(Alignment.BottomCenter)

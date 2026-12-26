@@ -97,7 +97,7 @@ object OpenFlac {
         val pageUrl: String,
     )
 
-    private const val UserAgent = "Exhale (+https://github.com/ozyern/exhale)"
+    private const val UserAgent = "Sonara (+https://github.com/akshit552/Sonara)"
     private const val ShelfSize = 20
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }

@@ -768,7 +768,7 @@ private fun imageIntent(uri: android.net.Uri): Intent =
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
 private fun galleryName(title: String): String =
-    "exhale-lyrics-${title.replace(' ', '-').lowercase(java.util.Locale.ROOT)}-${System.currentTimeMillis()}"
+    "sonara-lyrics-${title.replace(' ', '-').lowercase(java.util.Locale.ROOT)}-${System.currentTimeMillis()}"
 
 private const val LYRICS_FILE_NAME = "lyrics.png"
 

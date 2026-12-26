@@ -337,7 +337,7 @@ object TidalAccount {
         null -> "TIDAL could not be reached"
         "invalid_grant" -> "TIDAL says this token has expired or was signed out (invalid_grant)"
         "invalid_scope" -> "TIDAL refused the token's permissions (invalid_scope)"
-        "invalid_client", "unauthorized_client" -> "This token belongs to another app's TIDAL login, which Exhale can't renew ($e)"
+        "invalid_client", "unauthorized_client" -> "This token belongs to another app's TIDAL login, which Sonara can't renew ($e)"
         else -> "TIDAL refused the token ($e)"
     }
 

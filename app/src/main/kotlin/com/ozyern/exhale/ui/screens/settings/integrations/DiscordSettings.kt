@@ -641,7 +641,7 @@ fun DiscordSettings(
                         IosSettingsItem(
                             title = { Text(stringResource(R.string.discord_button_2)) },
                             description = {
-                                Text(button2Text.ifEmpty { "Visit Exhale" })
+                                Text(button2Text.ifEmpty { "Visit Sonara" })
                             },
                             trailingContent = {
                                 Switch(

@@ -69,7 +69,7 @@ class UpdatePreview {
                 ChangelogSection("New", listOf("This update is made up, to show how the page looks with one.", "Long press the version again to move on.")),
                 ChangelogSection("Fixed", listOf("Nothing: there is nothing to install.")),
             ),
-            asset = UpdateAsset("exhale-preview.apk", "", 43_500_000, "", 0, "", emptyList(), 26),
+            asset = UpdateAsset("sonara-preview.apk", "", 43_500_000, "", 0, "", emptyList(), 26),
         )
     }
 }

@@ -47,7 +47,7 @@ fun ExhaleMusicClientShell(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     IosText(
-                        text = "Exhale Music",
+                        text = "Sonara",
                         style = IosTheme.typography.title2,
                         color = IosTheme.colors.label,
                     )

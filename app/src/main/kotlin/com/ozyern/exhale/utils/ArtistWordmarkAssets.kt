@@ -107,5 +107,5 @@ object ArtistWordmarkAssets {
     }
 
     private const val MAX_ASSET_BYTES = 3 * 1024 * 1024
-    private const val USER_AGENT = "Exhale/1.0 (https://github.com/ozyern/exhale)"
+    private const val USER_AGENT = "Sonara/1.0 (https://github.com/akshit552/Sonara)"
 }

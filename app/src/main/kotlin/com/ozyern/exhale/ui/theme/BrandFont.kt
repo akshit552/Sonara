@@ -15,7 +15,7 @@ import com.ozyern.exhale.constants.BrandFontEnabledKey
 import com.ozyern.exhale.utils.rememberPreference
 
 /** The product wordmark, always set in caps. */
-const val BrandName = "EXHALE"
+const val BrandName = "SONARA"
 
 /** Chillax — the display face used for the wordmark and artist names. */
 val ChillaxFontFamily = FontFamily(

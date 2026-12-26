@@ -88,10 +88,10 @@ object StemLab {
 
     /** Copies [files] into the shared Music folder; returns where a file manager will find them. */
     private fun publish(context: Context, folder: String, files: List<File>): String {
-        val relative = "${Environment.DIRECTORY_MUSIC}/Exhale Stem Lab/$folder"
+        val relative = "${Environment.DIRECTORY_MUSIC}/Sonara Stem Lab/$folder"
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             // Without scoped storage the shared folder needs a permission this debug tool does not ask for.
-            val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "Exhale Stem Lab/$folder").apply { mkdirs() }
+            val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "Sonara Stem Lab/$folder").apply { mkdirs() }
             files.forEach { it.copyTo(File(dir, it.name), overwrite = true) }
             return dir.absolutePath
         }

@@ -22,7 +22,7 @@ private const val LYRICS_CONNECT_TIMEOUT_MS = 3_000L
 private const val AUTHENTICATED_TIMEOUT_MS = 15_000L
 private const val AUTHENTICATED_CONNECT_TIMEOUT_MS = 10_000L
 
-internal const val LYRICS_AGENT = "Exhale (https://github.com/ozyern/exhale)"
+internal const val LYRICS_AGENT = "Sonara (https://github.com/akshit552/Sonara)"
 
 val lyricsJson = Json { ignoreUnknownKeys = true; isLenient = true }
 

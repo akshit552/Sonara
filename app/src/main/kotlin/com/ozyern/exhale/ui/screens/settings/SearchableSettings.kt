@@ -50,7 +50,7 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
         SearchableSetting("Sabrina Carpenter theme", "Her looks: yellow and blue, Short n' Sweet and Espresso", "Appearance", "settings/appearance/theme", keywords = "sabrina carpenter theme preset espresso short n sweet yellow blue colours colors"),
         SearchableSetting("App Font", null, "Appearance", "settings/appearance/font"),
         SearchableSetting("Canvas", null, "Appearance", "settings/appearance/canvas"),
-        SearchableSetting("Exhale Lyrics effects", "Configure Exhale Lyrics font, text size, glow and blur", "Lyrics", "settings/lyrics", keywords = "exhale lyrics animation font typeface size text glow blur"),
+        SearchableSetting("Sonara Lyrics effects", "Configure Sonara Lyrics font, text size, glow and blur", "Lyrics", "settings/lyrics", keywords = "sonara lyrics animation font typeface size text glow blur"),
         SearchableSetting("Player Theme", null, "Appearance", "settings/appearance/playertheme"),
         SearchableSetting("Clear Chem", null, "Appearance", "settings/appearance/liquidglass"),
         SearchableSetting("Clear Chem advanced controls", "Glass style, tint, highlights, lens and component settings", "Appearance", "settings/appearance/liquidglass/advanced"),

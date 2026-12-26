@@ -175,7 +175,7 @@ object SoundChemCloud {
     suspend fun import(bytes: ByteArray): Int? = onLedger { it.import(bytes) }
 
     private suspend fun <T> onLedger(block: (ChemSync) -> T): T = suspendCancellableCoroutine { waiting ->
-        checkNotNull(service) { "Exhale is still starting" }.use(block) { result ->
+        checkNotNull(service) { "Sonara is still starting" }.use(block) { result ->
             if (waiting.isActive) result.fold({ waiting.resumeWith(Result.success(it)) }, waiting::resumeWithException)
         }
     }

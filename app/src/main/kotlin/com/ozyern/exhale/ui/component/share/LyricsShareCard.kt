@@ -787,7 +787,7 @@ private const val CARD_CONTENT_W = CARD_W - CARD_MARGIN * 2
 private const val CARD_ART_PX = 600
 private const val BLUR_PX = 12
 
-private const val BRAND = "Exhale"
+private const val BRAND = "Sonara"
 /** The sleeve atop the [ShareLook.EXHALE] card. */
 private const val EXHALE_THUMB = 168f
 private const val LOGO_GAP = 18f

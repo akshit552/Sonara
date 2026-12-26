@@ -358,7 +358,7 @@ internal fun EspressoPlayerScreen(
                         color = Cream,
                     )
                     Text(
-                        text = queueTitle?.takeIf { it.isNotBlank() } ?: mediaMetadata.album?.title ?: "Exhale",
+                        text = queueTitle?.takeIf { it.isNotBlank() } ?: mediaMetadata.album?.title ?: "Sonara",
                         fontSize = 13.sp,
                         color = Cream.copy(alpha = 0.6f),
                         maxLines = 1,

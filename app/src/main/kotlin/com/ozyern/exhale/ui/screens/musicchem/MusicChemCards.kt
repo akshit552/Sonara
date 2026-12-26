@@ -416,7 +416,7 @@ private fun MusicChemCard(
             Spacer(Modifier.weight(0.8f))
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    Embossed(text = "EXHALE LISTENER", size = 13.sp)
+                    Embossed(text = "SONARA LISTENER", size = 13.sp)
                     if (fact.detail != null) {
                         Text(
                             text = fact.detail,

@@ -65,7 +65,7 @@ fun ConnectedDevicesScreen(navController: NavController) {
             found = PhoneConnect.discover()
             searching = false
             if (found.isNullOrEmpty()) {
-                message = "No PC answered. Make sure Exhale is open on the PC and both are on the same Wi-Fi — " +
+                message = "No PC answered. Make sure Sonara is open on the PC and both are on the same Wi-Fi — " +
                     "or type the PC's address below (it's shown on the PC under Settings → Connected devices)."
             }
         }
@@ -91,7 +91,7 @@ fun ConnectedDevicesScreen(navController: NavController) {
             val answers = PhoneConnect.discoverAt(address)
             searching = false
             if (answers.isEmpty()) {
-                message = "Nothing answered at $address. Check the address on the PC and that Exhale is open there."
+                message = "Nothing answered at $address. Check the address on the PC and that Sonara is open there."
             } else {
                 found = answers
                 if (answers.size == 1) { pairingWith = answers.first(); code = "" }
@@ -101,7 +101,7 @@ fun ConnectedDevicesScreen(navController: NavController) {
 
     SettingsPage(navController = navController, title = "Connected devices", horizontalPadding = 16.dp) {
         Text(
-            text = "Pair once with Exhale for Windows on the same Wi-Fi. After that they connect by themselves: control one from the other, and hand a song over to carry on there.",
+            text = "Pair once with Sonara for Windows on the same Wi-Fi. After that they connect by themselves: control one from the other, and hand a song over to carry on there.",
             style = IosTheme.typography.body,
             color = IosTheme.colors.secondaryLabel,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -266,7 +266,7 @@ fun ConnectedDevicesScreen(navController: NavController) {
                                     null -> { pairingWith = null; found = null; "Paired with ${target.name}. They'll connect by themselves from now on." }
                                     ConnectMessage.Rejected.Reason.WRONG_CODE -> "That code didn't match. Check the PC and try again."
                                     ConnectMessage.Rejected.Reason.NOT_PAIRING -> "The PC isn't pairing right now. Press Pair on the PC to show a new code."
-                                    ConnectMessage.Rejected.Reason.VERSION -> "Update Exhale on the phone and the PC to the same version."
+                                    ConnectMessage.Rejected.Reason.VERSION -> "Update Sonara on the phone and the PC to the same version."
                                     else -> "Couldn't pair. Try again."
                                 }
                             }
