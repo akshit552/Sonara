@@ -810,7 +810,6 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         playingFromLibrary = false
         playingSaavn = false
         playingLossless = false
-        mpv.stop()
         flushListen()
         listenSong = song
         loadedSongId = null
@@ -839,14 +838,19 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         loadedStream = null
         _position.value = startAt ?: 0.0
         _buffered.value = 0.0
-        // A new song starts on its own clock; video mode sets its offset again once it knows it.
-        if (videoOffsetSec != 0.0) {
-            videoOffsetSec = 0.0
-            mpv.setProperty("audio-delay", "0")
-        }
         // What Windows shows in its own panel and on the volume overlay.
         WindowsMediaSession.nowPlaying(song.title, song.artists.joinToString { it.name })
         loadJob = scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    mpv.stop()
+                    if (videoOffsetSec != 0.0) {
+                        videoOffsetSec = 0.0
+                        mpv.setProperty("audio-delay", "0")
+                    }
+                }
+            }
+            ensureActive()
             // A FLAC-page song is its own file: no video, no YouTube, nothing to look up.
             val direct = OpenFlacSongs.streamFor(song.id)
             val fromSaavn = SaavnStreams.isSaavnId(song.id)
@@ -907,63 +911,82 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                 return@launch
             }
             val pendingFlac = if (AppSettings.current.preferLossless && song.id !in SongSources.picked.value) LosslessLibrary.lookup(song) else null
-            val resolved = when {
-                direct != null -> Result.success(direct)
-                fromSaavn -> SaavnStreams.streamFor(song.id)
-                carryingOn == song.id -> SongSources.choose(song, carryOn = true)
-                else -> SongSources.choose(song)
+            val resolved = withContext(Dispatchers.IO) {
+                withTimeoutOrNull(FetchTimeoutMs) {
+                    runCatching {
+                        when {
+                            direct != null -> Result.success(direct)
+                            fromSaavn -> SaavnStreams.streamFor(song.id)
+                            carryingOn == song.id -> SongSources.choose(song, carryOn = true)
+                            else -> SongSources.choose(song)
+                        }
+                    }.getOrElse { error ->
+                        if (error is CancellationException) throw error
+                        Result.failure(error)
+                    }
+                } ?: Result.failure(IllegalStateException("Fetching ${song.title} took too long"))
             }
             resolved
                 .onSuccess { stream ->
                     ensureActive()
+                    if (_state.value.current?.id != song.id) return@launch
                     normalizationDb = stream.levelDb
                     // The badge waits for mpv to say what it opened; see verifyQuality.
                     loadedStream = stream
                     _state.update { it.copy(streamInfo = if (stream.lossless) null else stream.describe(), sourceLabel = stream.sourceLabel) }
-                    DesktopPrefs.recordPlayed(song)
                     loadedSongId = song.id
                     playingSaavn = SaavnStreams.isSaavnStream(stream)
                     playingFromLibrary = stream.sourceLabel != null && !playingSaavn
                     playingLossless = stream.lossless
                     LosslessLibrary.announce(song.id.takeIf { playingFromLibrary })
-                    applyVolume()
                     playingOriginalUrl = stream.url
-                    mpv.load(SongSources.address(stream), stream.headers, startAt?.takeIf { it > 1.0 }, lossless = stream.lossless)
-                    persistQueue()
+                    withContext(Dispatchers.IO) {
+                        DesktopPrefs.recordPlayed(song)
+                        applyVolume()
+                        mpv.load(SongSources.address(stream), stream.headers, startAt?.takeIf { it > 1.0 }, lossless = stream.lossless)
+                        persistQueue()
+                    }
                     prefetchNext(index)
 
                     // If started on lossy audio, wait for FLAC in background and seamlessly hot-swap
                     if (!stream.lossless && pendingFlac != null) {
                         scope.launch {
-                            val flac = runCatching { pendingFlac.await() }.getOrNull()
-                            // Not while the song is mixing into or out of another: the swap would be heard.
-                            while (leaving != null || cued != null) delay(500)
-                            if (flac != null && flac.lossless && loadedSongId == song.id && canReadAhead(flac)) {
-                                val reader = readAhead(flac, song.id)
-                                if (reader == null) {
-                                    if (loadedSongId == song.id) StreamLog.add("Exhale: the lossless copy from ${flac.sourceLabel} comes in too slowly, staying put")
-                                } else {
-                                    while (leaving != null || cued != null) delay(500)
-                                    moveOnto(reader, flac, song.id)
+                            runCatching {
+                                val flac = withTimeoutOrNull(LosslessHotSwapWaitMs) { runCatching { pendingFlac.await() }.getOrNull() }
+                                // Not while the song is mixing into or out of another: the swap would be heard.
+                                while ((leaving != null || cued != null) && loadedSongId == song.id) delay(500)
+                                if (flac != null && flac.lossless && loadedSongId == song.id && canReadAhead(flac)) {
+                                    val reader = readAhead(flac, song.id)
+                                    if (reader == null) {
+                                        if (loadedSongId == song.id) StreamLog.add("Exhale: the lossless copy from ${flac.sourceLabel} comes in too slowly, staying put")
+                                    } else {
+                                        while ((leaving != null || cued != null) && loadedSongId == song.id) delay(500)
+                                        moveOnto(reader, flac, song.id)
+                                    }
+                                    return@runCatching
                                 }
-                                return@launch
-                            }
-                            while (leaving != null || cued != null) delay(500)
-                            if (flac != null && flac.lossless && loadedSongId == song.id) {
-                                StreamLog.add("Exhale: hot-swapping to lossless FLAC stream from ${flac.sourceLabel}")
-                                val curPos = _position.value
-                                normalizationDb = flac.levelDb
-                                loadedStream = flac
-                                _state.update {
-                                    it.copy(streamInfo = null, isLossless = false, isHiRes = false, bitDepth = null, sampleRate = null, codec = null, sourceLabel = flac.sourceLabel)
+                                while ((leaving != null || cued != null) && loadedSongId == song.id) delay(500)
+                                if (flac != null && flac.lossless && loadedSongId == song.id) {
+                                    StreamLog.add("Exhale: hot-swapping to lossless FLAC stream from ${flac.sourceLabel}")
+                                    val curPos = _position.value
+                                    normalizationDb = flac.levelDb
+                                    loadedStream = flac
+                                    _state.update {
+                                        it.copy(streamInfo = null, isLossless = false, isHiRes = false, bitDepth = null, sampleRate = null, codec = null, sourceLabel = flac.sourceLabel)
+                                    }
+                                    playingSaavn = false
+                                    playingFromLibrary = flac.sourceLabel != null
+                                    playingLossless = true
+                                    LosslessLibrary.announce(song.id.takeIf { playingFromLibrary })
+                                    playingOriginalUrl = flac.url
+                                    withContext(Dispatchers.IO) {
+                                        applyVolume()
+                                        mpv.load(SongSources.address(flac), flac.headers, curPos.takeIf { it > 1.0 }, lossless = true)
+                                    }
                                 }
-                                playingSaavn = false
-                                playingFromLibrary = flac.sourceLabel != null
-                                playingLossless = true
-                                LosslessLibrary.announce(song.id.takeIf { playingFromLibrary })
-                                applyVolume()
-                                playingOriginalUrl = flac.url
-                                mpv.load(SongSources.address(flac), flac.headers, curPos.takeIf { it > 1.0 }, lossless = true)
+                            }.onFailure { err ->
+                                if (err is CancellationException) throw err
+                                StreamLog.add("Exhale: background lossless upgrade skipped — ${err.message}")
                             }
                         }
                     }
@@ -973,18 +996,22 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
                     // YouTube turning a song down is usually a passing check on this network, and
                     // walking down the queue straight away only asks it harder. One more go after a
                     // breath, before this song is given up on.
-                    if (song.id != retriedSongId) {
+                    if (song.id != retriedSongId && _state.value.current?.id == song.id) {
                         retriedSongId = song.id
                         StreamLog.add("Exhale: no stream for ${song.id}, trying once more — ${error.message}")
                         delay(RetryNoStreamMs)
                         ensureActive()
-                        StreamResolver.forget(song.id)
-                        load(_state.value.index, startAt)
+                        if (_state.value.current?.id == song.id) {
+                            StreamResolver.forget(song.id)
+                            load(_state.value.index, startAt)
+                        }
                         return@launch
                     }
-                    StreamLog.add("Exhale: giving up on ${song.id} — ${error.message}")
-                    _state.update { it.copy(isLoading = false, error = StreamResolver.explain(error, song.title)) }
-                    scheduleAutoSkip()
+                    if (_state.value.current?.id == song.id) {
+                        StreamLog.add("Exhale: giving up on ${song.id} — ${error.message}")
+                        _state.update { it.copy(isLoading = false, error = StreamResolver.explain(error, song.title)) }
+                        scheduleAutoSkip()
+                    }
                 }
         }
     }
@@ -2067,6 +2094,8 @@ class DesktopPlayer(private val scope: CoroutineScope) : AutoCloseable {
         const val MaxCushionSeconds = 12.0
         const val MaxFailuresInARow = 4
         const val RetryNoStreamMs = 3_000L
+        const val FetchTimeoutMs = 26_000L
+        const val LosslessHotSwapWaitMs = 25_000L
         const val SleepFadeMs = 30_000L
     }
 }

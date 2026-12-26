@@ -64,6 +64,7 @@ import com.ozyern.exhale.desktop.ui.shell.ResizeHandles
 import com.ozyern.exhale.desktop.ui.shell.TitleBarHeight
 import com.ozyern.exhale.desktop.ui.shell.WindowChrome
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -82,6 +83,11 @@ internal val appIcon: BitmapPainter by lazy {
 
 fun main(args: Array<String>) {
     StartupTrace.mark("main entered")
+    // Keep stray background thread faults from silently killing playback/UI when a slow fetch drops.
+    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+        com.ozyern.exhale.desktop.player.StreamLog.add("Exhale: uncaught error on ${thread.name} — ${error.message}")
+        error.printStackTrace()
+    }
     // One Sonara at a time: a second start brings the open window forward, then quits.
     if (!SingleInstance.acquire()) {
         SingleInstance.showRunning()
@@ -127,7 +133,10 @@ fun main(args: Array<String>) {
     }
 
     // Loading libmpv and starting its engine goes on beside the window coming up rather than in front of it.
-    val playerScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
+    val playerErrors = CoroutineExceptionHandler { _, error ->
+        com.ozyern.exhale.desktop.player.StreamLog.add("Exhale: recovered background error — ${error.message}")
+    }
+    val playerScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing + playerErrors)
     val engine = CompletableDeferred<Result<DesktopPlayer>>()
     kotlin.concurrent.thread(name = "exhale-player-start", isDaemon = true) {
         boot.join()

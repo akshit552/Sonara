@@ -32,6 +32,9 @@ object SongSources {
 
     private val _picked = MutableStateFlow<Map<String, StreamSource>>(emptyMap())
 
+    /** Hard ceiling so a stalled network source cannot wedge playback or pile up fetch tasks. */
+    private const val TotalChooseTimeoutMs = 24_000L
+
     /** Songs whose source was chosen by hand in the player, until Exhale closes. */
     val picked = _picked.asStateFlow()
 
@@ -50,7 +53,7 @@ object SongSources {
         val only = _picked.value[song.id] ?: return Downloads.streamFor(song.id)?.let { Result.success(it) } ?: inOrder(song, carryOn)
         val chosen = when (only) {
             StreamSource.LOSSLESS -> LosslessLibrary.lookup(song)?.let { withTimeoutOrNull(LosslessLookupMs * 2) { it.await() } }
-            StreamSource.SAAVN -> runCatching { SaavnStreams.match(song) }.getOrNull()
+            StreamSource.SAAVN -> withTimeoutOrNull(6_000L) { runCatching { SaavnStreams.match(song) }.getOrNull() }
             StreamSource.YOUTUBE -> return StreamResolver.resolve(song.id)
         }
         if (chosen != null) return Result.success(chosen)
@@ -71,47 +74,55 @@ object SongSources {
             OpenFlac.fastUrl(stream.url)
         }
 
-    private suspend fun inOrder(song: SongItem, carryOn: Boolean): Result<ResolvedStream> = coroutineScope {
-        val settings = AppSettings.current
-        val lookup = if (settings.preferLossless) LosslessLibrary.lookup(song) else null
-        val saavn = if (settings.saavnStreaming) async { runCatching { SaavnStreams.match(song) }.getOrNull() } else null
-        val youtube = async { StreamResolver.resolve(song.id) }
-        // Saavn-or-nothing: a song JioSaavn hasn't got isn't swapped for YouTube's audio.
-        val youtubeAllowed = saavn == null || settings.saavnFallbackToYouTube
+    private suspend fun inOrder(song: SongItem, carryOn: Boolean): Result<ResolvedStream> {
+        return withTimeoutOrNull(TotalChooseTimeoutMs) {
+            coroutineScope {
+                val settings = AppSettings.current
+                val lookup = if (settings.preferLossless) LosslessLibrary.lookup(song) else null
+                val saavn = if (settings.saavnStreaming) async { runCatching { SaavnStreams.match(song) }.getOrNull() } else null
+                val youtube = async { StreamResolver.resolve(song.id) }
+                // Saavn-or-nothing: a song JioSaavn hasn't got isn't swapped for YouTube's audio.
+                val youtubeAllowed = saavn == null || settings.saavnFallbackToYouTube
 
-        fun settle(stream: ResolvedStream): Result<ResolvedStream> {
-            youtube.cancel()
-            saavn?.cancel()
-            return Result.success(stream)
-        }
-        for (source in StreamSource.order(settings.sourceOrder)) {
-            val chosen = when (source) {
-                StreamSource.LOSSLESS -> lookup?.let {
-                    val waitMs = when {
-                        carryOn -> CarryOnMs
-                        saavn != null || youtubeAllowed -> LosslessFastGraceMs
-                        else -> LosslessLookupMs
-                    }
-                    withTimeoutOrNull(waitMs) {
-                        it.await()?.takeUnless { copy -> carryOn && LosslessRangeProxy.wants(copy.url) }
-                            ?: youtube.await().getOrNull()?.takeIf { s -> s.lossless }
-                    }
+                fun settle(stream: ResolvedStream): Result<ResolvedStream> {
+                    youtube.cancel()
+                    saavn?.cancel()
+                    return Result.success(stream)
                 }
-                StreamSource.SAAVN -> saavn?.orElseAnyReady(youtube.takeIf { youtubeAllowed })
-                StreamSource.YOUTUBE -> if (youtubeAllowed) youtube.await().getOrNull() else null
+                for (source in StreamSource.order(settings.sourceOrder)) {
+                    val chosen = when (source) {
+                        StreamSource.LOSSLESS -> lookup?.let {
+                            val waitMs = when {
+                                carryOn -> CarryOnMs
+                                saavn != null || youtubeAllowed -> LosslessFastGraceMs
+                                else -> LosslessLookupMs
+                            }
+                            withTimeoutOrNull(waitMs) {
+                                it.await()?.takeUnless { copy -> carryOn && LosslessRangeProxy.wants(copy.url) }
+                                    ?: withTimeoutOrNull(LosslessFastGraceMs) { youtube.await().getOrNull()?.takeIf { s -> s.lossless } }
+                            }
+                        }
+                        StreamSource.SAAVN -> saavn?.orElseAnyReady(youtube.takeIf { youtubeAllowed })
+                        StreamSource.YOUTUBE -> if (youtubeAllowed) withTimeoutOrNull(18_000L) { youtube.await().getOrNull() } else null
+                    }
+                    if (chosen != null) return@coroutineScope settle(chosen)
+                }
+                // Nothing in order had it: a copy that turns up late is still better than no song at all.
+                withTimeoutOrNull(4_000L) { saavn?.await() }?.let { return@coroutineScope settle(it) }
+                lookup?.let { withTimeoutOrNull(LosslessLookupMs) { it.await() } }?.let { return@coroutineScope settle(it) }
+                if (!youtubeAllowed) return@coroutineScope Result.failure(IllegalStateException("Not on JioSaavn, and YouTube is turned off for it"))
+                youtube.await()
             }
-            if (chosen != null) return@coroutineScope settle(chosen)
-        }
-        // Nothing in order had it: a copy that turns up late is still better than no song at all.
-        saavn?.await()?.let { return@coroutineScope settle(it) }
-        lookup?.let { withTimeoutOrNull(LosslessLookupMs) { it.await() } }?.let { return@coroutineScope settle(it) }
-        if (!youtubeAllowed) return@coroutineScope Result.failure(IllegalStateException("Not on JioSaavn, and YouTube is turned off for it"))
-        youtube.await()
+        } ?: Result.failure(IllegalStateException("Timed out fetching a stream for ${song.title}"))
     }
 
     /** JioSaavn's answer, unless it is dragging its feet while YouTube's stream is already in hand. */
     private suspend fun Deferred<ResolvedStream?>.orElseAnyReady(youtube: Deferred<Result<ResolvedStream>>?): ResolvedStream? {
         withTimeoutOrNull(SaavnPatienceMs) { return@withTimeoutOrNull Result.success(await()) }?.let { return it.getOrNull() }
-        return if (youtube != null) youtube.await().getOrNull() ?: await() else await()
+        return if (youtube != null) {
+            withTimeoutOrNull(14_000L) { youtube.await().getOrNull() } ?: withTimeoutOrNull(3_000L) { await() }
+        } else {
+            withTimeoutOrNull(6_000L) { await() }
+        }
     }
 }

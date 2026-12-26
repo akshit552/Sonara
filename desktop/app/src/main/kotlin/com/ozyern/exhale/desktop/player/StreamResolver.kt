@@ -11,9 +11,12 @@ import com.ozyern.exhale.innertube.YouTube
 import com.ozyern.exhale.innertube.models.YouTubeClient
 import com.ozyern.exhale.innertube.models.response.PlayerResponse
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
@@ -24,6 +27,7 @@ import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -148,7 +152,14 @@ object StreamResolver {
     private fun http(): OkHttpClient {
         val proxy = YouTube.proxy
         httpFor?.let { (p, client) -> if (p == proxy) return client }
-        return OkHttpClient.Builder().proxy(proxy).dns(IpFamily).connectTimeout(6, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).build().also { httpFor = proxy to it }
+        return OkHttpClient.Builder()
+            .proxy(proxy)
+            .dns(IpFamily)
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .callTimeout(10, TimeUnit.SECONDS)
+            .build()
+            .also { httpFor = proxy to it }
     }
 
     /**
@@ -254,44 +265,57 @@ object StreamResolver {
 
     internal fun expiryOf(url: String): Long? = Regex("[?&/]expire[=/](\\d{9,11})").find(url)?.groupValues?.get(1)?.toLongOrNull()?.times(1_000)
 
-    /** How long a client may take before the next one is asked beside it. */
+    private const val ResolveTimeoutMs = 18_000L
     private const val SlowStartMs = 1_200L
     private const val AskedAtOnce = 3
+    private val raceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
-     * The first of [clients] to come up with a stream. They are asked in turn, but one that is slow to
-     * answer doesn't hold the rest up: the next is asked beside it, and whoever is still out when a
-     * stream arrives is called off.
+     * The first of [clients] to come up with a stream. Runs asks on [raceScope] so returning a
+     * winner never stalls waiting for synchronous NewPipe/OkHttp calls on slower clients to unwind.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    internal suspend fun <C, S : Any> firstToAnswer(clients: List<C>, slowStartMs: Long = SlowStartMs, ask: suspend (C) -> S?): Pair<C, S>? = coroutineScope {
+    internal suspend fun <C, S : Any> firstToAnswer(clients: List<C>, slowStartMs: Long = SlowStartMs, ask: suspend (C) -> S?): Pair<C, S>? {
+        if (clients.isEmpty()) return null
         val answers = Channel<Pair<C, S?>>(Channel.UNLIMITED)
         val waiting = ArrayDeque(clients)
+        val launched = mutableListOf<kotlinx.coroutines.Job>()
         var out = 0
         fun askNext() {
             val client = waiting.removeFirstOrNull() ?: return
             out++
-            launch { answers.send(client to ask(client)) }
+            launched += raceScope.launch {
+                val result = try {
+                    ask(client)
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (_: Throwable) {
+                    null
+                }
+                answers.trySend(client to result)
+            }
         }
-        askNext()
-        while (out > 0) {
-            val answer = select<Pair<C, S?>?> {
-                answers.onReceive { it }
-                if (waiting.isNotEmpty() && out < AskedAtOnce) onTimeout(slowStartMs) { null }
+        try {
+            askNext()
+            while (out > 0) {
+                val answer = select<Pair<C, S?>?> {
+                    answers.onReceive { it }
+                    if (waiting.isNotEmpty() && out < AskedAtOnce) onTimeout(slowStartMs) { null }
+                }
+                if (answer == null) {
+                    askNext()
+                    continue
+                }
+                out--
+                val stream = answer.second
+                if (stream != null) return answer.first to stream
+                if (out == 0) askNext()
             }
-            if (answer == null) {
-                askNext()
-                continue
-            }
-            out--
-            val stream = answer.second
-            if (stream != null) {
-                coroutineContext.cancelChildren()
-                return@coroutineScope answer.first to stream
-            }
-            if (out == 0) askNext()
+            return null
+        } finally {
+            launched.forEach { it.cancel() }
+            answers.close()
         }
-        null
     }
 
     /** Drops a cached URL that mpv couldn't play, so the retry asks YouTube for a fresh one. */
@@ -305,7 +329,8 @@ object StreamResolver {
     }
 
     private suspend fun resolveFresh(videoId: String): Result<ResolvedStream> = withContext(Dispatchers.IO) {
-        runCatching {
+        withTimeoutOrNull(ResolveTimeoutMs) {
+            runCatching {
             val signatureTimestamp = async(start = CoroutineStart.LAZY) {
                 NewPipeUtils.getSignatureTimestamp(videoId).getOrNull()
             }
@@ -441,7 +466,8 @@ object StreamResolver {
             }
 
             error("No playable stream for $videoId — ${synchronized(failures) { failures.joinToString("; ") }}")
-        }
+            }
+        } ?: Result.failure(IllegalStateException("Timed out resolving stream for $videoId"))
     }
 
     /**

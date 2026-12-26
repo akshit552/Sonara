@@ -64,6 +64,7 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
     private val ctx: Pointer = lib.mpv_create() ?: error("mpv_create returned null")
 
     @Volatile private var running = true
+    @Volatile private var closed = false
 
     /** A video's separate sound track, waiting for the picture to open. */
     @Volatile private var pendingAudio: String? = null
@@ -255,7 +256,10 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
     }
 
     /** Any mpv property by name (`af`, `speed`, `volume-gain`, `http-proxy`…). False if mpv refused it. */
-    fun setProperty(name: String, value: String): Boolean = lib.mpv_set_property_string(ctx, name, value) >= 0
+    fun setProperty(name: String, value: String): Boolean {
+        if (closed) return false
+        return runCatching { lib.mpv_set_property_string(ctx, name, value) >= 0 }.getOrDefault(false)
+    }
 
     fun stop() {
         command("stop")
@@ -263,7 +267,8 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
 
     /** Any property as mpv formats it (`audio-out-params/channel-count`…), or null if it has none right now. */
     fun getProperty(name: String): String? {
-        val data = lib.mpv_get_property_string(ctx, name) ?: return null
+        if (closed) return null
+        val data = runCatching { lib.mpv_get_property_string(ctx, name) }.getOrNull() ?: return null
         return try {
             data.getString(0, "UTF-8")
         } finally {
@@ -273,18 +278,21 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
 
     /** Turns a filter already in the chain, by its label, without the chain being rebuilt. */
     fun turnFilter(label: String, setting: String, value: String, filter: String) {
-        lib.mpv_command(ctx, arrayOf("af-command", label, setting, value, filter))
+        if (closed) return
+        runCatching { lib.mpv_command(ctx, arrayOf("af-command", label, setting, value, filter)) }
     }
 
     /** Reopens the audio device, so channel layout and exclusive mode changes apply mid-song. */
     fun reloadAudioOutput() {
-        lib.mpv_command(ctx, arrayOf("ao-reload"))
+        if (closed) return
+        runCatching { lib.mpv_command(ctx, arrayOf("ao-reload")) }
     }
 
     /** Runs an mpv command; a refusal is reported to the listener and returned as false. */
     private fun command(vararg args: String): Boolean {
-        val result = lib.mpv_command(ctx, arrayOf(*args))
-        if (result < 0) listener.onError("mpv ${args.first()}: ${lib.mpv_error_string(result)}")
+        if (closed) return false
+        val result = runCatching { lib.mpv_command(ctx, arrayOf(*args)) }.getOrElse { -1 }
+        if (result < 0 && !closed) listener.onError("mpv ${args.first()}: ${lib.mpv_error_string(result)}")
         return result >= 0
     }
 
@@ -296,58 +304,64 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
         var loaded = false
         var paused = false
         var lastPosition = Double.NaN
-        while (running) {
-            val event = lib.mpv_wait_event(ctx, if (loaded && !paused) PositionPollSeconds else -1.0)
-            when (event.getInt(0)) {
-                EVENT_SHUTDOWN -> return
-                EVENT_START_FILE -> {
-                    // mpv_event_start_file: the playlist entry's id.
-                    startedEntry = event.getPointer(16)?.getLong(0) ?: -1L
-                    loadsPending = 0
-                }
-                EVENT_FILE_LOADED -> {
-                    loaded = true
-                    attachPendingAudio()
-                    listener.onFileLoaded()
-                }
-                EVENT_END_FILE -> {
-                    loaded = false
-                    // mpv_event_end_file { int reason; int error; ... }
-                    val data = event.getPointer(16)
-                    when (data?.getInt(0)) {
-                        // Only the file playing now: an older entry's end would skip the song just loaded.
-                        END_REASON_EOF -> if (loadsPending == 0 && data!!.getLong(8) == startedEntry) listener.onEndOfFile()
-                        END_REASON_ERROR -> if (loadsPending == 0 && data!!.getLong(8) == startedEntry) listener.onError("Playback failed: ${lib.mpv_error_string(data!!.getInt(4))}")
+        while (running && !closed) {
+            try {
+                val event = lib.mpv_wait_event(ctx, if (loaded && !paused) PositionPollSeconds else -1.0)
+                when (event.getInt(0)) {
+                    EVENT_SHUTDOWN -> return
+                    EVENT_START_FILE -> {
+                        // mpv_event_start_file: the playlist entry's id.
+                        startedEntry = event.getPointer(16)?.getLong(0) ?: -1L
+                        loadsPending = 0
                     }
-                }
-                EVENT_PROPERTY_CHANGE -> {
-                    // mpv_event_property { const char* name; mpv_format format; void* data; }
-                    val property = event.getPointer(16)
-                    val format = property?.getInt(8)
-                    val value = property?.getPointer(16)
-                    if (property != null && value != null) {
-                        when (property.getPointer(0).getString(0)) {
-                            "duration" -> if (format == FORMAT_DOUBLE) listener.onDurationChanged(value.getDouble(0))
-                            "pause" -> if (format == FORMAT_FLAG) {
-                                paused = value.getInt(0) != 0
-                                listener.onPauseChanged(paused)
+                    EVENT_FILE_LOADED -> {
+                        loaded = true
+                        attachPendingAudio()
+                        listener.onFileLoaded()
+                    }
+                    EVENT_END_FILE -> {
+                        loaded = false
+                        // mpv_event_end_file { int reason; int error; ... }
+                        val data = event.getPointer(16)
+                        when (data?.getInt(0)) {
+                            // Only the file playing now: an older entry's end would skip the song just loaded.
+                            END_REASON_EOF -> if (loadsPending == 0 && data.getLong(8) == startedEntry) listener.onEndOfFile()
+                            END_REASON_ERROR -> if (loadsPending == 0 && data.getLong(8) == startedEntry) listener.onError("Playback failed: ${lib.mpv_error_string(data.getInt(4))}")
+                        }
+                    }
+                    EVENT_PROPERTY_CHANGE -> {
+                        // mpv_event_property { const char* name; mpv_format format; void* data; }
+                        val property = event.getPointer(16)
+                        val format = property?.getInt(8)
+                        val value = property?.getPointer(16)
+                        if (property != null && value != null) {
+                            when (property.getPointer(0).getString(0)) {
+                                "duration" -> if (format == FORMAT_DOUBLE) listener.onDurationChanged(value.getDouble(0))
+                                "pause" -> if (format == FORMAT_FLAG) {
+                                    paused = value.getInt(0) != 0
+                                    listener.onPauseChanged(paused)
+                                }
+                                "paused-for-cache" -> if (format == FORMAT_FLAG) listener.onBufferingChanged(value.getInt(0) != 0)
                             }
-                            "paused-for-cache" -> if (format == FORMAT_FLAG) listener.onBufferingChanged(value.getInt(0) != 0)
                         }
                     }
                 }
-            }
-            if (loaded && !paused) {
-                val position = position()
-                if (position != null && position != lastPosition) {
-                    lastPosition = position
-                    listener.onPositionChanged(position)
+                if (loaded && !paused && !closed) {
+                    val position = position()
+                    if (position != null && position != lastPosition) {
+                        lastPosition = position
+                        listener.onPositionChanged(position)
+                    }
                 }
+            } catch (t: Throwable) {
+                if (!running || closed) return
+                listener.onError("mpv event error: ${t.message ?: t.javaClass.simpleName}")
             }
         }
     }
 
     fun position(): Double? {
+        if (closed) return null
         val out = DoubleByReference()
         return if (lib.mpv_get_property(ctx, "time-pos", FORMAT_DOUBLE, out.pointer) >= 0) out.value else null
     }
@@ -358,15 +372,18 @@ class Mpv(private val listener: Listener, windowId: Long? = null, extraOptions: 
      * shows the listener where the picture actually reaches.
      */
     fun bufferedTo(): Double? {
+        if (closed) return null
         val out = DoubleByReference()
         return if (lib.mpv_get_property(ctx, "demuxer-cache-time", FORMAT_DOUBLE, out.pointer) >= 0) out.value else null
     }
 
     override fun close() {
+        if (closed) return
         running = false
-        lib.mpv_wakeup(ctx)
-        eventThread.join(1_000)
-        lib.mpv_terminate_destroy(ctx)
+        closed = true
+        runCatching { lib.mpv_wakeup(ctx) }
+        runCatching { eventThread.join(1_000) }
+        runCatching { lib.mpv_terminate_destroy(ctx) }
     }
 
     internal companion object {

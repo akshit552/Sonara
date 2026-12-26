@@ -235,7 +235,6 @@ internal fun AboutPage(onOpenUpdates: () -> Unit, onOpen: (String) -> Unit, prog
             MakerCard(Modifier.feedIntro(1.2f, progress))
             SpecTable(facts, Modifier.feedIntro(1.6f, progress))
             StackCard(Modifier.feedIntro(2.0f, progress))
-            LicenceCard(Modifier.feedIntro(2.4f, progress))
         }
     }
 }
@@ -396,31 +395,6 @@ private fun StackCard(modifier: Modifier) {
                 if (index > 0) RowDivider(14.dp)
                 SpecRow(entry.name, entry.role)
             }
-        }
-    }
-}
-
-@Composable
-private fun LicenceCard(modifier: Modifier) {
-    Column(modifier.fillMaxWidth()) {
-        SectionLabel("Licence")
-        Column(Modifier.fillMaxWidth().settingsGroup()) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
-                Text("GNU General Public License v3.0", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    "Sonara is free and open-source software maintained by akshit552. You can use, study, share and change it under the terms of the GPL.",
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            RowDivider(14.dp)
-            LinkRow("Read the licence", null, { SystemShell.open("$LeadDeveloperRepo/blob/main/LICENSE") }) {}
-            RowDivider(14.dp)
-            LinkRow("Source code", null, { SystemShell.open(LeadDeveloperRepo) }) {}
-            RowDivider(14.dp)
-            LinkRow("Releases", null, { SystemShell.open("$LeadDeveloperRepo/releases") }) {}
         }
     }
 }
