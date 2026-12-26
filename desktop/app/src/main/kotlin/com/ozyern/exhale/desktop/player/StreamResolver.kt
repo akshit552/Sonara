@@ -115,10 +115,11 @@ object StreamResolver {
     /** A URL for YouTube's own media servers, which answer only in the shape MediaProxy asks. */
     fun isYouTubeMedia(url: String): Boolean = url.substringAfter("://").substringBefore('/').endsWith(".googlevideo.com")
 
-    // Same order as the Android app: its preferred ANDROID_VR first, then STREAM_FALLBACK_CLIENTS.
+    // Fast direct-URL clients (no base.js Rhino deciphering) first, then STREAM_FALLBACK_CLIENTS.
     private val clients: List<YouTubeClient> = listOf(
-        YouTubeClient.ANDROID_VR_NO_AUTH,
+        YouTubeClient.IPADOS,
         YouTubeClient.IOS,
+        YouTubeClient.ANDROID_VR_NO_AUTH,
         YouTubeClient.MOBILE,
         YouTubeClient.ANDROID_MUSIC,
         YouTubeClient.IOS_MUSIC,
@@ -127,7 +128,6 @@ object StreamResolver {
         YouTubeClient.ANDROID_CREATOR,
         YouTubeClient.ANDROID_TESTSUITE,
         YouTubeClient.ANDROID_UNPLUGGED,
-        YouTubeClient.IPADOS,
         YouTubeClient.VISIONOS,
         YouTubeClient.TVHTML5,
         YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
@@ -232,8 +232,8 @@ object StreamResolver {
         return "flac" in mime || "alac" in mime
     }
 
-    /** The client known to deliver whole files here, tried before the long list. */
-    private val proven = YouTubeClient.VISIONOS
+    /** The client known to deliver fast direct URLs without bot checks here, tried before the long list. */
+    private val proven = YouTubeClient.IPADOS
 
     private class Kept(val until: Long, val session: String, val stream: ResolvedStream)
 
@@ -266,7 +266,7 @@ object StreamResolver {
     internal fun expiryOf(url: String): Long? = Regex("[?&/]expire[=/](\\d{9,11})").find(url)?.groupValues?.get(1)?.toLongOrNull()?.times(1_000)
 
     private const val ResolveTimeoutMs = 18_000L
-    private const val SlowStartMs = 450L
+    private const val SlowStartMs = 200L
     private const val AskedAtOnce = 4
     private val raceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -371,7 +371,9 @@ object StreamResolver {
                 if (candidates.isEmpty()) failures += "$name: no audio formats"
 
                 val headers = headersFor(client)
-                val deepCheck = client.clientName.uppercase(Locale.US) in RangedClients
+                // iOS/iPadOS ranged URLs reject random 60% byte jumps with 403 by design, while MediaProxy
+                // streams them sequentially from byte 0 with alr=yes and reissue; probing byte 0 suffices.
+                val deepCheck = false
                 var refused = 0
                 var deciphered = false
                 for (format in candidates.take(4)) {
@@ -384,8 +386,15 @@ object StreamResolver {
                         val loudness = response.playerConfig?.audioConfig?.let { it.loudnessDb ?: it.perceptualLoudnessDb }
                             ?: format.loudnessDb
                         return ResolvedStream(
-                            playable(url, headers, client), headers, format.mimeType, format.bitrate, name, loudness,
-                            format.audioSampleRate, lossless = isLosslessMime(format.mimeType), expiresAt = expiryOf(url),
+                            playable(url, headers, client, reissue(videoId, format.itag, client)),
+                            headers,
+                            format.mimeType,
+                            format.bitrate,
+                            name,
+                            loudness,
+                            format.audioSampleRate,
+                            lossless = isLosslessMime(format.mimeType),
+                            expiresAt = expiryOf(url),
                         )
                     }
                     failures += "$name/${format.itag}: HTTP $code"
@@ -541,8 +550,8 @@ object StreamResolver {
                 val isLoggedIn = YouTube.cookie != null
                 val failures = Collections.synchronizedList(mutableListOf<String>())
                 val borrowedAudio = async(start = CoroutineStart.LAZY) { resolve(videoId).getOrNull() }
-                // iOS/VisionOS/ANDROID_VR return fast direct URLs without base.js deciphering.
-                val ordered = (listOf(proven, YouTubeClient.IPADOS, YouTubeClient.IOS, YouTubeClient.ANDROID_VR_NO_AUTH) + clients)
+                // iOS/iPadOS/ANDROID_VR return fast direct URLs without base.js deciphering.
+                val ordered = (listOf(proven, YouTubeClient.IOS, YouTubeClient.ANDROID_VR_NO_AUTH) + clients)
                     .distinct()
                     .filter { (!it.loginRequired || isLoggedIn) && (!isDead(it) || it == proven) }
                 var fallback: ResolvedVideo? = null
@@ -561,7 +570,7 @@ object StreamResolver {
                     }
                     val streaming = response.streamingData ?: return null
                     val headers = headersFor(client)
-                    val deepCheck = client.clientName.uppercase(Locale.US) in RangedClients
+                    val deepCheck = false
 
                     val offered = streaming.adaptiveFormats
                         .filter { !it.isAudio }
@@ -641,7 +650,7 @@ object StreamResolver {
                     return null
                 }
 
-                firstToAnswer(ordered, slowStartMs = 500L) { askVideo(it) }?.let { return@runCatching it.second }
+                firstToAnswer(ordered, slowStartMs = 200L) { askVideo(it) }?.let { return@runCatching it.second }
                 best?.let { return@runCatching it }
                 fallback?.let { println("Exhale video: only ${it.quality} muxed from ${it.clientName} — ${synchronized(failures) { failures.takeLast(6).joinToString("; ") }}"); return@runCatching it }
                 error("No video for $videoId — ${synchronized(failures) { failures.joinToString("; ") }}")
@@ -653,14 +662,16 @@ object StreamResolver {
     suspend fun hasVideo(videoId: String): Boolean {
         videoKnown[videoId]?.let { return it }
         val answer = withContext(Dispatchers.IO) {
-            runCatching {
-                val response = YouTube.player(videoId, null, YouTubeClient.WEB_REMIX, NewPipeUtils.getSignatureTimestamp(videoId).getOrNull()).getOrNull()
-                    ?: return@runCatching false
-                if (response.playabilityStatus.status != "OK") return@runCatching false
-                val type = response.videoDetails?.musicVideoType
-                val pictures = response.streamingData?.adaptiveFormats.orEmpty().any { !it.isAudio }
-                pictures && type != "MUSIC_VIDEO_TYPE_ATV"
-            }.getOrDefault(false)
+            withTimeoutOrNull(4_000L) {
+                runCatching {
+                    val response = YouTube.player(videoId, null, YouTubeClient.IPADOS, null).getOrNull()
+                        ?: return@runCatching false
+                    if (response.playabilityStatus.status != "OK") return@runCatching false
+                    val type = response.videoDetails?.musicVideoType
+                    val pictures = response.streamingData?.adaptiveFormats.orEmpty().any { !it.isAudio }
+                    pictures && type != "MUSIC_VIDEO_TYPE_ATV"
+                }.getOrDefault(false)
+            } ?: false
         }
         if (videoKnown.size > 200) videoKnown.clear()
         videoKnown[videoId] = answer
@@ -704,7 +715,7 @@ object StreamResolver {
     private fun reissue(videoId: String, itag: Int, client: YouTubeClient): () -> String? = {
         runBlocking {
             runCatching {
-                val signatureTimestamp = NewPipeUtils.getSignatureTimestamp(videoId).getOrNull()
+                val signatureTimestamp = if (client.useSignatureTimestamp) NewPipeUtils.getSignatureTimestamp(videoId).getOrNull() else null
                 val response = YouTube.player(videoId, null, client, signatureTimestamp).getOrThrow()
                 val streaming = response.streamingData
                 val format = streaming?.adaptiveFormats?.firstOrNull { it.itag == itag }

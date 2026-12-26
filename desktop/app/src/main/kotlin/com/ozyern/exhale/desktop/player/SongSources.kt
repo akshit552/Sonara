@@ -22,13 +22,13 @@ object SongSources {
     private const val LosslessLookupMs = 8_000L
 
     /** How long a song waits on remote lossless lookup before starting immediately on a fast stream (FLAC hot-swaps in background). */
-    private const val LosslessFastGraceMs = 400L
+    private const val LosslessFastGraceMs = 150L
 
     /** How long a song already being listened to on another device waits to hear of a lossless copy on this PC. */
-    private const val CarryOnMs = 400L
+    private const val CarryOnMs = 300L
 
     /** A source this slow gives way to whichever of the others has already answered. */
-    private const val SaavnPatienceMs = 900L
+    private const val SaavnPatienceMs = 450L
 
     private val _picked = MutableStateFlow<Map<String, StreamSource>>(emptyMap())
 
@@ -99,7 +99,7 @@ object SongSources {
                             }
                             withTimeoutOrNull(waitMs) {
                                 it.await()?.takeUnless { copy -> carryOn && LosslessRangeProxy.wants(copy.url) }
-                                    ?: withTimeoutOrNull(LosslessFastGraceMs) { youtube.await().getOrNull()?.takeIf { s -> s.lossless } }
+                                    ?: youtube.takeIf { yt -> yt.isCompleted }?.await()?.getOrNull()?.takeIf { s -> s.lossless }
                             }
                         }
                         StreamSource.SAAVN -> saavn?.orElseAnyReady(youtube.takeIf { youtubeAllowed })
