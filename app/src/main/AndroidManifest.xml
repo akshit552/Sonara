@@ -86,7 +86,7 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
-            android:taskAffinity="com.ozyern.exhale.locklyrics"
+            android:taskAffinity="${applicationId}.locklyrics"
             android:showWhenLocked="true"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Exhale" />

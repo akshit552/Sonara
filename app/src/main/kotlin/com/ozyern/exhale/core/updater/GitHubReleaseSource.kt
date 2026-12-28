@@ -31,7 +31,7 @@ class GitHubReleaseSource {
             try {
                 val metadata = JSONObject(read(manifest.getString("browser_download_url")))
                 require(metadata.getInt("schemaVersion") == 1)
-                require(metadata.getString("packageName") == "com.ozyern.exhale")
+                require(metadata.getString("packageName") == "com.akshit552.sonara")
                 val variant = if (BuildConfig.CAST_AVAILABLE) "gms" else "foss"
                 val assetArray = metadata.getJSONArray("assets")
                 val candidates = (0 until assetArray.length()).map { i ->

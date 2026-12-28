@@ -25,7 +25,7 @@ android {
 
     defaultConfig {
         // The phone app's id: the Data Layer pairs the two by package name and signature.
-        applicationId = "com.ozyern.exhale"
+        applicationId = "com.akshit552.sonara"
         minSdk = 30
         targetSdk = 36
         versionCode = appVersionMajor * 10_000 + appVersionMinor * 100 + appVersionPatch
