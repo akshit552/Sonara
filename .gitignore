@@ -122,12 +122,10 @@ app/keystore/
 # Local-only notes and design references
 *.md
 !README.md
-!/AGENT_CONTRIBUTION_GUIDE.md
 !/contributor/skills/**/*.md
 !SECURITY.md
 !docs/CODEBASE_REVIEW_2026-10.md
 !docs/NETWORK_STORAGE_PLAYBACK_FIXES.md
-!.github/CONTRIBUTING.md
 !automation/**/*.md
 !.github/pull_request_template.md
 !CODE_OF_CONDUCT.md
