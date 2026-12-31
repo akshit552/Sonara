@@ -18,7 +18,7 @@
 
 ## Overview
 
-Welcome to **Sonara** (`v1.0.703`), rebranded and maintained by **akshit552** on [GitHub](https://github.com/akshit552/Sonara).
+Welcome to **Sonara** (`v1.0.703`), rebranded and maintained by **akshit552** and **SkyPop18** on [GitHub](https://github.com/akshit552/Sonara).
 
 Sonara unifies mobile and desktop around a dark emerald and candlelit-gold visual language, a rebuilt Windows PC player and cinema video window, Immersive Lyrics, bit-perfect audio output, and fixed Discord Rich Presence on both platforms.
 
@@ -51,7 +51,8 @@ Sonara unifies mobile and desktop around a dark emerald and candlelit-gold visua
 
 ## Credits & Links
 
-- **Maintainer:** [akshit552](https://github.com/akshit552)
+- **Maintainers:** [akshit552](https://github.com/akshit552/), [SkyPop18](https://github.com/SkyPop18)
+- **Support:** [Buy us a tea](https://supportme-akshat.netlify.app/)
 - **Repository:** [https://github.com/akshit552/Sonara](https://github.com/akshit552/Sonara)
 - **Releases:** [https://github.com/akshit552/Sonara/releases](https://github.com/akshit552/Sonara/releases)
 - **Issues:** [https://github.com/akshit552/Sonara/issues](https://github.com/akshit552/Sonara/issues)
