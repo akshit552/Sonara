@@ -122,7 +122,7 @@ app/keystore/
 # Local-only notes and design references
 *.md
 !README.md
-!AGENTS.md
+AGENTS.md
 !/contributor/skills/**/*.md
 !SECURITY.md
 !docs/CODEBASE_REVIEW_2026-10.md
